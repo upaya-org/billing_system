@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | Updated draft, 10 Dec 2026 |
+| Version | Updated draft, 10 Dec 2026 | 
 | Replaces | `beta_prd_final.md` |
 | Consolidates | `beta_prd_final.md`, `beta_prd_decision_log.md` (Rounds 0 to 9), `beta_prd_finance_review.txt` and `beta_prd_finance_review_explained.txt` (items 1 to 50), `accounting_db_schema.txt` |
 | Word copy | `beta_prd_v2.docx` is an earlier Word draft. It does not yet contain the changes below |
