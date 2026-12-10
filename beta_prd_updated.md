@@ -138,7 +138,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 
 ### 3.4 Business hierarchy, branches and dimensions
 
-- Levels are user-defined: name, order, depth (up to 5 recommended) and whether required on documents. Default template: Business Unit → Business Segment → Service Type → Service.
+- Levels are user-defined: name, order, depth (up to 5 recommended) and whether required on documents. Default template: Business Unit → Business Segment → Service. Service Type is a dimension on each line, not a hierarchy level.
 - Each node has one parent; leaf nodes are services or items.
 - Nodes are reporting dimensions and permission scopes at the same time.
 - **One business segment per document.** Each document carries exactly one hierarchy node (business segment); every ledger line of that document inherits it. Customer, vendor, bank and tax ledgers are company-wide and are not split by segment.
@@ -149,7 +149,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 |---|---|---|
 | 1 | Business Unit: Aggregator, Fulfillment | Business Segment: Consultancy |
 | 2 | Business Segment: ODMU, FTL, PTL, National Delivery, International Delivery, Air Cargo | Business Unit: Consultancy, Documentation |
-| 3 | Service Type: Four Wheeler Contractual, E-Commerce Delivery, Banks Delivery, International Courier Delivery and others | Not used |
+| Dimension | Service Type: Four Wheeler Contractual, E-Commerce Delivery, Banks Delivery, International Courier Delivery and others | Not used |
 | Service (leaf) | Freight Charges, Delivery Charges, Management Fees | Documentation Charges, Document Verification, Visa Lodge Fee |
 
 **Branch master.** A branch is the legal and tax location that a document is issued from. Fields: code, name, address, tax registration no., active. Every document carries a branch, and the branch is available when multiple branches is enabled. In Sri Lanka the branch code is the entity part (QQQQ) of the invoice number, so it must be 1 to 15 characters with no spaces [FIN-11: confirm the code for each branch]. *Acceptance:* a Sales Invoice for branch BR03 gets a number containing BR03.
@@ -226,6 +226,10 @@ Compact sample:
 
 **SSCL switch.** SSCL is switched on or off per company. Once on, it applies to every new sale and purchase. It can be removed from a single invoice, which removes only SSCL; VAT stays. [FIN-2: who may remove SSCL, and when?] [FIN-3: is SSCL on purchases a cost or recoverable, and which ledger?]
 
+**Tax code slug.** Every tax code has a stable, unique slug (for example `lk-vat-standard`) that API callers use to name it. The slug never changes when the rate changes; a new rate is a new rate row under the same slug.
+
+**Tax check on API input.** A caller that sends a tax amount on a line also sends the tax code slug. The server recomputes the tax from the slug's rate effective on the document date, using the pack's order and rounding, and rounds to currency precision. If the caller's amount differs from the recomputed amount, the request is rejected with both values and nothing is saved. Callers that send no tax amount get the server's figure. *Acceptance:* a line of 100.00 sent with slug `lk-vat-standard` and VAT 18.00 is accepted when that slug's rate is 18%; the same line sent with VAT 17.99 is rejected. The 18% rate here is illustrative; actual rates are verify with local adviser [OQ-1].
+
 **Who edits tax codes.** Only roles with the Finance setup "tax masters" permission (section 5). Every change is logged with user, date, old value and new value [FIN-6: who in finance owns rate changes?].
 
 **VAT and SSCL order [OQ-1].** The current answer is VAT first, then SSCL. Sri Lankan practice may be the reverse. Both are shown with an illustrative SSCL rate of 2.5%:
@@ -249,7 +253,8 @@ The totals match but the VAT reported to IRD differs. Because the order is set i
 - Document types (tax invoice, abbreviated invoice, service invoice, credit and debit notes and others) with mandatory fields and validations from the country pack.
 - Numbering series per branch, fiscal year and document type, gap-free, pattern from the pack. The number is assigned at issue, in the same transaction that posts to the ledger.
 - Invoice and note templates per branch and language (English, Sinhala, Tamil, Nepali).
-- Fiscal calendar per company: Gregorian or Bikram Sambat (others by pack), with Open, Soft-closed and Closed periods. Dates are stored in Gregorian (AD) and shown in the configured calendar (Bikram Sambat in Nepal).
+- Fiscal calendar per company: Gregorian or Bikram Sambat (others by pack). Dates are stored in Gregorian (AD) and shown in the configured calendar (Bikram Sambat in Nepal).
+- **Monthly periods.** Each fiscal year is split into monthly periods (calendar months for Gregorian years, Bikram Sambat months for Nepal; the Nepal month boundaries come from the pack, verify with local adviser). Each period is Open, Soft-closed or Closed. Posting into a Soft-closed period is allowed only to roles with that permission; a Closed period accepts no postings. *Acceptance:* creating a fiscal year creates 12 Open periods; a user without the permission cannot issue a document dated in a Soft-closed period.
 
 **Numbering.** The format is built from parts: fixed text, year (calendar or fiscal), month (MMM), branch code, and a running number with configurable padding. Examples: Nepal `UCC-2083/2084-****`; Sri Lanka `26OCT_BR03_1`. Restart cycle: never, monthly, yearly or fiscal year [OQ-3]. Tax invoice numbers are sequential with no gaps; the number is taken at issue, so drafts have none. A voided invoice keeps its number and shows as Voided; its full reversal is linked to it. With the Sri Lanka format: no spaces and at most 40 characters. *Acceptance:* the first invoice of a new cycle restarts the running number; voiding leaves no gap; the first October 2026 invoice of branch BR03 is `26OCT_BR03_1`.
 
@@ -288,6 +293,7 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 - FR-GL-2: Append-only; posted vouchers are reversed, never edited or deleted. The ledger is written only when a document is issued; drafts and approvals never touch it.
 - FR-GL-3: One company per deployment, with branches; books in base currency only, with the post difference action (3.8). Code stays multi-tenant-ready.
 - FR-GL-4: Every document carries exactly one business segment (hierarchy node), inherited by all its lines; every line carries an account and any dimensions. Customer, vendor, bank and tax ledgers are company-wide.
+- FR-GL-7: The document's segment is the only segment. A line whose service, or any dimension value, belongs to a different segment is rejected, and the document is not saved. Dimensions that are not tied to a segment, such as Service Type, are allowed on any line. *Acceptance:* an FTL invoice with a line whose service sits under PTL is rejected; the same invoice with Service Type = E-Commerce Delivery on a line is accepted.
 - FR-GL-5: Sub-ledgers post only through their control ledgers.
 - FR-GL-6: Posting date validated against the company's period state. Posting into a Soft-closed period is allowed only to roles that hold that permission.
 
@@ -307,6 +313,7 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 - FR-BI-3: Bulk invoicing by API or file, up to 20,000 invoices a batch, idempotent by source reference.
 - FR-BI-4: Bill discounts and bill terms. No price lists or customer-specific prices: the user enters service, rate and quantity.
 - FR-BI-5: Issued invoices are immutable; the PDF, the authority payload and its acknowledgement are stored and hashed.
+- FR-BI-6: **Invoice with an attached journal.** One invoice request may carry an optional, separate journal (for example an expense or cost booked alongside the sale). The server creates the invoice and a linked Journal Voucher and posts both in one database transaction: either both are issued or neither is. Each gets its own gap-free number from its own series. The journal must balance on its own and follows the same segment, period and approval rules as any journal. Reversing or voiding the invoice does not reverse the journal automatically: it flags the linked journal for a user to decide whether to reverse it, and the flag stays on the journal until that decision is recorded. *Acceptance:* an invoice request with an unbalanced attached journal is rejected and no invoice number is used; reversing an invoice with a linked journal leaves the journal posted and marked for decision.
 
 ### 4.3 Returns, credit and debit notes
 
@@ -402,6 +409,7 @@ Connector settings (per company):
 
 ### 4.12 Period close
 
+- FR-PC-0: Close runs per monthly period (3.8). Soft close is limited to roles with the soft-close permission.
 - FR-PC-1: Soft close with a checklist (unreconciled items, pending submissions, sub-ledger mismatches, suspense balance).
 - FR-PC-2: Hard close with balance snapshot; reopening requires approval.
 - FR-PC-3: Year-end close per the company calendar to retained earnings.
@@ -697,21 +705,25 @@ One codebase, deployed once per customer. Each deployment has its own app contai
 - **Guided setup**: country, industry, company and branches, hierarchy template, chart-of-accounts template, taxes, numbering, first users. A small business completes it in under one day.
 - **Import templates**: chart of accounts, hierarchy, services, customers, vendors, opening balances by ledger and dimension, open receivables and payables at document level.
 - **History**: optional read-only import of 1–2 years for comparatives.
+- **Closed years on migration**: fiscal years that were already closed before migration are loaded with all their periods Closed and locked. They cannot be reopened in the product; a correction goes into the first open period.
 - **Validation**: every import is validated as a whole, with a row-level error report, before anything posts.
 - **Parallel run**: at least one full month reconciled to the legacy system before switch-off.
 - **Partners**: a partner console for managing many client deployments is a later feature.
 
 ## 12. Release plan
 
-| Phase | Duration | Scope | Acceptance criteria |
-|---|---|---|---|
-| 0. Discovery | 6–8 weeks | 10+ customer interviews in 3 industries; Sri Lanka rules confirmed; architecture decisions | 3 signed design partners; Sri Lanka pack scope signed off by a local adviser |
-| 1. Core MVP + Sri Lanka pack | 8–10 months | Sections 3–5 and 8; Sri Lanka pack; public API v1 | All FRs pass automated tests; load test at 2× targets; external accounting review passed |
-| 2. Pilot and launch | 4–6 months | Design partners live; RAMIS connector; webhooks; extension framework; developer portal; self-service onboarding | 3 partners closing months in the product for 90 days; RAMIS submissions accepted; one partner extension live |
-| 3. Nepal pack | 3–4 months | Nepal pack and CBMS connector; IRD software enlistment | Enlistment granted; one Nepali tenant live with ≥ 99.9% CBMS acknowledgement |
-| 4. Further countries | 2–4 months each | One country pack at a time | Pack signed off by a local adviser; first tenant live |
+Aligned with the Technical Plan (sections 13 and 14). The Sri Lanka pilot can go live about 13 to 17 months from the start of Phase 0; Nepal follows 3 to 4 months after the pilot gate. Estimates have low-to-medium confidence until the RAMIS specification and the pilot's must-haves are known.
 
-Each phase starts only when the previous phase meets its criteria.
+| Phase | Duration | Scope | Exit criteria |
+|---|---|---|---|
+| 0. Discovery | 6–8 weeks | Sri Lanka rules confirmed with a local adviser; written IRD answer on RAMIS access for many taxpayers; part-time accountant engaged; Sinhala and Tamil PDF prototype; pilot must-haves agreed | Sri Lanka pack scope signed off by a local adviser; accountant signs off the posting rules |
+| 1. MVP + Sri Lanka pack | 11–15 months with 4 engineers (about 45–62 person-months); about double with 2 engineers | Ledger, sales, purchases, receipts and payments, journals, core reports, Sri Lanka pack and RAMIS connector, monthly period close, public REST API v1 and bulk import | All FRs in scope pass automated tests; load test at 2× the section 8 targets; an accountant processes and closes one month of real transactions |
+| Pilot go-live | At the end of Phase 1 | Hosted pilot deployment under the technology transfer agreement | One full month run in parallel with the customer's current books, reconciled to the cent; RAMIS submissions accepted |
+| 2. After pilot | Set at the pilot gate | Webhooks, developer portal, payment runs and bank files, MT940 and bank APIs, gateway settlement, milestone and progress billing, Flutter app for approvals, dashboards and receipts | Pilot customer closing months in the product |
+| 3. Nepal pack | 3–4 months after the pilot gate | Nepal pack and CBMS connector; IRD software enlistment | Enlistment granted; one Nepali customer live |
+| 4. Later | Each item scoped on its own | Extension hooks and embedded UI; plug-ins such as fixed assets; further country packs | Each pack signed off by a local adviser |
+
+Not in the estimate: Phase 0, the Nepal pack, the mobile app and data migration. Each phase starts only when the previous phase meets its exit criteria.
 
 ## 13. Success metrics
 
