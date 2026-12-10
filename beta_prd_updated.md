@@ -9,15 +9,24 @@ A configurable, multi-tenant, API-first billing and accounting core that any bus
 | Merged in | `beta_prd_updated.md` (which already reflects the edited `beta_prd_final.docx`), `accounting_db_schema.txt` and the finance review items [FIN-n] |
 | Source files | None of the source files were changed |
 | Status | Draft. Nothing here is signed off |
+| Reconciled | 10 Dec 2026: sections on money precision, currency, multi-company, business segments, voiding, pricing and the tech stack were corrected to match the platform decisions in the project goal and the Technical Plan. Where this document and those decisions disagree, the decisions win |
 
 **How to read this document.** Decisions are written as requirements. Anything still undecided is marked **[OQ-n]** and listed under [Open questions](#143-open-questions). Items where finance has been asked to confirm a working answer are marked **[FIN-n]**, using the numbering in `beta_prd_finance_review.txt`.
 
 ### What changed when the beta PRD was merged into Core
 
-1. **Core decisions replace the beta decisions:** the Sri Lanka invoice format is binding from 1 Oct 2026 (Gazette 2500/106). Receipts and payments are allocated to invoices, with advances and cheque bounces. The platform is multi-currency, and money is stored to 8 decimals. There are full roles with maker-checker approval, soft and hard period close, and line-level returns. The business hierarchy has up to 5 levels, plus dimensions. Group receipts, notifications, the full report set and Sinhala and Tamil templates are in scope.
+1. **Core decisions replace the beta decisions:** the Sri Lanka invoice format is binding from 1 Oct 2026 (Gazette 2500/106). Receipts and payments are allocated to invoices, with advances and cheque bounces. Money is stored to 8 decimals and the books are kept in the base currency only (see the reconciliation note below). There are full roles with maker-checker approval, soft and hard period close, and line-level returns. The business hierarchy has up to 5 levels, plus dimensions. Group receipts, notifications, the full report set and Sinhala and Tamil templates are in scope.
 2. **Detail brought in from the beta PRD:** system and company settings, the tax configuration and the VAT/SSCL order example, number format and amount-in-words, rounding, numbering, Bill Terms, Payment Modes, all ten voucher types with their accounting entries and acceptance tests, the Sri Lanka Tax Invoice layout, the tax authority sync fields, the data model mapping and the compliance checklist.
-3. **Removed because Core settles them:** "post only on reconciliation", "no matching of receipts to invoices", "no bounce action", "one base currency", "8 stored decimals", "super_admin and admin only", "no period lock date", "full returns only", "Dimensions out of scope", "English only" and the beta out-of-scope list.
-4. **Open questions:** OPEN-6 (calendar), OPEN-8 (Close FY) and OPEN-10 (reports at launch) are closed by Core. OPEN-4 and OPEN-7 are narrowed. The rest are carried over and renumbered as OQ-n, alongside Core's own open questions.
+3. **Removed because Core settles them:** "post only on reconciliation", "no matching of receipts to invoices", "no bounce action", "super_admin and admin only", "no period lock date", "full returns only", "Dimensions out of scope", "English only" and the beta out-of-scope list.
+4. **Reconciled with the platform decisions (10 Dec 2026):**
+   - Money is `NUMERIC(20,8)` everywhere; the server rounds to the currency's precision before posting; the frontend never rounds; amounts travel as strings in JSON and are handled with decimal.js.
+   - Books are kept in the base currency only (LKR or NPR). Foreign-currency deals are posted in the base currency, and a "post difference" action books exchange gains or losses and bank charges.
+   - One deployment per customer and one company per deployment (branches allowed). The code stays multi-tenant-ready.
+   - One business segment per document; customer, vendor, bank and tax ledgers are company-wide.
+   - Void is a full reversal, only with a special permission, and is reported to the tax authority.
+   - No pricing engine; the credit limit warns and never blocks; deferral of advance income is a company setting plus a flag per service.
+   - Tech stack: TypeScript + NestJS modular monolith, PostgreSQL, Graphile Worker, Keycloak, React, Terraform. No Go, Kafka, Temporal, Kubernetes or microservices in the first release.
+5. **Open questions:** OPEN-6 (calendar), OPEN-8 (Close FY) and OPEN-10 (reports at launch) are closed by Core. OPEN-4 and OPEN-7 are narrowed. The rest are carried over and renumbered as OQ-n, alongside Core's own open questions.
 
 ---
 
@@ -67,22 +76,22 @@ One finance core where business structure, services, chart of accounts, taxes an
 | Approver | Finance manager | Maker-checker queue with full context |
 | Auditor | External audit firm | Read-only access, audit trail, exports |
 | Tenant admin | Customer's finance lead | Users, roles, configuration, templates |
-| Implementation partner | Accounting firm | Onboard and manage many client tenants |
+| Implementation partner | Accounting firm | Onboard and manage many client deployments |
 | Integration developer | Software house building an ERP | Documented APIs, sandbox, webhooks, extension model |
 
 ## 3. Configuration model
 
-Everything a tenant needs to model its business is data. Every posting carries two coordinates: the **account** (what the amount is) and the **business hierarchy node** (where it came from), plus any independent dimensions.
+Everything a customer needs to model its business is data. Every posting carries two coordinates: the **account** (what the amount is) and the **business hierarchy node** (where it came from), plus any independent dimensions.
 
 ### 3.1 Configuration levels
 
-Every setting starts from a neutral system default, or from the country pack, and the tenant edits it.
+Every setting starts from a neutral system default, or from the country pack, and the customer edits it. Each deployment serves one customer with one company; the company may have many branches. The code and schema stay multi-tenant-ready (every table carries `tenant_id`), but the first release runs one company per deployment.
 
 | Level | Examples |
 |---|---|
 | System | Date and time format, calendars, decimal precision, supported number systems |
-| Tenant | Users, roles, approval rules, templates, country pack version |
-| Entity (legal company) | Company details, base currency, fiscal calendar, tax registration and tax rates, number format, ledger setup, tax authority synchronization |
+| Deployment (one customer, one company) | Users, roles, approval rules, templates, country pack version |
+| Company | Company details, base currency, fiscal calendar, tax registration and tax rates, number format, ledger setup, tax authority synchronization |
 | Branch | Tax registration number, address, invoice template, number series, branch code |
 | User | Date display, language |
 
@@ -101,7 +110,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 | Decimal precision: Amount | 2 shown | 599.12 |
 | Service types | List of text entries added by the tenant | Sales, Fuel Surcharge |
 
-### 3.3 Entity (company) settings
+### 3.3 Company settings
 
 **Company details**
 
@@ -114,15 +123,15 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 | Excise number | Text, optional | [OQ-9: keep, or make a generic secondary tax number?] |
 | Phone number, Landline number, Email | Text | |
 | Bill prefix * | Text | Prefix of bill numbers. See 3.8 |
-| Base currency * | Selection | LKR for the Sri Lanka rollout. Locked after first posting |
-| Onboarding fiscal year * | Selection | First fiscal year the entity runs in the system. Opening balances load here |
+| Base currency * | Selection | LKR for the Sri Lanka rollout, NPR for Nepal. Locked after first posting. All books are kept in this currency only |
+| Onboarding fiscal year * | Selection | First fiscal year the company runs in the system. Opening balances load here |
 | Opening days | Checklist, Sunday to Saturday | Working days |
 
 **Company options**
 
 | Option | Type | Effect |
 |---|---|---|
-| Enable multiple branches | Checkbox | Entity can have more than one branch |
+| Enable multiple branches | Checkbox | The company can have more than one branch |
 | Enable branch-wise customer | Checkbox | Customers belong to a branch |
 | Enable ledger-associated sub-ledger | Checkbox | Ledgers can carry sub-ledgers |
 | Enable business-wise customer | Checkbox | Customers belong to a business [OQ-9: difference from branch-wise?] |
@@ -132,7 +141,8 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 - Levels are user-defined: name, order, depth (up to 5 recommended) and whether required on documents. Default template: Business Unit → Business Segment → Service Type → Service.
 - Each node has one parent; leaf nodes are services or items.
 - Nodes are reporting dimensions and permission scopes at the same time.
-- Nodes with postings are deactivated, never deleted; renames keep history.
+- **One business segment per document.** Each document carries exactly one hierarchy node (business segment); every ledger line of that document inherits it. Customer, vendor, bank and tax ledgers are company-wide and are not split by segment.
+- Nodes with postings are never moved to another parent and never deleted; renames keep history. To restructure, create a new node and deactivate the old one.
 - Independent dimensions (branch, project, cost centre, salesperson, or any tenant-defined one) sit beside the hierarchy.
 
 | Level | Logistics company | Education consultancy |
@@ -149,7 +159,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 - Five fixed natures (system): Assets, Liabilities, Equity, Income, Expense.
 - User-defined account groups of any depth beneath them; each group inherits its nature. System groups cannot be deleted.
 - Ledgers only at the leaves; postings go to ledgers, never to groups.
-- Ledger flags: control (customers, vendors, tax), cash, bank, manual posting allowed, currency, contra.
+- Ledger flags: control (customers, vendors, tax), cash, bank, manual posting allowed, contra. Ledgers hold base currency only.
 - Sub-ledgers (customers, vendors, employees) attach to control ledgers.
 - Protected system ledgers: Retained Earnings, Rounding Off, Exchange Gain/Loss, Suspense.
 - Moving a ledger across natures requires an approved reclassification journal.
@@ -158,7 +168,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 | Item | Key fields | Rules | Acceptance |
 |---|---|---|---|
 | Account group | Code, name, parent, nature | Nature decides Balance Sheet or Profit and Loss placement | A ledger placed in an income group appears in Profit and Loss, not the Balance Sheet |
-| Ledger | Code, name, group, flags, currency, opening balance, active | Unique code per entity. Posted ledgers are deactivated, not deleted. Remap or merge only through an approved reclassification journal (FR-UT-2) | A ledger flagged Cash shows on the cash book |
+| Ledger | Code, name, group, flags, opening balance, active | Unique code per company. Posted ledgers are deactivated, not deleted. Remap or merge only through an approved reclassification journal (FR-UT-2) | A ledger flagged Cash shows on the cash book |
 | Sub-ledger | ID, name, code, type (Customer, Vendor, Employee, Other), parent control ledger, status | Unique code. Code format is set per type and can be auto-generated (prefix plus running number). Balances roll up to the parent ledger in every report. Posted sub-ledgers are deactivated, not deleted. List page has search, filter, export and create | Total of all sub-ledger balances equals the parent ledger balance in the Trial Balance. A deactivated sub-ledger cannot be picked on new documents |
 
 Compact sample:
@@ -187,7 +197,8 @@ Compact sample:
 
 - Each service or item carries: sales GL, sales-return GL, purchase GL (optional), tax category, unit, default rate.
 - GL resolution for a document line: the service's GL, else the nearest parent node's default, else the tenant default.
-- Price lists, customer-specific prices and discounts with validity dates.
+- No pricing engine: the user enters the service, rate and quantity on each line. A service's default rate only pre-fills the line and can be overwritten. Line and bill discounts are entered on the document (Bill Terms).
+- **Deferral of advance income.** A company setting turns deferral on; a flag on each service marks its income as deferrable. Invoices for flagged services post to a deferred income ledger and are released to income on schedule.
 
 | Item | Key fields | Rules | Acceptance |
 |---|---|---|---|
@@ -209,11 +220,11 @@ Compact sample:
 | Posting | Each tax type maps to its own payable or receivable ledger |
 | Reports | Tax books, summaries and returns generated from the same definitions |
 
-**Tax codes.** Each tax code has an editable name, type, printed label, rate, effective dates, calculation order, exempt and zero-rated flags, and linked input and output ledgers. A rate change is a new row with a new effective date. Issued documents keep the rate they were created with. Entities in the same tenant can run different rates at the same time.
+**Tax codes.** Each tax code has an editable name, type, printed label, rate, effective dates, calculation order, exempt and zero-rated flags, and linked input and output ledgers. A rate change is a new row with a new effective date. Issued documents keep the rate they were created with.
 
 **Pricing.** Prices can be entered including or excluding tax, chosen per line. Example: 118 entered "including VAT" at 18% is revenue 100 plus VAT 18. An invoice that carries no tax is printed as a **Non-Tax Invoice** [FIN-4: is that the correct title?].
 
-**SSCL switch.** SSCL is switched on or off per entity. Once on, it applies to every new sale and purchase. It can be removed from a single invoice, which removes only SSCL; VAT stays. [FIN-2: who may remove SSCL, and when?] [FIN-3: is SSCL on purchases a cost or recoverable, and which ledger?]
+**SSCL switch.** SSCL is switched on or off per company. Once on, it applies to every new sale and purchase. It can be removed from a single invoice, which removes only SSCL; VAT stays. [FIN-2: who may remove SSCL, and when?] [FIN-3: is SSCL on purchases a cost or recoverable, and which ledger?]
 
 **Who edits tax codes.** Only roles with the Finance setup "tax masters" permission (section 5). Every change is logged with user, date, old value and new value [FIN-6: who in finance owns rate changes?].
 
@@ -236,11 +247,11 @@ The totals match but the VAT reported to IRD differs. Because the order is set i
 ### 3.8 Documents, numbering and calendars
 
 - Document types (tax invoice, abbreviated invoice, service invoice, credit and debit notes and others) with mandatory fields and validations from the country pack.
-- Numbering series per entity, branch, fiscal year and document type, gap-free, pattern from the pack.
-- Invoice and note templates per entity, branch and language (English, Sinhala, Tamil, Nepali).
-- Fiscal calendars per entity: Gregorian or Bikram Sambat (others by pack), with Open, Soft-closed and Closed periods. Dates are stored in Gregorian and shown in the configured calendar.
+- Numbering series per branch, fiscal year and document type, gap-free, pattern from the pack. The number is assigned at issue, in the same transaction that posts to the ledger.
+- Invoice and note templates per branch and language (English, Sinhala, Tamil, Nepali).
+- Fiscal calendar per company: Gregorian or Bikram Sambat (others by pack), with Open, Soft-closed and Closed periods. Dates are stored in Gregorian (AD) and shown in the configured calendar (Bikram Sambat in Nepal).
 
-**Numbering.** The format is built from parts: fixed text, year (calendar or fiscal), month (MMM), entity or branch code, and a running number with configurable padding. Examples: Nepal `UCC-2083/2084-****`; Sri Lanka `26OCT_BR03_1`. Restart cycle: never, monthly, yearly or fiscal year [OQ-3]. Tax invoice numbers are sequential with no gaps; the number is taken at issue, so drafts have none. A cancelled invoice keeps its number and shows as Cancelled. With the Sri Lanka format: no spaces and at most 40 characters. *Acceptance:* the first invoice of a new cycle restarts the running number; cancelling leaves no gap; the first October 2026 invoice of branch BR03 is `26OCT_BR03_1`.
+**Numbering.** The format is built from parts: fixed text, year (calendar or fiscal), month (MMM), branch code, and a running number with configurable padding. Examples: Nepal `UCC-2083/2084-****`; Sri Lanka `26OCT_BR03_1`. Restart cycle: never, monthly, yearly or fiscal year [OQ-3]. Tax invoice numbers are sequential with no gaps; the number is taken at issue, so drafts have none. A voided invoice keeps its number and shows as Voided; its full reversal is linked to it. With the Sri Lanka format: no spaces and at most 40 characters. *Acceptance:* the first invoice of a new cycle restarts the running number; voiding leaves no gap; the first October 2026 invoice of branch BR03 is `26OCT_BR03_1`.
 
 **Number format and amount-in-words** (display only):
 
@@ -250,20 +261,20 @@ The totals match but the VAT reported to IRD differs. Because the order is set i
 | Names in words | Thousand, million, billion; or thousand, lakh, crore, arab | One hundred million or ten crore |
 | Separators | Thousand and decimal separator | Comma and period by default |
 
-Applies on every screen, document, report, PDF, print and email. Data entry accepts numbers with or without separators. Amount-in-words uses the currency name and sub-unit of the document currency (LKR as Rupees and Cents; NPR as Rupees and Paisa). *Acceptance:* the same total prints as 10,000,000.00 or 1,00,00,000.00 with matching words, depending on the setting.
+Applies on every screen, document, report, PDF, print and email. Data entry accepts numbers with or without separators. Amount-in-words uses the currency name and sub-unit of the base currency (LKR as Rupees and Cents; NPR as Rupees and Paisa). *Acceptance:* the same total prints as 10,000,000.00 or 1,00,00,000.00 with matching words, depending on the setting.
 
 **Decimals and rounding.**
 
 | Value | Rule |
 |---|---|
-| Money (amounts, rates, prices) | Stored as `NUMERIC(20,4)` or integer minor units, never floating point. Shown and printed to the currency's decimals (2 for LKR) |
+| Money (amounts, rates, prices) | Stored as `NUMERIC(20,8)`, never floating point or integer minor units. The server rounds every amount to the currency's precision (2 for LKR and NPR) before posting; ledger lines therefore hold rounded amounts. The frontend never rounds. The API sends and receives amounts as strings; code uses decimal.js |
 | Quantity | 0 decimals by default |
-| Exchange rates | Stored with each document [OQ-10: number of decimals] |
+| Exchange rates | Not used for posting: books are in base currency only. A foreign amount and rate may be kept on a document as reference text |
 | Rounding | Line or document level per country pack. Methods: round up, round down, nearest whole number, nearest number divisible by 5. Rounding differences post to the system Rounding Off ledger [FIN-39: which method for the client?] |
 
-Decimal settings are locked after the first posting. *Acceptance:* an amount of 10.123456 is stored as 10.1235 and prints as 10.12.
+Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.123456 is stored as 10.12345600; a line of quantity 1 at that rate posts 10.12 to the ledger and prints as 10.12. The browser receives "10.12" as a string.
 
-**Currency.** Multi-currency (FR-GL-3). Each entity has one base currency. A document can be in a foreign currency at that day's rate; the ledger keeps both the transaction amount and the base amount. Reports can also be shown in a reporting currency. Open foreign-currency balances are revalued at period end, and differences post to Exchange Gain/Loss.
+**Currency.** Books are kept in the base currency only (LKR or NPR). A deal in a foreign currency is posted in the base currency at the amount the user enters; there are no foreign-currency ledgers, no revaluation and no reporting currency. When the base-currency amount actually received or paid differs from the amount posted (exchange movement or bank charges), the user runs the **post difference** action on the receipt or payment: it posts the difference to Exchange Gain/Loss or Bank Charges and closes the open item. *Acceptance:* an invoice posted at LKR 30,000 settled by a bank credit of LKR 29,700 is closed by post difference, which posts LKR 300 to Exchange Gain/Loss or Bank Charges as the user chooses.
 
 **Bill Terms.** Master list of terms (for example Line Discount, Bill Discount, Trade Discount, VAT, SSCL), each with a level (line or bill) and external rate (taken from the service or tax code). Per document type (Sales, Purchase, Service): an ordered list of terms, each with ledger, sign (+ or -) and base value (basic amount, taxable amount, follow amount meaning the running total after earlier terms, or subtotal). The order is the calculation order, set by drag and drop. The terms applied to an issued document are frozen with it. *Acceptance:* moving SSCL before or after VAT changes the totals as shown in 3.7.
 
@@ -273,27 +284,28 @@ Decimal settings are locked after the first posting. *Acceptance:* an amount of 
 
 ### 4.1 Core ledger
 
-- FR-GL-1: Double-entry only; every voucher balances per currency and in base currency, enforced by the database.
-- FR-GL-2: Append-only; posted vouchers are reversed, never edited or deleted.
-- FR-GL-3: Multi-entity per tenant; multi-currency (transaction, entity base, reporting) with daily rates and revaluation.
-- FR-GL-4: Every line carries account, hierarchy node and dimensions.
+- FR-GL-1: Double-entry only; every voucher balances in base currency, enforced by the database.
+- FR-GL-2: Append-only; posted vouchers are reversed, never edited or deleted. The ledger is written only when a document is issued; drafts and approvals never touch it.
+- FR-GL-3: One company per deployment, with branches; books in base currency only, with the post difference action (3.8). Code stays multi-tenant-ready.
+- FR-GL-4: Every document carries exactly one business segment (hierarchy node), inherited by all its lines; every line carries an account and any dimensions. Customer, vendor, bank and tax ledgers are company-wide.
 - FR-GL-5: Sub-ledgers post only through their control ledgers.
-- FR-GL-6: Posting date validated against the entity's period state.
+- FR-GL-6: Posting date validated against the company's period state. Posting into a Soft-closed period is allowed only to roles that hold that permission.
 
 **Rules for all documents**
-- Every document carries: number, date, entity, branch, hierarchy node, dimensions, currency and rate, narration, status and creator.
-- Statuses: Draft, Submitted (pending approval), Rejected, Issued or Posted, Reversed, Cancelled (drafts only).
-- No editing after issue or posting. A mistake is corrected by reversal, a credit or debit note, or cancel and reissue for a draft [FIN-16].
+- Every document carries: number, date, branch, one business segment, dimensions, narration, status and creator.
+- Statuses: Draft, Submitted (pending approval), Rejected, Issued or Posted, Reversed, Voided. A draft can be discarded; it has no number.
+- No editing or deleting after issue or posting. A mistake is corrected by reversal or by a credit or debit note [FIN-16].
+- **Void.** Only a role with the special Void permission can void an issued document. A void posts a full reversal on the void date, keeps the original number (shown as Voided) and is reported to the tax authority through the same pipeline as invoices.
 - Backdating is allowed only into an Open period; Soft-closed periods need the close permission (4.11).
 - Approval follows the approval rules in section 5 (by module, amount, account and node). Journal vouchers need approval by default. API clients carry roles like users, so an API client may be given a role that posts without approval [FIN-21].
-- Tax, number format and decimals follow entity and pack settings.
+- Tax, number format and decimals follow company and pack settings.
 
 ### 4.2 Billing engine and sales invoicing
 
 - FR-BI-1: Billing models: recurring (fees, rentals), instalment or milestone (real estate), progress billing with advances and retention (construction), usage or metered (imported by API), one-off.
 - FR-BI-2: Sales invoice (goods), service invoice and abbreviated invoice, as the country pack allows. Abbreviated invoice is off for Sri Lanka by default [FIN-14].
 - FR-BI-3: Bulk invoicing by API or file, up to 20,000 invoices a batch, idempotent by source reference.
-- FR-BI-4: Bill discounts and bill terms; customer-specific prices.
+- FR-BI-4: Bill discounts and bill terms. No price lists or customer-specific prices: the user enters service, rate and quantity.
 - FR-BI-5: Issued invoices are immutable; the PDF, the authority payload and its acknowledgement are stored and hashed.
 
 ### 4.3 Returns, credit and debit notes
@@ -310,13 +322,14 @@ Decimal settings are locked after the first posting. *Acceptance:* an amount of 
 
 ### 4.5 Customers and vendors
 
-- FR-PA-1: Masters with tax IDs validated by the country pack, addresses, terms, credit limits, credit days, salesperson, hierarchy defaults.
+- FR-PA-1: Masters with tax IDs validated by the country pack, addresses, terms, credit limits, credit days, salesperson, hierarchy defaults. A credit limit warns the user when exceeded and never blocks the document.
 - FR-PA-2: Changes to tax ID or bank details require approval and are logged.
 - FR-PA-3: Statements, ageing and outstanding by party and salesperson.
 
 ### 4.6 Receipts and payments
 
-- FR-RP-1: Receipts by cash, bank, cheque, card, wallet or gateway; allocation to many invoices, advances and on-account.
+- FR-RP-1: Receipts by cash, bank, cheque, card, wallet or gateway; matched to invoices (oldest first by default, user may change) or held on account as an advance.
+- FR-RP-8: Post difference action on receipts and payments for exchange gains or losses and bank charges (3.8).
 - FR-RP-2: Group receipts and group payments in one document.
 - FR-RP-3: Post-dated cheques: record, deposit, clear, bounce, with a PDC register.
 - FR-RP-4: Vendor payment runs with approval and bank-file export.
@@ -334,15 +347,15 @@ Decimal settings are locked after the first posting. *Acceptance:* an amount of 
 
 | Document | Purpose | Key fields | Accounting entry | Rules and acceptance |
 |---|---|---|---|---|
-| Sales Invoice (S.I) | Bill a customer. Credit by default, Cash as an option | Invoice type (Credit or Cash), customer, services, quantity, rate, discount, taxes, currency, due date, date of supply, mode of payment, external reference | Credit: Dr Customer. Cash: Dr Cash. Cr Sales (net), Cr Output VAT, Cr SSCL Payable when SSCL is on | Sri Lanka: Tax Invoice format (6.2.1). Only VAT-able lines go on a Tax Invoice; others go on a Non-Tax Invoice [FIN-5]. Cancelled after authority sync only by Credit Note. **Acceptance:** a credit invoice of 100 with VAT 18% and SSCL off posts Dr Customer 118, Cr Sales 100, Cr Output VAT 18 |
+| Sales Invoice (S.I) | Bill a customer. Credit by default, Cash as an option | Invoice type (Credit or Cash), customer, business segment, services, quantity, rate, discount, taxes, due date, date of supply, mode of payment, external reference | Credit: Dr Customer. Cash: Dr Cash. Cr Sales (net), Cr Output VAT, Cr SSCL Payable when SSCL is on | Sri Lanka: Tax Invoice format (6.2.1). Only VAT-able lines go on a Tax Invoice; others go on a Non-Tax Invoice [FIN-5]. Corrected by Credit Note; voided only with the Void permission, as a full reversal reported to the authority. **Acceptance:** a credit invoice of 100 with VAT 18% and SSCL off posts Dr Customer 118, Cr Sales 100, Cr Output VAT 18 |
 | Purchase Invoice (P.I) | Record a supplier bill for expenses or assets | Supplier, supplier invoice no., date, lines with expense or asset ledger, amount, taxes, capitalisation flag | Dr Expense or Asset (net), Dr Input VAT; SSCL as set on the tax code [FIN-3] / Cr Supplier | **Acceptance:** the same supplier invoice no. cannot be saved twice for the same supplier |
-| Journal Voucher (J.V) | Adjust balances between ledgers | Ledger lines with debit, credit, sub-ledger, node and dimensions | As entered | Total debit equals total credit. **Acceptance:** an unbalanced voucher cannot be saved; an unapproved voucher does not appear in reports. Negative line amounts are allowed, as in the current system [FIN-22] |
+| Journal Voucher (J.V) | Adjust balances between ledgers | Business segment; ledger lines with debit, credit, sub-ledger and dimensions | As entered | Total debit equals total credit. **Acceptance:** an unbalanced voucher cannot be saved; an unapproved voucher does not appear in reports. Negative line amounts are allowed, as in the current system [FIN-22] |
 | Debit Note (D.N) | Purchase return or adjustment against a Purchase Invoice | Supplier, reference invoice and line, reason code, quantity or amount, tax | Dr Supplier / Cr Expense or Asset, Cr Input VAT | Full or line-level. Limited to the open balance unless approved. Direct print |
 | Credit Note (C.N) | Sales return or adjustment against a Sales or Service Invoice; corrects an invoice already sent to the authority | Customer, reference invoice and line, reason code, quantity or amount, tax | Dr Sales Returns, Dr Output VAT, Dr SSCL Payable / Cr Customer (or Cash) | Full or line-level. Sent to the authority when sync is on. Direct print |
-| Bank Payment (B.P) | Pay suppliers or expenses from a bank account | Payment type (Cheque, Transfer, Digital Wallet, PDC), bank ledger, payee and sub-ledger, amount, currency, cheque no. and date, bank name, invoice allocations, withholding, narration | Dr Payee / Cr Bank, Cr WHT Payable when withholding applies | Allocated to invoices, as an advance or on account. PDC follows the PDC register (FR-RP-3) |
+| Bank Payment (B.P) | Pay suppliers or expenses from a bank account | Payment type (Cheque, Transfer, Digital Wallet, PDC), bank ledger, payee and sub-ledger, amount, cheque no. and date, bank name, invoice allocations, withholding, narration | Dr Payee / Cr Bank, Cr WHT Payable when withholding applies | Allocated to invoices, as an advance or on account. PDC follows the PDC register (FR-RP-3) |
 | Cash Payment (C.P) | Pay suppliers or expenses in cash | As Bank Payment, with a cash ledger | Dr Payee / Cr Cash | Blocked if it would make cash negative (FR-RP-7) |
 | Contra | Move money between cash and bank, or between banks | From account, to account, amount, reference | Dr To / Cr From | From and to must be different cash or bank ledgers [FIN-30] |
-| Bank Receipt (B.R) | Receive customer payments into a bank account | Receipt type (Cheque, Transfer, Card, Wallet, Gateway, PDC), bank ledger, customer and sub-ledger, amount, currency, cheque no. and date, bank name, invoice allocations, withholding, narration | Dr Bank, Dr WHT Receivable when withheld / Cr Customer | Allocated to one or many invoices, as an advance or on account. **Acceptance:** a receipt of 118 allocated to a 118 invoice leaves that invoice with a zero balance in ageing |
+| Bank Receipt (B.R) | Receive customer payments into a bank account | Receipt type (Cheque, Transfer, Card, Wallet, Gateway, PDC), bank ledger, customer and sub-ledger, amount, cheque no. and date, bank name, invoice allocations, withholding, narration | Dr Bank, Dr WHT Receivable when withheld / Cr Customer | Matched to invoices oldest first by default, or held on account. **Acceptance:** a receipt of 118 allocated to a 118 invoice leaves that invoice with a zero balance in ageing |
 | Cash Receipt (C.R) | Receive customer payments in cash | As Bank Receipt, with a cash ledger | Dr Cash / Cr Customer | As Bank Receipt |
 | Cheque bounce | Reverse a deposited cheque that the bank returned | Original receipt, bounce date, reason, bank charges | Dr Customer / Cr Bank, Dr Bank Charges / Cr Bank | Reopens the invoices the receipt had cleared |
 
@@ -358,7 +371,7 @@ Printing: one print template per branch and language. Notifications by email and
 ### 4.10 Ledgers, books and statements
 
 - FR-RE-1: General ledger, sub-ledgers, cash book, bank book, day book (summary and detail), aggregated ledgers.
-- FR-RE-2: Trial balance, profit and loss, balance sheet and cash flow by entity, period, currency, hierarchy node and dimension.
+- FR-RE-2: Trial balance, profit and loss, balance sheet and cash flow by branch, period, hierarchy node and dimension, in base currency.
 - FR-RE-3: Drill-down from any figure to the voucher and source document.
 - FR-RE-4: Sales reports by product, service and hierarchy node; net sales.
 - FR-RE-5: Custom report builder on the reporting store, never the transaction database.
@@ -373,13 +386,13 @@ Printing: one print template per branch and language. Notifications by email and
 ### 4.11 Tax reports and authority sync
 
 - FR-TX-1: Tax books (item-wise and bill-wise), summaries (period and month-wise) and statutory annexes as defined by the country pack.
-- FR-TX-2: Real-time submission to the authority where the pack requires it, with status, acknowledgement and manual re-sync. Submissions run from the event stream, so an authority outage never blocks invoicing.
+- FR-TX-2: Real-time submission to the authority where the pack requires it, with status, acknowledgement and manual re-sync. Submissions run as background jobs from the outbox (Graphile Worker), so an authority outage never blocks invoicing.
 
-Per-entity connector settings:
+Connector settings (per company):
 
 | Field | Type | Notes |
 |---|---|---|
-| Synchronize with tax authority | Checkbox | Turns the connector on for the entity |
+| Synchronize with tax authority | Checkbox | Turns the connector on for the company |
 | Tax authority connector | Selection | From the country pack (RAMIS, CBMS) |
 | Synchronization policy * | Selection, default Immediately | [OQ-4: other options, for example Scheduled or Manual] |
 | Credentials * | As the connector needs (for example username and password, or JWT client) | Stored encrypted, never shown again |
@@ -391,7 +404,7 @@ Per-entity connector settings:
 
 - FR-PC-1: Soft close with a checklist (unreconciled items, pending submissions, sub-ledger mismatches, suspense balance).
 - FR-PC-2: Hard close with balance snapshot; reopening requires approval.
-- FR-PC-3: Year-end close per entity calendar to retained earnings.
+- FR-PC-3: Year-end close per the company calendar to retained earnings.
 
 ### 4.13 Dashboard, audit and utilities
 
@@ -403,12 +416,12 @@ Per-entity connector settings:
 
 ## 5. Roles, permissions and approvals
 
-A permission is an **action** on a **module**, limited by a **data scope**. Roles bundle permissions; users and API clients get roles per entity.
+A permission is an **action** on a **module**, limited by a **data scope**. Roles bundle permissions; users and API clients get roles in the company.
 
 | Part | Values |
 |---|---|
-| Action | View, Create, Edit draft, Submit, Approve, Issue / Post, Return / Reverse, Cancel draft, Print, Export, Configure |
-| Data scope | All · Own entries · Selected entities or branches · Selected nodes at any hierarchy level · Selected dimension values |
+| Action | View, Create, Edit draft, Submit, Approve, Issue / Post, Return / Reverse, Void (special permission), Discard draft, Post in soft-closed period, Print, Export, Configure |
+| Data scope | All · Own entries · Selected branches · Selected nodes at any hierarchy level · Selected dimension values |
 
 ### Rules
 
@@ -425,31 +438,31 @@ Every "view" permission can be limited to a scope, for example "view service inv
 
 | Module | Permissions |
 |---|---|
-| Sales / service / abbreviated invoice | Create, approve and issue, return, view entries, print and export |
+| Sales / service / abbreviated invoice | Create, approve and issue, return, void (special permission), view entries, print and export |
 | Credit and debit notes | Create, approve, view |
 | Customers | Create and edit, change tax ID or bank details (approval), set credit limit and terms, deactivate, view |
 | Purchase / service purchase invoice | Create, approve, return, view |
 | Vendors | Create and edit, change tax ID or bank details (approval), deactivate, view ledger |
-| Receipts | Create and allocate, group receipt, manage post-dated cheques, reverse, view |
-| Payments | Create, group payment or payment run, approve, reverse, view |
+| Receipts | Create and allocate, post difference, group receipt, manage post-dated cheques, reverse, view |
+| Payments | Create, post difference, group payment or payment run, approve, reverse, view |
 | Journal vouchers and contra | Create, bulk import, approve, reverse, view |
 | Bank reconciliation | Import statements, match and unmatch, finalise period, view |
 | Ledgers and statements | View ledgers, books, trial balance, P&L, balance sheet; export |
-| Period close | Soft close, hard close, reopen (approval), year-end close |
+| Period close | Soft close, post in soft-closed period, hard close, reopen (approval), year-end close |
 | Party, sales and tax reports | View, export, send party statements, export tax returns |
 | Tax authority sync | View status, retry failed submissions, configure credentials |
-| Business hierarchy | Define levels, create and deactivate nodes, map GLs |
+| Business hierarchy | Define levels, create and deactivate nodes (posted nodes are never moved), map GLs |
 | Chart of accounts | View, create groups and ledgers, set flags, move ledger (approval across natures), deactivate, import template, export |
-| Services and items | Create and edit, map GLs, set tax category and rate, manage price lists |
+| Services and items | Create and edit, map GLs, set tax category, default rate and deferral flag |
 | Finance setup | Fiscal years, payment modes, tax masters, numbering series, bill terms, dimensions |
-| Controls | Approval rules, credit policies, credit-limit override (approval) |
+| Controls | Approval rules, credit limits (warning only) |
 | Users and security | Users, roles and scopes, API clients and webhooks, devices and sessions |
 | Audit | View entry log and system log, export audit trail |
 | Data import and maintenance | Import masters and balances, view import history, ledger remap (approval) |
 
 ## 6. Country packs
 
-A country pack is a versioned bundle of configuration and one connector; the core contains no country logic. A tenant pins a pack version, and rule changes ship as new versions with effective dates.
+A country pack is a versioned bundle of configuration and one connector; the core contains no country logic. A deployment pins a pack version, and rule changes ship as new versions with effective dates.
 
 ### 6.1 Pack components
 
@@ -606,40 +619,42 @@ Assumptions: 4 ledger lines per journal and invoice, 2 per receipt or payment, 3
 
 ## 9. Architecture and tech stack
 
-The stack is chosen for performance and scale. At the targets in section 8, one Aurora PostgreSQL primary carries roughly 20× headroom; Kafka, Temporal and Kubernetes carry the platform well beyond that.
+The stack is chosen so that a team of 2 to 5 TypeScript, React and Flutter engineers can build and run it (see the Technical Plan). At the targets in section 8, peak load is about 110 ledger lines a second, which one PostgreSQL server handles with large headroom. The first release is a NestJS modular monolith; there is no Go, Kafka, Debezium, Temporal, Kubernetes, gRPC or microservices.
 
-*The reference architecture diagram is in `Core Finance Platform PRD.docx`, section 9.*
+*The reference architecture is in the Technical Plan.*
 
-Every channel, including our own app, uses the same public API. A voucher and its outbox row commit in one transaction; balances, tax submissions, webhooks, PDFs and analytics run from the event stream, so an authority outage never blocks invoicing.
+Every channel, including our own app, uses the same public API. A voucher and its outbox row commit in one PostgreSQL transaction; Graphile Worker jobs then run tax submissions, webhooks, PDFs and summary tables, so an authority outage never blocks invoicing.
 
 ### 9.1 Tech stack
 
 | Layer | Choice | Why |
 |---|---|---|
-| Core services and workers | Go | Low latency and memory, strong concurrency, fast start for scaling and dedicated stacks; exact decimal library for money |
-| Ledger integrity | PostgreSQL functions and constraints | Balancing, immutability and gap-free numbering enforced where the data lives |
-| Database | Aurora PostgreSQL; Citus when sharding is needed | Fast failover, many read replicas, monthly partitions, row-level security |
-| Event streaming | Kafka (Amazon MSK) with Debezium reading the outbox | Ordered per tenant and account, replayable, scales far past the targets |
-| Long-running jobs | Temporal | Period close, payment runs and tax retries survive restarts without double-posting |
-| Cache and locks | Valkey / Redis | Hot master data, rate limits |
-| APIs | REST + OpenAPI externally; gRPC internally | Stable public contract; fast service calls |
-| Extension hooks | WebAssembly runtime (Wasmtime) | Partner code isolated with time and memory limits |
+| Language and runtime | TypeScript on Node.js (LTS), strict mode | The team's existing skill; one language for backend and workers |
+| Backend | NestJS modular monolith: one module per bounded context, one deployable | Module boundaries without the cost of microservices |
+| Ledger integrity | PostgreSQL constraints, triggers and functions | Balancing, immutability and gap-free numbering enforced where the data lives |
+| Database | PostgreSQL (managed where the host offers it) | Row locks, partitioning, row-level security ready for multi-tenant later |
+| Data access | Kysely (typed SQL) plus SQL migrations | Ledger code needs explicit locking and raw SQL |
+| Money | `NUMERIC(20,8)`; decimal.js; amounts as strings in JSON | No floating point anywhere; server rounds before posting |
+| Background jobs and outbox | Graphile Worker (jobs stored in PostgreSQL) | Outbox in the same transaction as the voucher; no broker to run |
+| Cache | None at first; Valkey / Redis later if needed | Added only on demand |
+| APIs | REST + OpenAPI 3 | One public contract for our app and partners |
+| Identity | Keycloak (OIDC, OAuth 2.0, SAML, MFA) | SSO and API clients under one role model |
 | Web app | React + TypeScript (Vite), virtualised data grid | Smooth with large ledgers and reports |
-| Mobile | Flutter | One native-speed codebase for iOS and Android |
-| Analytics | ClickHouse via change-data capture | Reports over hundreds of millions of lines in seconds |
-| Search | PostgreSQL full-text, OpenSearch when needed | Added only on demand |
-| PDFs | Gotenberg (headless Chromium) cluster | Correct Sinhala, Tamil and Devanagari rendering; scales out |
-| Identity | Keycloak (OIDC, OAuth 2.0, SAML) | SSO and API clients under one role model |
-| Infrastructure | Kubernetes (EKS), Terraform, Helm, Argo CD | One package for pooled, dedicated-database and dedicated-stack deployments |
-| Observability | OpenTelemetry, Prometheus, Grafana, Sentry | Metrics and traces per tenant |
-| Testing | Property-based tests for ledger invariants; k6 load tests at 2× targets | Proves the books always balance under load |
+| Mobile | Flutter, after the pilot | One codebase for iOS and Android |
+| PDFs | Gotenberg container with Noto fonts | Correct Sinhala, Tamil and Devanagari rendering |
+| Reporting | PostgreSQL read replica and summary tables | Enough for the section 8 targets |
+| Infrastructure | Docker images; Terraform module per customer deployment | One deployment per customer, same release everywhere |
+| Observability | OpenTelemetry, Grafana, Sentry | Metrics and traces per deployment |
+| Testing | Property-based tests for ledger invariants; Testcontainers with real PostgreSQL; k6 load tests at 2× targets | Proves the books always balance under load |
+
+Deferred beyond the first release, and added only when a measured need appears: extension-hook sandbox, ClickHouse, OpenSearch, Kubernetes.
 
 ### 9.2 Data design essentials
 
-- voucher_line partitioned by month; tenant_id leads every key and index.
-- Money as NUMERIC(20,4) or integer minor units, never floating point.
+- voucher_line partitioned by month; tenant_id leads every key and index, even though each deployment holds one company.
+- Money as `NUMERIC(20,8)`, never floating point or integer minor units; amounts posted to the ledger are already rounded to currency precision by the server.
 - Idempotency key unique per tenant and client on every write.
-- Period balances maintained from events in micro-batches, so busy accounts never become lock hot-spots; a nightly job proves lines equal balances.
+- Period balances maintained by Graphile Worker jobs in micro-batches, so busy accounts never become lock hot-spots; a nightly job proves lines equal balances.
 - Hash-chained audit log; documents and payloads in write-once object storage.
 
 ### 9.3 Mapping to the existing schema
@@ -648,12 +663,12 @@ The starting schema is `accounting_db_schema.txt` (PostgreSQL, 28 tables). It wa
 
 | Area | Existing tables | Change needed |
 |---|---|---|
-| Tenancy | `company`, `company_setting`, `business_unit`, `fiscal_year`, `app_user` | Add `tenant` and lead every key with `tenant_id`; row-level security. Split `business_unit` into the branch master and a hierarchy (`hierarchy_level`, `hierarchy_node`); add dimensions. Add `fiscal_period` with Open, Soft-closed and Closed states |
-| Accounts | `ledger_group`, `ledger`, `sub_ledger` | Add the ledger flags (control, cash, bank, manual posting, currency, contra) and protected system ledgers |
+| Tenancy | `company`, `company_setting`, `business_unit`, `fiscal_year`, `app_user` | Add `tenant_id` to lead every key so the code stays multi-tenant-ready; one company per deployment. Split `business_unit` into the branch master and a hierarchy (`hierarchy_level`, `hierarchy_node`); add dimensions. Add `fiscal_period` with Open, Soft-closed and Closed states |
+| Accounts | `ledger_group`, `ledger`, `sub_ledger` | Add the ledger flags (control, cash, bank, manual posting, contra) and protected system ledgers |
 | Tax | `tax_code`, `tax_rate` | Add tax category, party rules, application point (invoice or payment), compound flag and thresholds |
-| Services | `service_type`, `service`, `service_type_tax`, `service_tax` | Add sales-return and purchase GLs, unit, price lists. `service_type` needs a `description` |
-| Configuration | `bill_term`, `bill_term_sequence`, `payment_mode`, `number_series` | Number series keyed by entity, branch, fiscal year and document type. Payment mode needs a logo field |
-| Documents and ledger | `voucher`, `voucher_item`, `voucher_term`, `ledger_entry` | Money from `NUMERIC(20,8)` to `NUMERIC(20,4)`; add currency, rate and base amounts; add node and dimensions per line; partition by month; add outbox and idempotency key. Statuses as in 4.1. Make the supplier invoice uniqueness a partial index on purchase invoices |
+| Services | `service_type`, `service`, `service_type_tax`, `service_tax` | Add sales-return and purchase GLs, unit and the deferral flag. `service_type` needs a `description` |
+| Configuration | `bill_term`, `bill_term_sequence`, `payment_mode`, `number_series` | Number series keyed by branch, fiscal year and document type. Payment mode needs a logo field |
+| Documents and ledger | `voucher`, `voucher_item`, `voucher_term`, `ledger_entry` | Keep money as `NUMERIC(20,8)`; add one business segment per voucher and dimensions per line; partition by month; add outbox and idempotency key. Statuses as in 4.1, including Voided. Make the supplier invoice uniqueness a partial index on purchase invoices |
 | Allocation and cheques | None | New tables for receipt and payment allocation to invoices, advances, the PDC register and cheque bounces |
 | Reconciliation | `bank_statement`, `bank_statement_line` | Add match rules, match records and period finalisation |
 | Tax authority | `tax_authority_connector`, `tax_sync_log` | Store payload, acknowledgement and hash per submission |
@@ -664,32 +679,27 @@ The starting schema is `accounting_db_schema.txt` (PostgreSQL, 28 tables). It wa
 
 | Limit | Roughly when | Next step |
 |---|---|---|
-| Single primary writes | 10–25 million lines a day | Move large tenants to dedicated databases; shard pooled tenants with Citus |
-| Reporting on hot data | Above ~2 TB | Heavy reports to ClickHouse; archive closed years |
+| Single primary writes | Far above the section 8 targets | Larger instance; each customer already has its own database |
+| Reporting on hot data | Above ~2 TB or slow reports | Summary tables, then ClickHouse; archive closed years |
 | Gap-free series contention | Above ~100 invoices/s per series | More series per branch or device, where the pack allows |
+| Operating many deployments | Past about 20 customers | Review container orchestration (k3s or Kubernetes) |
 
-## 10. Deployment modes and tenancy
+## 10. Deployment and tenancy
 
-One codebase, always multi-tenant, deployable three ways. A dedicated install is simply one tenant, so customers can move between modes, add entities or give access to their accountants without a code change.
+One codebase, deployed once per customer. Each deployment has its own app containers, database and storage, and holds one company with any number of branches. Under the technology transfer agreement we host and operate the Sri Lanka pilot deployment.
 
-| Mode | Setup | Best for |
-|---|---|---|
-| Pooled | Shared services and database; row-level security by tenant | Small and mid-size businesses |
-| Dedicated database | Shared services; the customer's own database (a "cell") | Customers who want data isolation or heavy volume |
-| Dedicated stack | The customer's own cluster and database, same release | Large enterprises and technology partners |
-
-- A tenant router maps each tenant to its database; services are identical in all modes.
-- Noisy-neighbour controls: per-tenant API quotas, separate queues for bulk imports, statement timeouts.
-- Hosting region and data residency are decided per customer later; the packaging supports any region.
+- The code stays multi-tenant-ready: every table carries `tenant_id`, so a pooled mode later is a configuration and operations change, not a rewrite.
+- Every deployment runs the same release, rolled out by one pipeline.
+- Hosting region and data residency are decided per customer; the Terraform module supports any region.
 
 ## 11. Onboarding and data migration
 
-- **Guided setup**: country, industry, legal entities, hierarchy template, chart-of-accounts template, taxes, numbering, first users. A small business completes it in under one day.
+- **Guided setup**: country, industry, company and branches, hierarchy template, chart-of-accounts template, taxes, numbering, first users. A small business completes it in under one day.
 - **Import templates**: chart of accounts, hierarchy, services, customers, vendors, opening balances by ledger and dimension, open receivables and payables at document level.
 - **History**: optional read-only import of 1–2 years for comparatives.
 - **Validation**: every import is validated as a whole, with a row-level error report, before anything posts.
 - **Parallel run**: at least one full month reconciled to the legacy system before switch-off.
-- **Partners**: accounting firms can onboard many client tenants from one partner console.
+- **Partners**: a partner console for managing many client deployments is a later feature.
 
 ## 12. Release plan
 
@@ -734,7 +744,7 @@ Each phase starts only when the previous phase meets its criteria.
 
 ### 14.2 Assumptions
 
-- Customers are businesses of any industry and size, sold as SaaS.
+- Customers are businesses of any industry and size, each on its own hosted deployment.
 - Sri Lanka launches first; Nepal follows with low-to-medium effort; further countries are packs.
 - Plug-in modules (inventory, fleet, fixed assets, POS) are built separately on the public APIs.
 - Hosting and data residency are decided per customer later.
@@ -752,12 +762,12 @@ Each phase starts only when the previous phase meets its criteria.
 | OQ-7 | Posting rules: which ledgers each document type debits and credits, per Bill Term, written as the posting rules table | 7, 9.3 | Product owner | OPEN-13 |
 | OQ-8 | Schema migration: confirm the changes in 9.3 and whether the beta schema is migrated or replaced | 9.3 | Product owner, tech lead | New |
 | OQ-9 | Settings to confirm: system defaults, Excise number, and business-wise versus branch-wise customer | 3.2, 3.3 | Product owner | OPEN-12 |
-| OQ-10 | Number of decimals stored for exchange rates | 3.8 | Finance lead | New |
+| OQ-10 | Closed: books are in base currency only, so no exchange rates are stored for posting | 3.8 | - | New |
 | OQ-11 | Nepal mandatory e-billing threshold (sources show Rs 200 million and Rs 100 million) | 6.3 | Product owner, IRD Nepal | Core |
 | OQ-12 | Nepal IRD rules for cloud-hosted billing software and offline (POS) invoicing | 6.3 | Product owner | Core |
 | OQ-13 | Whether Nepal requires a materialised sales view for IRD access | 6.3 | Product owner | Core |
 
-**Closed by Core's decisions:** OPEN-6 (Bikram Sambat comes with the Nepal pack), OPEN-8 (year-end close goes to retained earnings, and hard close locks the period), OPEN-10 (Trial Balance, Profit and Loss and Balance Sheet are in Phase 1). Also FIN-18 (partial returns allowed), FIN-23 (period close), FIN-25, FIN-26 and FIN-27 (receipts post on document date and are allocated to invoices), FIN-28 (cheque bounce), FIN-31 (statement versus book difference shown), FIN-36 (dimensions in scope), FIN-38 (multi-currency) and FIN-45 (full roles).
+**Closed by Core's decisions:** OPEN-6 (Bikram Sambat comes with the Nepal pack), OPEN-8 (year-end close goes to retained earnings, and hard close locks the period), OPEN-10 (Trial Balance, Profit and Loss and Balance Sheet are in Phase 1). Also FIN-18 (partial returns allowed), FIN-23 (period close), FIN-25, FIN-26 and FIN-27 (receipts post on document date and are allocated to invoices), FIN-28 (cheque bounce), FIN-31 (statement versus book difference shown), FIN-36 (dimensions in scope) and FIN-45 (full roles). FIN-38 is settled by the platform decision: books in base currency only, with a post difference action.
 
 **Finance checks that still have only a working answer:** FIN-2, FIN-3, FIN-4, FIN-5, FIN-6, FIN-7, FIN-8, FIN-11, FIN-14, FIN-16, FIN-21, FIN-22, FIN-30, FIN-39, FIN-42 (client fiscal year start), FIN-46 (audit depth).
 
