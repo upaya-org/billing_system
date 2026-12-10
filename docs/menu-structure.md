@@ -1,6 +1,6 @@
 # Web app menu structure
 
-Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 1 and 2). Every item below traces to a PRD section or FR; nothing is added that the PRD does not support. Where the PRD is silent or inconsistent, the item is listed under **Gaps and decisions needed** instead of being invented.
+Status: proposal for review. Source: `beta_prd_updated.md` (after PRs 1 and 2, plus the 10 Dec 2026 scope changes in this PR). Every item below traces to a PRD section or FR; nothing is added that the PRD does not support. Where the PRD is silent or inconsistent, the item is listed under **Gaps and decisions needed** instead of being invented.
 
 ## How to read this
 
@@ -38,10 +38,7 @@ Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 
 |---|---|---|---|---|
 | Invoices | FR-BI-2, 4.8 S.I, 6.2.1 | BE, AC, AR, AU, VW | P1 | Types: Sales (goods), Service, Abbreviated (off for Sri Lanka by default, FIN-14). Credit or Cash. Tax Invoice or Non-Tax Invoice print by content (FIN-5). Optional attached journal (FR-BI-6) |
 | Credit notes | FR-CN-1..3, 4.8 C.N | BE, AC, AR, AU, VW | P1 | Sales returns (full or line) and non-return adjustments; always reference an invoice |
-| Bulk invoicing | FR-BI-3, FR-BI-1 (usage) | BE, AC | P1 | File upload, up to 20,000 per batch, idempotent by source reference; batch history and row errors |
-| Recurring billing | FR-BI-1 | BE, AC | See gap G4 | Schedules for fees and rentals |
-| Milestone and progress billing | FR-BI-1 | BE, AC | P2 | Instalments, advances, retention |
-| Customers | 3.5 sub-ledger, FR-PA-1, FR-PA-2 | BE, CA, AC, AU, VW | P1 | Credit limit warns only. Tax ID and bank detail changes go to approval |
+| Customers | 3.5 (Customer sub-ledgers), FR-PA-1, FR-PA-2 | BE, CA, AC, AU, VW | P1 | Credit limit warns only. Tax ID and bank detail changes go to approval |
 
 ### 3. Purchases
 
@@ -49,7 +46,7 @@ Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 
 |---|---|---|---|---|
 | Purchase invoices | FR-PU-1..3, 4.8 P.I | AP, AC, AR, AU, VW | P1 | Types: Purchase, Service purchase. Duplicate supplier invoice no. blocked. Capitalisation flag on lines |
 | Debit notes | 4.3, FR-PU-1, 4.8 D.N | AP, AC, AR, AU, VW | P1 | Purchase returns and adjustments against a purchase invoice (see gap G6) |
-| Vendors | 3.5 sub-ledger, FR-PA-1, FR-PA-2 | AP, AC, AU, VW | P1 | Tax ID and bank detail changes go to approval |
+| Vendors | 3.5 (Vendor sub-ledgers), FR-PA-1, FR-PA-2 | AP, AC, AU, VW | P1 | Tax ID and bank detail changes go to approval |
 
 ### 4. Cash and bank
 
@@ -67,9 +64,8 @@ Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 
 
 | Item | Ref | Roles | Phase | Notes |
 |---|---|---|---|---|
-| Journal vouchers | FR-JV-1, 4.8 J.V | AC, AR, AU | P1 | Manual, reversing, allocation; approval by default; includes linked journals from FR-BI-6 |
-| Recurring journals and templates | FR-JV-1 | AC | P1 | |
-| Journal import | FR-JV-2 | AC | P1 | Up to 50,000 lines, validated as a whole |
+| Journal vouchers | FR-JV-1, 4.8 J.V | AC, AR, AU | P1 | Manual, reversing, allocation; sub-ledger required on lines whose ledger has a sub-ledger type; approval by default; includes linked journals from FR-BI-6 |
+| Journal templates | FR-JV-1 | AC | P1 | |
 | Period close | FR-PC-0..3, 3.8 | AC, AR, TA | P1 | Monthly periods: Open, Soft-closed, Closed. Soft-close checklist, hard close, reopen (approval), year-end close |
 
 ### 6. Reports
@@ -77,7 +73,8 @@ Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 
 | Item | Ref | Roles | Phase | Notes |
 |---|---|---|---|---|
 | Financial statements: Trial balance, Profit and loss, Balance sheet, Cash flow | FR-RE-2, FR-RE-3 | AC, AU, VW, TA | P1 | By branch, period, hierarchy node, dimension; drill-down to voucher |
-| Books: General ledger, Sub-ledgers, Cash book, Bank book, Day book (summary, detail), Aggregated ledgers | FR-RE-1 | AC, AU, CA (cash and bank books) | P1 | |
+| Sub-ledger report | 3.5, FR-RE-1 | AC, AU, AP, CA | P1 | Pick a ledger, see balances and entries by its sub-ledgers. Examples: TDS / WHT Payable by vendor, Branch Receivable by branch |
+| Books: General ledger, Cash book, Bank book, Day book (summary, detail), Aggregated ledgers | FR-RE-1 | AC, AU, CA (cash and bank books) | P1 | |
 | Receivables: Ageing, Outstanding, Customer statements | FR-PA-3, 4.10 | AC, CA, BE, AU | P1 | Buckets configurable; send statements |
 | Payables: Ageing, Outstanding, Vendor statements | FR-PA-3, 4.10 | AC, AP, AU | P1 | |
 | Sales reports: by service, by hierarchy node, Net sales, by salesperson | FR-RE-4, FR-PA-3 | BE, AC, AU, VW | P1 | |
@@ -90,7 +87,7 @@ Status: proposal for review. Source: `beta_prd_updated.md` on `main` (after PRs 
 |---|---|---|---|---|
 | Tax books (item-wise, bill-wise) | FR-TX-1 | AC, AU | P1 | As defined by the pack |
 | Tax summaries and returns | FR-TX-1 | AC, AU | P1 | Period and month-wise; export returns |
-| Withholding certificates | FR-RP-5 | AC, AP, CA | P1 | Certificate details captured on receipts and payments |
+| TDS / WHT certificates | FR-RP-5 | AC, AP, CA | P1 | Certificates for tax withheld on payments and received on receipts. The label comes from the pack: TDS in Nepal, WHT in Sri Lanka (verify with local adviser). Withheld amounts by vendor come from the Sub-ledger report on the TDS / WHT Payable ledger |
 | Authority submissions | FR-TX-2 | AC, TA, AU | P1 per section 12 (see gap G1) | Status, acknowledgement, manual re-sync per document |
 | Nepal: VAT book, VAT summary, Annex-13 | 6.3 | AC, AU | P3 | Shown only when the Nepal pack is pinned |
 
@@ -108,8 +105,8 @@ Setup is configuration, so it uses the **Configure** action (5). Hidden for role
 | Structure | Business hierarchy (levels and nodes) | 3.4 | TA, AC | P1 | Posted nodes never moved; create new and deactivate old |
 | Structure | Dimensions | 3.4 | TA, AC | P1 | Branch, project, cost centre, salesperson, tenant-defined |
 | Structure | Service types | 3.2, 3.6 | TA, AC | P1 | |
-| Accounts | Chart of accounts (groups, ledgers) | 3.5 | AC, TA, AU (view) | P1 | Move across natures needs a reclassification journal |
-| Accounts | Sub-ledgers (Employee, Other) | 3.5 | AC | P1 | Customer and vendor sub-ledgers are managed under Sales and Purchases |
+| Accounts | Chart of accounts (groups, ledgers) | 3.5 | AC, TA, AU (view) | P1 | Each ledger sets its sub-ledger type (none, Customer, Vendor, Employee, Branch, Other); locked after first posting. Move across natures needs a reclassification journal |
+| Accounts | Sub-ledgers (Employee, Other) | 3.5 | AC | P1 | Customer and Vendor sub-ledgers are managed under Sales and Purchases, Branch sub-ledgers are the branches. One sub-ledger can be used under every ledger of its type |
 | Accounts | Starter chart import | 3.5, 11 | TA, AC | P1 | |
 | Services | Services | 3.6 | AC, BE (view), TA | P1 | Sales GL, return GL, tax codes, default rate, deferral flag |
 | Finance setup | Fiscal years and periods | 3.8, 3.3 | AC, TA | P1 | Creating a year creates 12 Open periods |
@@ -147,7 +144,20 @@ Setup is configuration, so it uses the **Configure** action (5). Hidden for role
 | My preferences: date display, language | 3.1 (User level) | P1 |
 | Sign out | - | P1 |
 
+## Deferred to the next version after MVP
+
+Decided 10 Dec 2026. These menus are not built in the MVP; the PRD keeps them in phase 2.
+
+| Item | Ref |
+|---|---|
+| Recurring billing (fees, rentals) | FR-BI-1 |
+| Milestone, instalment and progress billing (advances, retention) | FR-BI-1 |
+| Usage or metered billing | FR-BI-1 |
+| Recurring journals | FR-JV-1 |
+
 ## Not in the menu, on purpose
+
+- **Bulk invoicing and journal import**: removed 10 Dec 2026 (FR-BI-3, FR-JV-2). Onboarding import under Administration stays.
 
 - **Price lists, discount schemes**: no pricing engine (decision; 3.6, FR-BI-4).
 - **Company switcher, consolidation**: one company per deployment (3.1, non-goals).
@@ -164,11 +174,11 @@ Setup is configuration, so it uses the **Configure** action (5). Hidden for role
 | G1 | **RAMIS phase conflict.** Section 12 puts the Sri Lanka pack and RAMIS connector in Phase 1; the compliance checklist (15) says "Phase 2". | Treat as Phase 1 (section 12 was aligned to the Technical Plan in PR 2) and fix section 15. Depends on OQ-4 (IRD answer on multi-taxpayer access) |
 | G2 | **Role-to-module mapping is not in the PRD.** Section 5 names default roles but not what each holds. | Accept the Roles column above as the starting default-role matrix, then add it to section 5. Needs the accountant's review for segregation of duties |
 | G3 | **Dashboard phase.** FR-DB-1 is not named in the Phase 1 scope; Phase 2 lists "dashboards" for the Flutter app. | Ship a simple web dashboard in P1 (four tiles, scoped); mobile dashboards stay P2 |
-| G4 | **Unscheduled items.** Recurring billing (FR-BI-1), report builder (FR-RE-5) and custom fields (7) appear in FRs but in no phase. | Recurring billing: ask the pilot customer (pilot must-haves are open). Report builder and custom fields: Later |
+| G4 | **Unscheduled items.** Report builder (FR-RE-5) and custom fields (7) appear in FRs but in no phase. | Later |
 | G5 | **Bank reconciliation in the pilot.** Phase 2 lists "MT940 and bank APIs", implying CSV import is Phase 1, but this is not stated. | CSV import and manual or rule-based matching in P1; confirm with OQ-5 |
 | G6 | **Purchase returns vs debit notes.** FR-PU-1 lists "purchase returns" as a document; 4.8 says a Debit Note covers purchase returns. | One menu item, Debit notes, with a Return or Adjustment type. Same pattern as Credit notes on the sales side |
 | G7 | **Reason codes have no master.** FR-CN-1 and the cheque bounce need reason codes, but no setup section defines them. | Add a simple Reason codes list under Finance setup (code, name, applies to, active) |
-| G8 | **Customers and vendors vs sub-ledgers.** 3.5 makes them sub-ledgers of control ledgers; 4.5 treats them as masters. | One record: the Customer screen creates the sub-ledger under the chosen control ledger. Employee and Other sub-ledgers stay under Accounts |
+| G8 | Closed 10 Dec 2026: customers and vendors are the Customer and Vendor sub-ledgers; the sub-ledger type is set per ledger (3.5). | - |
 | G9 | **Non-Tax Invoice.** Unclear whether it is a document type with its own number series or a print title (FIN-4, FIN-5). | Needs the Sri Lanka adviser; affects numbering series, not the menu |
 | G10 | **Deferral release.** 3.6 says deferred income is "released on schedule" but no screen or job runs the release. | Add a "Deferred income" view under Accounting (schedule and released amounts) once the release method is defined; verify with local adviser |
 | G11 | **Business-wise vs branch-wise customer** (OQ-9). Affects the Customers list filters only. | Leave the option off until OQ-9 is answered |

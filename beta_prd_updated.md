@@ -26,7 +26,11 @@ A configurable, multi-tenant, API-first billing and accounting core that any bus
    - Void is a full reversal, only with a special permission, and is reported to the tax authority.
    - No pricing engine; the credit limit warns and never blocks; deferral of advance income is a company setting plus a flag per service.
    - Tech stack: TypeScript + NestJS modular monolith, PostgreSQL, Graphile Worker, Keycloak, React, Terraform. No Go, Kafka, Temporal, Kubernetes or microservices in the first release.
-5. **Open questions:** OPEN-6 (calendar), OPEN-8 (Close FY) and OPEN-10 (reports at launch) are closed by Core. OPEN-4 and OPEN-7 are narrowed. The rest are carried over and renumbered as OQ-n, alongside Core's own open questions.
+5. **Scope changes (10 Dec 2026, Subash):**
+   - Removed: bulk invoicing (FR-BI-3) and journal bulk import (FR-JV-2). Onboarding import of masters, opening balances and open items (FR-UT-1) stays.
+   - Deferred to the next version after MVP: recurring, instalment or milestone, progress and usage billing, and recurring journals. The MVP bills one-off invoices.
+   - Sub-ledgers are set per ledger: any ledger can carry sub-ledgers of one chosen type (customer, vendor, employee, branch or other), reported per ledger by sub-ledger.
+6. **Open questions:** OPEN-6 (calendar), OPEN-8 (Close FY) and OPEN-10 (reports at launch) are closed by Core. OPEN-4 and OPEN-7 are narrowed. The rest are carried over and renumbered as OQ-n, alongside Core's own open questions.
 
 ---
 
@@ -70,7 +74,7 @@ One finance core where business structure, services, chart of accounts, taxes an
 |---|---|---|
 | Owner / CFO | Construction company director | Cash position, receivables, profit by business unit or project |
 | Accountant | School finance office | Journals, reconciliations, month-end close, tax returns |
-| Billing executive | Logistics or consultancy firm | Fast invoices and returns, bulk billing |
+| Billing executive | Logistics or consultancy firm | Fast invoices and returns |
 | Cashier / AR officer | Any business | Receipts, allocations, cheques, collections |
 | AP officer | Any business | Vendor bills, payments, withholding tax |
 | Approver | Finance manager | Maker-checker queue with full context |
@@ -133,7 +137,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 |---|---|---|
 | Enable multiple branches | Checkbox | The company can have more than one branch |
 | Enable branch-wise customer | Checkbox | Customers belong to a branch |
-| Enable ledger-associated sub-ledger | Checkbox | Ledgers can carry sub-ledgers |
+| Enable ledger-associated sub-ledger | Checkbox | Ledgers can carry sub-ledgers; the type is set per ledger (3.5) |
 | Enable business-wise customer | Checkbox | Customers belong to a business [OQ-9: difference from branch-wise?] |
 
 ### 3.4 Business hierarchy, branches and dimensions
@@ -160,7 +164,7 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 - User-defined account groups of any depth beneath them; each group inherits its nature. System groups cannot be deleted.
 - Ledgers only at the leaves; postings go to ledgers, never to groups.
 - Ledger flags: control (customers, vendors, tax), cash, bank, manual posting allowed, contra. Ledgers hold base currency only.
-- Sub-ledgers (customers, vendors, employees) attach to control ledgers.
+- **Sub-ledgers per ledger.** Any ledger can carry sub-ledgers. Each ledger sets one sub-ledger type: Customer, Vendor, Employee, Branch or Other (tenants may add types). A posting to that ledger must name a sub-ledger of that type. The same party can be a sub-ledger under several ledgers, and balances are kept per ledger and sub-ledger. Examples: Trade Payables → vendor-wise; TDS / WHT Payable → vendor-wise, so the tax withheld for each vendor can be reported; Branch Receivable → branch-wise.
 - Protected system ledgers: Retained Earnings, Rounding Off, Exchange Gain/Loss, Suspense.
 - Moving a ledger across natures requires an approved reclassification journal.
 - Starter charts by industry and country, editable after import.
@@ -168,8 +172,8 @@ Set once for the whole system. * means mandatory. Defaults are taken from the cu
 | Item | Key fields | Rules | Acceptance |
 |---|---|---|---|
 | Account group | Code, name, parent, nature | Nature decides Balance Sheet or Profit and Loss placement | A ledger placed in an income group appears in Profit and Loss, not the Balance Sheet |
-| Ledger | Code, name, group, flags, opening balance, active | Unique code per company. Posted ledgers are deactivated, not deleted. Remap or merge only through an approved reclassification journal (FR-UT-2) | A ledger flagged Cash shows on the cash book |
-| Sub-ledger | ID, name, code, type (Customer, Vendor, Employee, Other), parent control ledger, status | Unique code. Code format is set per type and can be auto-generated (prefix plus running number). Balances roll up to the parent ledger in every report. Posted sub-ledgers are deactivated, not deleted. List page has search, filter, export and create | Total of all sub-ledger balances equals the parent ledger balance in the Trial Balance. A deactivated sub-ledger cannot be picked on new documents |
+| Ledger | Code, name, group, flags, sub-ledger type (none, Customer, Vendor, Employee, Branch, Other), opening balance, active | Unique code per company. Posted ledgers are deactivated, not deleted. Remap or merge only through an approved reclassification journal (FR-UT-2) | A ledger flagged Cash shows on the cash book |
+| Sub-ledger | ID, name, code, type (Customer, Vendor, Employee, Branch, Other), status | Unique code. Code format is set per type and can be auto-generated (prefix plus running number). A sub-ledger can be used under every ledger whose sub-ledger type matches; Customer and Vendor sub-ledgers are the customer and vendor masters (4.5), Branch sub-ledgers are the branches (3.4). Balances are kept per ledger and sub-ledger and roll up to the ledger in every report. A ledger's sub-ledger type cannot change after it has postings. Posted sub-ledgers are deactivated, not deleted. List page has search, filter, export and create | For each ledger, the total of its sub-ledger balances equals the ledger balance in the Trial Balance. A TDS / WHT Payable ledger set to Vendor shows the tax withheld per vendor in its sub-ledger report. A deactivated sub-ledger cannot be picked on new documents |
 
 Compact sample:
 
@@ -294,7 +298,7 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 - FR-GL-3: One company per deployment, with branches; books in base currency only, with the post difference action (3.8). Code stays multi-tenant-ready.
 - FR-GL-4: Every document carries exactly one business segment (hierarchy node), inherited by all its lines; every line carries an account and any dimensions. Customer, vendor, bank and tax ledgers are company-wide.
 - FR-GL-7: The document's segment is the only segment. A line whose service, or any dimension value, belongs to a different segment is rejected, and the document is not saved. Dimensions that are not tied to a segment, such as Service Type, are allowed on any line. *Acceptance:* an FTL invoice with a line whose service sits under PTL is rejected; the same invoice with Service Type = E-Commerce Delivery on a line is accepted.
-- FR-GL-5: Sub-ledgers post only through their control ledgers.
+- FR-GL-5: Sub-ledgers post only through a ledger whose sub-ledger type matches; a posting to a ledger with a sub-ledger type must name a sub-ledger.
 - FR-GL-6: Posting date validated against the company's period state. Posting into a Soft-closed period is allowed only to roles that hold that permission.
 
 **Rules for all documents**
@@ -308,9 +312,9 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 
 ### 4.2 Billing engine and sales invoicing
 
-- FR-BI-1: Billing models: recurring (fees, rentals), instalment or milestone (real estate), progress billing with advances and retention (construction), usage or metered (imported by API), one-off.
+- FR-BI-1: MVP billing is one-off invoices. Recurring (fees, rentals), instalment or milestone (real estate), progress billing with advances and retention (construction) and usage or metered billing are deferred to the next version after MVP.
 - FR-BI-2: Sales invoice (goods), service invoice and abbreviated invoice, as the country pack allows. Abbreviated invoice is off for Sri Lanka by default [FIN-14].
-- FR-BI-3: Bulk invoicing by API or file, up to 20,000 invoices a batch, idempotent by source reference.
+- FR-BI-3: Removed (10 Dec 2026). No bulk invoicing by file or batch API. Invoices are created one per request, each idempotent by its key (7).
 - FR-BI-4: Bill discounts and bill terms. No price lists or customer-specific prices: the user enters service, rate and quantity.
 - FR-BI-5: Issued invoices are immutable; the PDF, the authority payload and its acknowledgement are stored and hashed.
 - FR-BI-6: **Invoice with an attached journal.** One invoice request may carry an optional, separate journal (for example an expense or cost booked alongside the sale). The server creates the invoice and a linked Journal Voucher and posts both in one database transaction: either both are issued or neither is. Each gets its own gap-free number from its own series. The journal must balance on its own and follows the same segment, period and approval rules as any journal. Reversing or voiding the invoice does not reverse the journal automatically: it flags the linked journal for a user to decide whether to reverse it, and the flag stays on the journal until that decision is recorded. *Acceptance:* an invoice request with an unbalanced attached journal is rejected and no invoice number is used; reversing an invoice with a linked journal leaves the journal posted and marked for decision.
@@ -346,8 +350,8 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 
 ### 4.7 Journal vouchers and contra entries
 
-- FR-JV-1: Manual, recurring, reversing and allocation journals; templates.
-- FR-JV-2: Bulk import up to 50,000 lines a file, validated as a whole before posting.
+- FR-JV-1: Manual, reversing and allocation journals; templates. Recurring journals are deferred to the next version after MVP.
+- FR-JV-2: Removed (10 Dec 2026). No journal bulk import. Opening balances load through onboarding import (FR-UT-1).
 - FR-JV-3: Contra entries for cash-to-bank and bank-to-bank transfers.
 
 ### 4.8 Voucher types and accounting entries
@@ -377,7 +381,7 @@ Printing: one print template per branch and language. Notifications by email and
 
 ### 4.10 Ledgers, books and statements
 
-- FR-RE-1: General ledger, sub-ledgers, cash book, bank book, day book (summary and detail), aggregated ledgers.
+- FR-RE-1: General ledger, sub-ledger report per ledger (balances and entries by sub-ledger, for example tax withheld by vendor), cash book, bank book, day book (summary and detail), aggregated ledgers.
 - FR-RE-2: Trial balance, profit and loss, balance sheet and cash flow by branch, period, hierarchy node and dimension, in base currency.
 - FR-RE-3: Drill-down from any figure to the voucher and source document.
 - FR-RE-4: Sales reports by product, service and hierarchy node; net sales.
@@ -453,7 +457,7 @@ Every "view" permission can be limited to a scope, for example "view service inv
 | Vendors | Create and edit, change tax ID or bank details (approval), deactivate, view ledger |
 | Receipts | Create and allocate, post difference, group receipt, manage post-dated cheques, reverse, view |
 | Payments | Create, post difference, group payment or payment run, approve, reverse, view |
-| Journal vouchers and contra | Create, bulk import, approve, reverse, view |
+| Journal vouchers and contra | Create, approve, reverse, view |
 | Bank reconciliation | Import statements, match and unmatch, finalise period, view |
 | Ledgers and statements | View ledgers, books, trial balance, P&L, balance sheet; export |
 | Period close | Soft close, post in soft-closed period, hard close, reopen (approval), year-end close |
@@ -573,7 +577,7 @@ Every capability of the product is a public API capability; plug-ins never touch
 | Plug-in | Touchpoints with the core | Typical integration effort |
 |---|---|---|
 | Fixed asset management | Capitalisation from purchases; depreciation, disposal, transfer and revaluation through the posting API | 3–5 weeks |
-| Line haul and fleet | Trip billing through bulk invoicing; fuel, tolls and hire as purchases; driver advances as a sub-ledger; vehicle and route as dimensions | 5–8 weeks |
+| Line haul and fleet | Trip billing through the invoice API; fuel, tolls and hire as purchases; driver advances as a sub-ledger; vehicle and route as dimensions | 5–8 weeks |
 | Inventory | Stock valuation and cost of goods through the posting API; landed cost as current-period adjustments | 6–10 weeks |
 | POS and e-commerce | Invoices through the API; offline numbering blocks per device | 4–8 weeks |
 
@@ -590,7 +594,7 @@ Assumptions: 4 ledger lines per journal and invoice, 2 per receipt or payment, 3
 | Documents per day | 150,000 (70k journals, 20k invoices, 20k receipts, 20k payments, 20k other) |
 | Ledger lines per day | 500,000 (about 183 million a year) |
 | Peak load | 33 documents/s and 110 lines/s |
-| Bulk-import burst | 500 documents/s and 2,000 lines/s for 10 minutes |
+| API burst | 500 documents/s and 2,000 lines/s for 10 minutes |
 | API reads at peak | about 330 requests/s |
 | Database growth | about 300 GB a year; about 2 TB over 7 years |
 | Object storage | about 510 GB a year of PDFs and authority payloads |
@@ -717,9 +721,9 @@ Aligned with the Technical Plan (sections 13 and 14). The Sri Lanka pilot can go
 | Phase | Duration | Scope | Exit criteria |
 |---|---|---|---|
 | 0. Discovery | 6–8 weeks | Sri Lanka rules confirmed with a local adviser; written IRD answer on RAMIS access for many taxpayers; part-time accountant engaged; Sinhala and Tamil PDF prototype; pilot must-haves agreed | Sri Lanka pack scope signed off by a local adviser; accountant signs off the posting rules |
-| 1. MVP + Sri Lanka pack | 11–15 months with 4 engineers (about 45–62 person-months); about double with 2 engineers | Ledger, sales, purchases, receipts and payments, journals, core reports, Sri Lanka pack and RAMIS connector, monthly period close, public REST API v1 and bulk import | All FRs in scope pass automated tests; load test at 2× the section 8 targets; an accountant processes and closes one month of real transactions |
+| 1. MVP + Sri Lanka pack | 11–15 months with 4 engineers (about 45–62 person-months); about double with 2 engineers | Ledger, sales, purchases, receipts and payments, journals, core reports, Sri Lanka pack and RAMIS connector, monthly period close, public REST API v1 and onboarding import | All FRs in scope pass automated tests; load test at 2× the section 8 targets; an accountant processes and closes one month of real transactions |
 | Pilot go-live | At the end of Phase 1 | Hosted pilot deployment under the technology transfer agreement | One full month run in parallel with the customer's current books, reconciled to the cent; RAMIS submissions accepted |
-| 2. After pilot | Set at the pilot gate | Webhooks, developer portal, payment runs and bank files, MT940 and bank APIs, gateway settlement, milestone and progress billing, Flutter app for approvals, dashboards and receipts | Pilot customer closing months in the product |
+| 2. After pilot (next version after MVP) | Set at the pilot gate | Recurring, instalment or milestone, progress and usage billing; recurring journals; webhooks, developer portal, payment runs and bank files, MT940 and bank APIs, gateway settlement, Flutter app for approvals, dashboards and receipts | Pilot customer closing months in the product |
 | 3. Nepal pack | 3–4 months after the pilot gate | Nepal pack and CBMS connector; IRD software enlistment | Enlistment granted; one Nepali customer live |
 | 4. Later | Each item scoped on its own | Extension hooks and embedded UI; plug-ins such as fixed assets; further country packs | Each pack signed off by a local adviser |
 
