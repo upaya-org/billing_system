@@ -775,7 +775,7 @@ Not in the estimate: Phase 0, the Nepal pack, the mobile app and data migration.
 | OQ-4 | RAMIS: whether one SaaS vendor can hold RAMIS API access on behalf of many taxpayers, and the sync policy options (immediate, scheduled, manual) | 4.11, 6.2 | Product owner, IRD | Core; OPEN-4 (narrowed: outage handling is settled by the outbox) |
 | OQ-5 | Bank statement import for the first client: which banks and file formats | 4.9 | Finance lead | OPEN-7 (narrowed: matching is rule-based and entries post on document date) |
 | OQ-6 | Sri Lanka record-retention period, language rules for invoices, and data protection requirements (PDPA No. 9 of 2022) | 8.4 | Local lawyer | Core; OPEN-9 |
-| OQ-7 | Posting rules: which ledgers each document type debits and credits, per Bill Term, written as the posting rules table | 7, 9.3 | Product owner | OPEN-13 |
+| OQ-7 | Posting rules: which ledgers each document type debits and credits, per Bill Term, written as the posting rules table. Draft for accountant review: `docs/posting-rules.md` | 7, 9.3 | Product owner | OPEN-13 |
 | OQ-8 | Schema migration: confirm the changes in 9.3 and whether the beta schema is migrated or replaced | 9.3 | Product owner, tech lead | New |
 | OQ-9 | Settings to confirm: system defaults, Excise number, and business-wise versus branch-wise customer | 3.2, 3.3 | Product owner | OPEN-12 |
 | OQ-10 | Closed: books are in base currency only, so no exchange rates are stored for posting | 3.8 | - | New |
