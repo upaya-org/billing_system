@@ -1,0 +1,100 @@
+import { api } from '../api/client';
+import { PERMISSION_NAME } from './permissions';
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  permissions: ReadonlySet<string>;
+  /** Epoch ms when the credentials stop working, if known. */
+  expiresAt: number | null;
+}
+
+// --- BFF (target design, docs/security.md 2.3) ------------------------------------------------
+/**
+ * Proposed contract, not built in apps/api yet (see frontend/PROGRESS.md):
+ *   GET  /bff/session -> 200 { user: { id, name }, permissions: string[], csrfToken, expiresAt? } | 401
+ *   GET  /bff/login?returnTo=/path -> redirect to Keycloak (Authorization Code + PKCE)
+ *   POST /bff/logout  -> 204, session revoked
+ */
+interface BffSession {
+  user: { id: string; name: string };
+  permissions: string[];
+  csrfToken: string;
+  expiresAt?: string | null;
+}
+
+export async function loadBffSession(signal?: AbortSignal): Promise<SessionUser> {
+  const s = await api.get<BffSession>('/bff/session', { signal });
+  api.setCsrfToken(s.csrfToken);
+  return {
+    id: s.user.id,
+    name: s.user.name,
+    permissions: new Set(s.permissions.filter((p) => PERMISSION_NAME.test(p))),
+    expiresAt: s.expiresAt ? Date.parse(s.expiresAt) : null,
+  };
+}
+
+export function bffLoginUrl(returnTo: string): string {
+  return `/bff/login?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
+export async function bffLogout(): Promise<void> {
+  try {
+    await api.post<void>('/bff/logout');
+  } finally {
+    api.setCsrfToken(null);
+  }
+}
+
+// --- Development bearer token -------------------------------------------------------------------
+/**
+ * Development only. The API verifies HS256 tokens signed with AUTH_DEV_SHARED_SECRET when it
+ * runs outside production. The token is kept in sessionStorage (this tab only, gone when the tab
+ * closes) and never in localStorage. Production builds force bff mode (config/env.ts).
+ */
+const DEV_TOKEN_KEY = 'cfp.devToken';
+
+interface Claims {
+  sub?: string;
+  name?: string;
+  preferred_username?: string;
+  exp?: number;
+  aud?: string | string[];
+  realm_access?: { roles?: string[] };
+  resource_access?: Record<string, { roles?: string[] }>;
+}
+
+/** Reads the payload for display and menu gating only; the API does the verification. */
+export function decodeDevToken(token: string): SessionUser {
+  const parts = token.trim().split('.');
+  if (parts.length !== 3 || !parts[1]) throw new Error('This is not a JWT (three dot-separated parts).');
+  let claims: Claims;
+  try {
+    const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(parts[1].length / 4) * 4, '='));
+    claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (c) => c.charCodeAt(0)))) as Claims;
+  } catch {
+    throw new Error('The token payload could not be read.');
+  }
+  if (!claims.sub) throw new Error('The token has no subject (sub).');
+  const expiresAt = typeof claims.exp === 'number' ? claims.exp * 1000 : null;
+  if (expiresAt !== null && expiresAt <= Date.now()) throw new Error('The token has expired.');
+
+  // Same sources as the API guard: realm roles plus the audience client's roles.
+  const audiences = Array.isArray(claims.aud) ? claims.aud : claims.aud ? [claims.aud] : [];
+  const roles = [
+    ...(claims.realm_access?.roles ?? []),
+    ...audiences.flatMap((a) => claims.resource_access?.[a]?.roles ?? []),
+  ];
+  return {
+    id: claims.sub,
+    name: claims.name ?? claims.preferred_username ?? claims.sub,
+    permissions: new Set(roles.filter((r) => PERMISSION_NAME.test(r))),
+    expiresAt,
+  };
+}
+
+export const devTokenStore = {
+  read: (): string | null => sessionStorage.getItem(DEV_TOKEN_KEY),
+  write: (token: string) => sessionStorage.setItem(DEV_TOKEN_KEY, token.trim()),
+  clear: () => sessionStorage.removeItem(DEV_TOKEN_KEY),
+};

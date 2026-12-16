@@ -11,6 +11,7 @@ This repository holds the design documents and the first code: the **core ledger
 | `apps/api/db/migrations/` | PostgreSQL schema: ledger (0001-0004) and the merged configuration, IAM, documents, treasury, tax, recon and audit modules (0005-0018); `db/bootstrap.sql` is the one-off admin setup |
 | `apps/api/src/platform/` | Shared platform: config, database transactions, auth, errors, idempotency, outbox, audit |
 | `apps/api/src/modules/ledger/` | The ledger module: chart, periods, numbering, posting, reversal, reports. Other modules use only its `index.ts` |
+| `frontend/` | The web app (React + TypeScript + Vite), a client of `apps/api`. See [frontend/README.md](frontend/README.md) and [frontend/PROGRESS.md](frontend/PROGRESS.md) |
 | `apps/api/src/worker.ts` | Background jobs (balance roll-up, partitions, integrity check, outbox) on Graphile Worker |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | OpenAPI spec for the ledger endpoints |
 
