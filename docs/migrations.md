@@ -1,7 +1,53 @@
 # Database migrations (PostgreSQL)
 
-Status: draft for review by the ledger lead and Subash. The SQL in section 4 applies cleanly, in order, to an empty PostgreSQL 17.2 database. A smoke test passed on it: it issued an invoice and a receipt, allocated the receipt, voided the invoice, rolled up balances and chained the audit log, and every `ops.chk_*` view came back empty. The test also proved the main refusals: an edit to an issued document, an unbalanced voucher, a missing sub-ledger, negative cash, over-allocation, another tenant's rows, a direct read of a partition, and a direct call to `cfg.take_number`. It has not been load tested.
+Status: design record; merged into `apps/api/db/migrations` on 16 Dec 2026 (see Merge status below). The SQL in section 4 applied cleanly, in order, to an empty PostgreSQL 17.2 database as a superuser (as a non-superuser, `ALTER FUNCTION ... OWNER TO` fails; fixed in the merge). A smoke test passed on it: it issued an invoice and a receipt, allocated the receipt, voided the invoice, rolled up balances and chained the audit log, and every `ops.chk_*` view came back empty. The test also proved the main refusals: an edit to an issued document, an unbalanced voucher, a missing sub-ledger, negative cash, over-allocation, another tenant's rows, a direct read of a partition, and a direct call to `cfg.take_number`. It has not been load tested.
 Source: `docs/data-model.md` (the target design), `beta_prd_updated.md` (sections 3, 4, 5, 7, 8, 9, 11), `docs/posting-rules.md`, `docs/security.md`, `docs/menu-structure.md` and `docs/open-questions.md`. Where this document departs from the data model, section 9 lists the change and why. New questions are **MG-n** (section 10).
+
+## Merge status (16 Dec 2026): read this first
+
+**This document is now a design record. The runnable schema is `apps/api/db/migrations/0001` to `0018`.** The team's 19 migrations below were merged with the ledger migrations from PR 8 (`0001` to `0004`), which were already on `main` with the same file numbers. The PR 8 ledger is kept as it is. Everything else in section 4 is ported as `0005` to `0018` on top of it. Section 4 is left unchanged so reviewers can compare. Where the two differ, the files in `apps/api/db/migrations` are the source of truth.
+
+The merge follows one rule: **other modules may reference the ledger and call its functions, but the ledger never references them.** That keeps the ledger extractable, as decided on 11 Dec.
+
+| Team file (section 4) | Merged into | What changed |
+|---|---|---|
+| 0000 bootstrap | `apps/api/db/bootstrap.sql` (run once by the admin; not a migration) | Login roles renamed to match `.env.example` (`migrator`, `app_login`). Function-owner roles moved into migrations |
+| 0001 schemas, 0002 helpers | 0005 | Our `platform` kernel (0001) is kept. `app.tenant_id()` becomes `platform.current_tenant()`. The `app.amount` domain allows 4 decimals; the book's scale is checked at issue (problem 6) |
+| 0003 company, calendar | 0006 | Fiscal years and periods are the ledger's (`ledger.fiscal_year`, `ledger.fiscal_period`). `cfg.fiscal_year`, `cfg.fiscal_period` and `cfg.create_fiscal_year` are not ported (problem 4) |
+| 0004 iam | 0007 | SoD enforced by deferred triggers (problem 3). Approval requests are written only by the approval functions (problem 1) |
+| 0005 hierarchy, 0006 accounts and parties | 0008 | `cfg.ledger`, `cfg.account_group`, `cfg.sub_ledger*` and `cfg.ledger_role*` are dropped: the chart is `ledger.account`, `ledger.account_group`, `ledger.sub_ledger*` and `ledger.account_role`. `ledger.first_posting` becomes `cfg.first_use` |
+| 0007 tax and services, 0008 masters and numbering | 0009 | Numbering is not ported. A document's number is its voucher's number, from `ledger.number_series`: one gap-free counter, not two |
+| 0009 doc | 0010 | `doc.document` stores `number` and `voucher_id` (FK to `ledger.voucher`). Guards test `current_user = 'doc_owner'`. The deferral schedule moves to `doc` |
+| 0010 ledger | not ported | Replaced by our 0002 to 0004 (same tables, plus contra rule, reversal date and reason checks, void permission, invariants) |
+| 0011 treasury | 0011 | FKs point to `ledger.sub_ledger` and `ledger.fiscal_period`. Ownership is handed over in 0016 |
+| 0012 integration, compliance | 0012 | Outbox and idempotency already exist (our 0001), so they are not recreated |
+| 0013 audit | 0013 | Hash chain added to our `audit.entry`, which is keyed `(tenant_id, seq)` and not partitioned |
+| 0014 recon | 0014 | Bank accounts are `ledger.account` rows. Matches reference `ledger.voucher_line` |
+| 0015 doc functions | 0015 | Issue calls `ledger.post_voucher`; reverse and void call `ledger.reverse_voucher`. Tenant and principal come from the session, not from a `p_tenant` argument. Period close uses `ledger.set_period_state`; `doc.soft_close_blockers` reports the checklist |
+| 0016 RLS and grants | 0016 | `app_rw` cannot write approval requests or actions. Ownership is handed over with a temporary `CREATE` grant (problem 2). Data scope covers documents and open items, not ledger tables yet |
+| 0017 partitions and ops | 0017 | Document line partitions only (the ledger keeps its own). Checks: open items, document-to-voucher, SoD |
+| 0018 seed | 0018 | Account natures and ledger roles come from the ledger. Each document type names its voucher type. A seed-time check stops a document type from allowing a reversal or void that its voucher type refuses |
+
+**Review problems fixed** (from the comparison report). Each fix was checked on scratch PostgreSQL 16 as a non-superuser migrator and a non-owner app login:
+
+1. **Approval bypass.** The app can no longer insert or update `iam.approval_request` or `iam.approval_action` (permission denied). Bank accounts become Active only through `cfg.activate_bank_account`, with an approved request for that account. Approvers must hold the rule's approver role. Self-approval is refused.
+2. **`ALTER FUNCTION ... OWNER TO` failing for a non-superuser.** Ownership is handed over with a temporary `CREATE` grant on the schema, then revoked. All 18 files apply as a non-superuser.
+3. **SoD not enforced.** Deferred constraint triggers on role assignments, role permissions and role activation raise `BL072` at commit. Granting a role both "issue invoice" and "void" was refused in the test.
+4. **Fiscal year writable by the app.** Years and periods exist only in the ledger, and only its functions write them (permission denied for the app).
+5. **Missing contra, reversal-date and reason checks.** These are enforced by the ledger (`LD024`, `LD063`, `LD064`). Document corrections also need an active reason code that applies to them (`BL032`).
+6. **2-decimal amount domain against a 0-4 book scale.** The domain allows up to 4 decimals. The issue check uses the book's `money_scale`, and the ledger refuses lines with more decimals (`LD012`).
+
+**Smoke test (PostgreSQL 16, by hand).** The test issued a sales invoice (`26DEC_BR03_1`) and a receipt, allocated the receipt, then voided the invoice as a second user. Results: the VOID voucher mirrored the invoice, the allocation was reversed, the receipt reopened at 1,180, and the invoice open item closed as Voided. `ledger.invariant_violations()` and every `ops.chk_*` view came back empty. Seven audit entries were hash-chained. An approval flow also passed: issue refused without approval, maker approval refused, controller approved, then issued. The refusals proven are those listed above, plus: invoice reversal (PR-19), editing an issued document, changing status directly, writing open items, calling internal functions, a party total that differs from the document total, another tenant's rows, and reads with no data scope set. There is no automated test suite yet.
+
+**Follow-ups the merge leaves open.** These are registered in `docs/open-questions.md` as MG-11 to MG-17:
+
+- MG-11: whether permissions come from the token (`app.permissions`, which the ledger checks) or from the `iam` tables (which `doc` functions check). Void currently needs both.
+- MG-12: `app_rw` can still call `ledger.post_voucher` for sales, purchase and treasury voucher types directly, as in PR 8. Once the API issues documents through `doc` functions, revoke that grant and keep only a journal path.
+- MG-13: the API must set `app.scope_all`, `app.scope_branches`, `app.scope_segments` and `app.scope_own`. Until it does, document and open-item reads return nothing (fail closed).
+- MG-14: voiding a document whose deferred income has been partly released is refused until a release-reversal step exists.
+- MG-15: the API error map knows `LD` codes only; it needs the `BL` codes.
+- MG-16: hard-close snapshot, reopen approval and date-order close rules (the team's `cfg.set_period_state`) belong in `ledger.set_period_state`.
+- MG-17: masked operator views need an operator role that can read across tenants. That waits on the operator-access decision (security S-n).
 
 ## Recommendation in one page
 

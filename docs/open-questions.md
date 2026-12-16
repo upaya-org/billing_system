@@ -1,8 +1,8 @@
 # Open questions
 
-Status: living register, last updated 11 Dec 2026 (ledger engine build). Nothing here is decided until the owner answers; answers go back into the source document, and the row here is then marked closed.
+Status: living register, last updated 16 Dec 2026 (team migrations merged; MG-n added). Nothing here is decided until the owner answers; answers go back into the source document, and the row here is then marked closed.
 
-This document gathers every open question from the PRD and the design docs in one place, grouped by who has to answer. Each question keeps its original ID (OQ-n, FIN-n, G-n, PR-n, S-n, C-n, DM-n) and links to its source, so it can be answered here or in the source. Project-level items that are not in any document yet get a new ID, **P-n**.
+This document gathers every open question from the PRD and the design docs in one place, grouped by who has to answer. Each question keeps its original ID (OQ-n, FIN-n, G-n, PR-n, S-n, C-n, DM-n, MG-n) and links to its source, so it can be answered here or in the source. Project-level items that are not in any document yet get a new ID, **P-n**.
 
 ## How to read this
 
@@ -66,6 +66,9 @@ Most questions wait on people we do not have yet. Getting these four in place un
 | G6 | Purchase returns versus debit notes | One menu item, Debit notes, with a Return or Adjustment type | Purchase documents | Pilot | [menu][menu-g] |
 | G7 | Reason codes have no master | Add a Reason codes list under Finance setup | Credit notes, cheque bounce | Pilot | [menu][menu-g] |
 | G11 | Business-wise versus branch-wise customer (OQ-9) | Leave the option off until OQ-9 is answered | Customer list filters | Pilot | [menu][menu-g] |
+| MG-4 | Data scope by dimension value cannot be enforced on document headers (dimensions live on lines). Enforce it in report queries only? | Yes, until a customer needs it on documents | Data scope | Pilot | [migrations 10][mg] |
+| MG-5 | Node scopes below the segment level cannot filter whole documents. Limit document scopes to the segment level and above? (Also the accountant) | Yes; finer scopes apply to reports only | Data scope | Pilot | [migrations 10][mg] |
+| MG-6 | With branch-wise customers (OQ-9), is a party that buys from two branches one customer or two? | One sub-ledger per party and type (enforced), branch on the customer row | Customer master | Pilot | [migrations 10][mg] |
 
 ### 1.4 Nepal (needs IRD Nepal)
 
@@ -116,6 +119,12 @@ All of these wait on P-1. The posting rules draft gives a working answer for eac
 | S-6 | Confirm the segregation-of-duties conflict list (security 3.2) | Accept as the starting list | Role matrix | Pilot | [security 17][sec] |
 | G2 | The PRD names default roles but not what each holds | Accept the menu doc's Roles column as the starting matrix, then add it to PRD 5 | Permissions | Pilot | [menu][menu-g] |
 | G10 | Deferred income has no release screen or job | Add a "Deferred income" view under Accounting once PR-17 is answered; verify with local adviser | Deferral | Pilot | [menu][menu-g] |
+| MG-1 | A document with a zero total cannot form a balanced voucher. Refuse it, or issue it with no voucher? | Refuse in MVP; every bill term has a ledger (PR-3) | Issue | Pilot | [migrations 10][mg] |
+| MG-2 | Negative-cash check (FR-RP-7): as of today, or as of every date from a backdated posting forward? | As of today; the cash book shows the intermediate dip | Cash balance check | Pilot | [migrations 10][mg] |
+| MG-3 | Hard close only in date order, and reopen only the latest closed period? | Yes | Period close (MG-16) | Pilot | [migrations 10][mg] |
+| MG-7 | Allow a transitional fiscal year of up to 18 periods when a company changes its year end? | Yes (the ledger allows up to 13 today) | Fiscal years | Later | [migrations 10][mg] |
+| MG-9 | May an effective-dated company setting (deferral, SSCL) start in the past? | Only on or after the start of the earliest Open period | Settings | Pilot | [migrations 10][mg] |
+| MG-10 | May a reversal post to an account deactivated since the original? | Yes; refusing deactivation forever is worse. The ledger already does this (the active check applies to Normal vouchers only) | Reversal | Pilot | [migrations 10][mg] |
 
 ## 3. Sri Lanka tax adviser
 
@@ -172,7 +181,15 @@ Internal engineering calls. They do not need anyone outside the team, and none b
 |---|---|---|---|---|
 | DM-8 | Audit sequence gaps from rolled-back transactions: acceptable given the hash chain? (Also the auditor) | Yes | Pilot | [data model 24][dm] |
 | DM-15 | Partition `doc.document` too, or only its lines? | Lines only until a measured need | Later | [data model 24][dm] |
-| DM-16 | Is the `current_user = 'ledger_owner'` test in triggers sound on the managed PostgreSQL we choose? | Not needed for the ledger (the app role has no `UPDATE` on ledger tables); still to prove for the `doc` schema ([ledger engine 8][le]) | Pilot | [data model 24][dm] |
+| DM-16 | Is the `current_user = 'ledger_owner'` test in triggers sound on the managed PostgreSQL we choose? | Not needed for the ledger (the app role has no `UPDATE` on ledger tables); the `doc` schema now tests `current_user = 'doc_owner'` inside `doc_owner` functions; works on PostgreSQL 16 as a non-superuser, still to prove on the managed service ([ledger engine 8][le]) | Pilot | [data model 24][dm] |
+| MG-8 | Minimum PostgreSQL version on the chosen cloud | 17 (the merged files also run on 16); use 18 where offered for built-in `uuidv7()` | Pilot | [migrations 10][mg] |
+| MG-11 | Permissions: token (`app.permissions`, checked by the ledger) or `iam` tables (checked by `doc` functions)? Void needs both today | One source: the API loads `iam` permissions into the token context per request, and both layers read it | Pilot | [migrations, merge status][mgm] |
+| MG-12 | `app_rw` can still post sales, purchase and treasury vouchers directly through `ledger.post_voucher` | Revoke once the API issues documents through `doc` functions; keep a journal-only entry point | Pilot | [migrations, merge status][mgm] |
+| MG-13 | The API does not yet set the data-scope settings, so document reads return nothing | Set `app.scope_*` in `DatabaseService` from the user's role assignments | Now | [migrations, merge status][mgm] |
+| MG-14 | Void of a document with released deferred income is refused | Add a release-reversal step before void | Pilot | [migrations, merge status][mgm] |
+| MG-15 | API error map has no `BL` codes | Register `BL` codes next to the ledger's `LD` codes | Now | [migrations, merge status][mgm] |
+| MG-16 | Hard-close snapshot, reopen approval and date-order close (team's `cfg.set_period_state`) | Move into `ledger.set_period_state` | Pilot | [migrations, merge status][mgm] |
+| MG-17 | Masked operator views need cross-tenant read | Decide with operator access (security S-n); then a `BYPASSRLS` operator role created by bootstrap | Pilot | [migrations, merge status][mgm] |
 
 ## 7. Conflicts between sources
 
@@ -216,6 +233,8 @@ Kept for reference so they are not asked again.
 | P-6 | 11 Dec 2026: withholding written into the PRD as section 4.6.1 (FR-WH-1..6) |
 | OQ-7 (base chart) | 11 Dec 2026: draft base chart in [posting rules 16][pr16]; the accountant still reviews it (P-1) |
 
+[mg]: migrations.md#10-open-questions
+[mgm]: migrations.md#merge-status-16-dec-2026-read-this-first
 [prd-oq]: ../beta_prd_updated.md#143-open-questions
 [prd-tax]: ../beta_prd_updated.md#37-tax-engine
 [prd-vt]: ../beta_prd_updated.md#48-voucher-types-and-accounting-entries

@@ -64,11 +64,11 @@ async function main(): Promise<void> {
     // owner can use them). The application is deliberately not that owner, so it gets
     // an explicit policy instead. Re-applied after every worker upgrade.
     await client.query(`
-      GRANT USAGE ON SCHEMA graphile_worker TO app_rw, ledger_owner;
+      GRANT USAGE ON SCHEMA graphile_worker TO app_rw, ledger_owner, doc_owner;
       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA graphile_worker TO app_rw;
-      GRANT INSERT, SELECT, UPDATE ON ALL TABLES IN SCHEMA graphile_worker TO ledger_owner;
-      GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA graphile_worker TO app_rw, ledger_owner;
-      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA graphile_worker TO app_rw, ledger_owner;
+      GRANT INSERT, SELECT, UPDATE ON ALL TABLES IN SCHEMA graphile_worker TO ledger_owner, doc_owner;
+      GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA graphile_worker TO app_rw, ledger_owner, doc_owner;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA graphile_worker TO app_rw, ledger_owner, doc_owner;
       DO $$
       DECLARE t text;
       BEGIN
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
                   WHERE n.nspname = 'graphile_worker' AND c.relkind = 'r' AND c.relrowsecurity
         LOOP
           EXECUTE format('DROP POLICY IF EXISTS cfp_queue_access ON graphile_worker.%I', t);
-          EXECUTE format('CREATE POLICY cfp_queue_access ON graphile_worker.%I TO app_rw, ledger_owner USING (true) WITH CHECK (true)', t);
+          EXECUTE format('CREATE POLICY cfp_queue_access ON graphile_worker.%I TO app_rw, ledger_owner, doc_owner USING (true) WITH CHECK (true)', t);
         END LOOP;
       END $$;`);
   } finally {
