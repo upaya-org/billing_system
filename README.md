@@ -147,6 +147,16 @@ node -e "console.log(encodeURIComponent(process.argv[1]))" 'your-password'
 
 **Migrations are append-only.** The runner records each file's SHA-256 in `public.schema_migration` and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
 
+```
+`
+ALTER ROLE billing_user SUPERUSER;
+ALTER DATABASE billing_db OWNER TO billing_user;
+ALTER ROLE billing_user SET createrole_self_grant = 'set, inherit';
+`
+
+DO THIS BEFORE RUNNING MIGRATION
+```
+
 `npm run dev -w apps/api` (tsx watch) does not start yet: tsx does not emit the decorator metadata NestJS dependency injection needs. Use build + start until that is fixed.
 
 ### 3. Frontend (`frontend/`)
