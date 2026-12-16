@@ -1,0 +1,72 @@
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Kysely, PostgresDialect, sql, Transaction } from 'kysely';
+import { Pool, types } from 'pg';
+import { APP_CONFIG, AppConfig } from '../../config';
+import { RequestContext } from '../context';
+import { Database } from './db-types';
+
+// Postgres types the API keeps as strings, never as JS numbers or Dates:
+//   NUMERIC (money) -> string, handled with decimal.js
+//   DATE            -> 'YYYY-MM-DD', no time-zone shifts
+//   INT8 (bigint)   -> string (default)
+types.setTypeParser(types.builtins.DATE, (value: string) => value);
+types.setTypeParser(types.builtins.NUMERIC, (value: string) => value);
+
+export type Tx = Transaction<Database>;
+
+const RETRYABLE = new Set(['40001', '40P01']); // serialization failure, deadlock
+const MAX_ATTEMPTS = 3;
+
+/**
+ * Owns the connection pool. Every unit of work runs in `tx()`, which opens a
+ * transaction and sets the tenant, principal, permissions and correlation id as
+ * transaction-local settings before any query runs. Nothing touches the database
+ * outside a context: without the settings, row-level security returns no rows.
+ */
+@Injectable()
+export class DatabaseService implements OnModuleDestroy {
+  private readonly logger = new Logger(DatabaseService.name);
+  readonly pool: Pool;
+  readonly db: Kysely<Database>;
+
+  constructor(@Inject(APP_CONFIG) config: AppConfig) {
+    this.pool = new Pool({
+      connectionString: config.database.url,
+      max: config.database.poolMax,
+      application_name: 'cfp-api',
+      // Long-running statements are bugs here; reports have their own replica later.
+      statement_timeout: 30_000,
+      idle_in_transaction_session_timeout: 60_000,
+    });
+    // An idle connection dropped by the server must not crash the process.
+    this.pool.on('error', (error) => this.logger.error(`idle database connection error: ${error.message}`));
+    this.db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: this.pool }) });
+  }
+
+  async tx<T>(ctx: RequestContext, work: (trx: Tx) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.db.transaction().execute(async (trx) => {
+          await sql`
+            SELECT set_config('app.tenant_id',      ${ctx.tenantId},                    true),
+                   set_config('app.principal_id',   ${ctx.principalId},                 true),
+                   set_config('app.permissions',    ${[...ctx.permissions].join(',')},  true),
+                   set_config('app.correlation_id', ${ctx.correlationId},               true)
+          `.execute(trx);
+          return work(trx);
+        });
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code && RETRYABLE.has(code) && attempt < MAX_ATTEMPTS) {
+          this.logger.warn(`retrying transaction after ${code} (attempt ${attempt})`);
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.db.destroy();
+  }
+}

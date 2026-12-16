@@ -3,6 +3,8 @@
 Status: draft for review by Subash and the ledger lead. Nothing is built; there are no migrations yet. SQL in this document illustrates constraints and is not final DDL.
 Source: `beta_prd_updated.md` (sections 3, 4, 5, 7, 8.4, 9.2, 9.3), the Technical Plan (sections 6, 7, 8, 10), `docs/posting-rules.md`, `docs/menu-structure.md` and `docs/security.md`, plus the platform decisions in the project goal. Where these sources disagree, the conflict is listed in section 22 instead of being resolved silently.
 
+> **Update 11 Dec 2026:** the ledger part of this design is now built. DM-10, DM-3, DM-6, DM-4, DM-1 and DM-2 are decided, and the build changed a few details of sections 9, 10 and 19. See [ledger engine 8](ledger-engine.md#8-decisions-taken-in-this-build); where the two differ, the code and `ledger-engine.md` win.
+
 ## Recommendation in one page
 
 1. **PostgreSQL is the ledger's referee.** Every rule that keeps the books true (balance, immutability, gap-free numbers, period state, sub-ledger type, one segment, reversal once) is a constraint, trigger or `SECURITY DEFINER` function. The NestJS code checks the same rules first to give good error messages, but the database has the last word.

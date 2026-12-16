@@ -348,6 +348,18 @@ Decimal settings are locked after the first posting. *Acceptance:* a rate of 10.
 - FR-RP-6: Receipts and payments post to the ledgers on their document date. Bank reconciliation (4.8) then matches them to the bank statement.
 - FR-RP-7: A cash payment that would make the cash ledger negative is blocked with a clear warning.
 
+### 4.6.1 Withholding (TDS in Nepal, WHT in Sri Lanka)
+
+One withholding module for every country. The country pack supplies the label (TDS in the Nepal pack, WHT in the Sri Lanka pack), the withholding classes, rates, base, thresholds and certificate fields. Every rate, base, threshold, timing and certificate rule is **verify with local adviser** [OQ-1, P-7].
+
+- FR-WH-1: Withholding classes come from the country pack (rate, base such as gross or net of VAT, threshold, effective dates). A vendor or customer may carry a default class; the user may change it on the document within their permission.
+- FR-WH-2: Withholding is calculated at payment (we withhold from a vendor) or at receipt (a customer withholds from us), on the document date, and posts in the same voucher: Cr Withholding Payable with the vendor sub-ledger, or Dr Withholding Receivable with the customer sub-ledger (posting rules 9, 5, 10).
+- FR-WH-3: Certificate details (number, date, amount, the counterparty's tax ID) are recorded on the payment or receipt; certificates we issue are printed in the pack's format.
+- FR-WH-4: Remittance to the authority is a payment that lists the withheld items it covers, so Withholding Payable shows per vendor what was withheld and what was paid over [PR-16].
+- FR-WH-5: Reports: withholding register by period, payable and receivable by vendor or customer (sub-ledger report), unremitted items, certificates issued and received.
+- FR-WH-6: Certificates received from customers are used against our own tax by journal (Dr Income Tax Payable, or the ledger the accountant names, / Cr Withholding Receivable per customer).
+- Open: withholding on advances and whether it is reversed with its payment [PR-10, PR-14].
+
 ### 4.7 Journal vouchers and contra entries
 
 - FR-JV-1: Manual, reversing and allocation journals; templates. Recurring journals are deferred to the next version after MVP.
