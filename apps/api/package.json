@@ -7,11 +7,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/src/main.js",
-    "start:ledger": "node dist/src/main.ledger.js",
-    "start:worker": "node dist/src/worker.js",
-    "migrate": "node dist/db/migrate.js",
-    "dev": "tsx watch src/main.ts"
+    "start": "node --env-file-if-exists=.env dist/src/main.js",
+    "start:ledger": "node --env-file-if-exists=.env dist/src/main.ledger.js",
+    "start:worker": "node --env-file-if-exists=.env dist/src/worker.js",
+    "migrate": "node --env-file-if-exists=.env dist/db/migrate.js",
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

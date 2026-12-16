@@ -8,14 +8,15 @@ This repository holds the design documents and the first code: the **core ledger
 
 | Path | What it is |
 |---|---|
-| `apps/api/db/migrations/` | PostgreSQL schema: ledger (0001-0004) and the merged configuration, IAM, documents, treasury, tax, recon and audit modules (0005-0018); `db/bootstrap.sql` is the one-off admin setup |
+| `apps/api/db/migrations/` | PostgreSQL schema: ledger (0001-0004) and the merged configuration, IAM, documents, treasury, tax, recon and audit modules (0005-0018), hard-close snapshot and year-end close (0019-0020); `db/bootstrap.sql` is the one-off admin setup |
 | `apps/api/src/platform/` | Shared platform: config, database transactions, auth, errors, idempotency, outbox, audit |
 | `apps/api/src/modules/ledger/` | The ledger module: chart, periods, numbering, posting, reversal, reports. Other modules use only its `index.ts` |
 | `frontend/` | The web app (React + TypeScript + Vite), a client of `apps/api`. See [frontend/README.md](frontend/README.md) and [frontend/PROGRESS.md](frontend/PROGRESS.md) |
 | `apps/api/src/worker.ts` | Background jobs (balance roll-up, partitions, integrity check, outbox) on Graphile Worker |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | OpenAPI spec for the ledger endpoints |
+| `apps/api/Dockerfile`, [`docker-compose.yml`](docker-compose.yml) | Backend image and Compose deployment (api, worker, on-demand migrate) |
 
-Run locally (PostgreSQL 16 or later): copy `apps/api/.env.example` to `apps/api/.env` and fill it in, then `npm install`, `npm run build -w apps/api`, `npm run migrate -w apps/api`, and `npm run start -w apps/api` plus `npm run start:worker -w apps/api`.
+To set up, run, check and deploy the backend and frontend, see [Setup and run](#setup-and-run) below.
 
 ## Start here
 
@@ -102,9 +103,103 @@ Statutory and tax points in every document are working assumptions marked "verif
 - `docs/`: design documents.
 - `contexts/`: project context documents (empty for now).
 
-## Getting started
+## Setup and run
+
+### Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| Node.js | 24 (API needs 22.9 or later; frontend `.nvmrc` says 24) | `node -v` |
+| npm | 10 or later | `npm -v` |
+| PostgreSQL | 16 or later, with `btree_gist`, `ltree`, `pg_trgm` | `psql --version` |
+| Docker + Compose | only to deploy with containers | `docker compose version` |
 
 ```bash
 git clone git@github.com:upaya-org/billing_system.git
 cd billing_system
+nvm use 24          # or any Node 24 on PATH
 ```
+
+### 1. Database (once per database)
+
+1. As a PostgreSQL superuser, run [`apps/api/db/bootstrap.sql`](apps/api/db/bootstrap.sql) on the new database. It creates the `migrator`, `app_login` and `report_login` roles and the extensions. Then give the logins passwords (`ALTER ROLE migrator PASSWORD '...'`) and run the `GRANT app_rw TO app_login` line at its end once the migrations have created `app_rw`.
+2. Use two different logins: `MIGRATION_DATABASE_URL` is the schema owner (`migrator`); `DATABASE_URL` is the application (`app_login`). Running the API as the schema owner skips the grant model in [security 6.1](docs/security.md).
+
+### 2. Backend (`apps/api`)
+
+```bash
+cp apps/api/.env.example apps/api/.env     # then fill it in; git ignores .env
+npm ci                                     # from the repository root (npm workspaces)
+npm run build -w apps/api
+npm run migrate -w apps/api                # applies new files in apps/api/db/migrations
+npm run start -w apps/api                  # HTTP API on PORT (default 3000)
+npm run start:worker -w apps/api           # background jobs, in a second terminal
+```
+
+The `start`, `start:worker` and `migrate` scripts read `apps/api/.env` themselves (`node --env-file-if-exists`). Variables already set in the shell win over the file.
+
+**Passwords with special characters.** The database settings are URLs, so percent-encode the password: `@` is `%40`, `#` is `%23`, `$` is `%24`, `:` is `%3A`, `/` is `%2F`, `%` is `%25`. Wrap the value in single quotes so neither Node nor Docker Compose rewrites `$`:
+
+```bash
+node -e "console.log(encodeURIComponent(process.argv[1]))" 'your-password'
+# DATABASE_URL='postgres://app_login:p%40ss%23word%241@db-host:5432/billing'
+```
+
+**Migrations are append-only.** The runner records each file's SHA-256 in `public.schema_migration` and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
+
+`npm run dev -w apps/api` (tsx watch) does not start yet: tsx does not emit the decorator metadata NestJS dependency injection needs. Use build + start until that is fixed.
+
+### 3. Frontend (`frontend/`)
+
+The frontend has its own `package.json` (it is not an npm workspace).
+
+```bash
+cd frontend
+cp .env.example .env.local        # VITE_API_PROXY_TARGET=http://localhost:3000
+npm ci
+npm run dev                       # http://localhost:5173, proxies /v1 and /health to the API
+```
+
+Sign in for development (until the BFF login exists): set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`, restart the API, then make a token and paste it into the login screen:
+
+```bash
+node scripts/dev-token.mjs --secret "<AUTH_DEV_SHARED_SECRET>" --issuer "<AUTH_ISSUER>" --audience cfp-api
+```
+
+The API refuses dev tokens when `NODE_ENV=production`. Production build: `npm run build` (output in `frontend/dist`, any static host; see [frontend/README.md](frontend/README.md)).
+
+### 4. Checks
+
+Run these before every push or deploy.
+
+| What | Command | Passes when |
+|---|---|---|
+| API types | `npm run typecheck -w apps/api` | no output, exit 0 |
+| API build | `npm run build -w apps/api` | `apps/api/dist/src/main.js` and `dist/db/migrate.js` exist |
+| Frontend types, lint, unit tests | `cd frontend && npm run check` | exit 0, all tests pass |
+| Frontend build | `cd frontend && npm run build` | `frontend/dist/index.html` exists |
+| API is up | `curl localhost:3000/health/live` | `{"status":"ok"}` |
+| API reaches the database | `curl localhost:3000/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
+| Database URL parses | `cd apps/api && node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);console.log(u.username,u.host,u.pathname)"` | the right user, host and database print |
+| Database login works | `psql "<DATABASE_URL>" -c "select current_user"` | the expected login prints |
+| Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
+| Ledger is consistent | as the app, with `app.tenant_id` set: `select * from ledger.invariant_violations()` | no rows |
+| Compose file is valid | `docker compose config --services` | `api` and `worker` |
+| Image builds | `docker compose build` | `billing-api:latest Built` |
+
+### 5. Deploy with Docker Compose (backend)
+
+One image (`apps/api/Dockerfile`, Node 24 Alpine, runs as the non-root `node` user) serves the API, the worker and the migration runner. [`docker-compose.yml`](docker-compose.yml) reads `apps/api/.env` and does not include a database: point `DATABASE_URL` at your PostgreSQL server.
+
+```bash
+cp apps/api/.env.example apps/api/.env               # fill in; NODE_ENV=production on servers
+docker compose build
+docker compose --profile migrate run --rm migrate    # apply migrations: a deliberate step, never run by "up"
+docker compose up -d                                 # api on ${API_PORT:-3000}, plus worker
+docker compose ps                                    # api becomes "healthy" once /health/ready answers
+docker compose logs -f api worker
+```
+
+Update a server: `git pull`, `docker compose build`, run the migrate step if there are new migration files, then `docker compose up -d`. Stop: `docker compose down`.
+
+Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3000; the API speaks plain HTTP.
