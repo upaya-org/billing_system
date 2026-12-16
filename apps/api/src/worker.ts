@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { parseCronItems, run, TaskList } from 'graphile-worker';
+import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppModule } from './app.module';
@@ -32,6 +33,24 @@ async function main(): Promise<void> {
     'ledger.rollup_balances': (payload) => ledger.rollupBalances(payload),
     'ledger.maintain_partitions': () => ledger.maintainPartitions(tenant),
     'ledger.check_invariants': () => ledger.checkInvariants(tenant),
+    // Document line partitions, 24 months ahead (db/migrations/0017).
+    'ops.maintain_doc_partitions': async () => {
+      await database.tx(systemContext(tenant.tenantId, `doc-partitions:${randomUUID()}`), async (trx) => {
+        const { rows } = await sql<{ created: number }>`SELECT ops.maintain_doc_partitions() AS created`.execute(trx);
+        if (rows[0]?.created) logger.log(`created ${rows[0].created} document partitions`);
+      });
+    },
+    // Audit hash chain (db/migrations/0013): chain what has become visible, in batches.
+    'audit.chain_next': async () => {
+      for (let batch = 0; batch < 100; batch++) {
+        const chained = await database.tx(systemContext(tenant.tenantId, `audit-chain:${randomUUID()}`), async (trx) => {
+          const { rows } = await sql<{ n: number }>`SELECT audit.chain_next(${tenant.tenantId}::uuid, 1000) AS n`.execute(trx);
+          return rows[0]?.n ?? 0;
+        });
+        if (chained === 0) return;
+      }
+      logger.warn('audit chain stopped after 100 batches; backlog remains');
+    },
     'outbox.dispatch': async (payload) => {
       const { tenantId, eventId } = z.object({ tenantId: z.uuid(), eventId: z.uuid() }).parse(payload);
       const event = await database.tx(systemContext(tenantId, `outbox:${randomUUID()}`), (trx) =>
@@ -60,6 +79,8 @@ async function main(): Promise<void> {
       // Times are UTC. 20:30 UTC is 02:00 in Sri Lanka and 02:15 in Nepal.
       { task: 'ledger.maintain_partitions', match: '0 20 * * *', options: { backfillPeriod: 0 } },
       { task: 'ledger.check_invariants', match: '30 20 * * *', options: { backfillPeriod: 0 } },
+      { task: 'ops.maintain_doc_partitions', match: '10 20 * * *', options: { backfillPeriod: 0 } },
+      { task: 'audit.chain_next', match: '*/5 * * * *', options: { backfillPeriod: 0 } },
     ]),
     noHandleSignals: false,
   });
