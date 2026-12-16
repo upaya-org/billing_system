@@ -1,0 +1,26 @@
+/**
+ * Ledger permissions (PRD 5). Each is a Keycloak role; business roles such as
+ * Accountant or Auditor are composite roles that include the ones they need.
+ * Names marked (db) are also checked inside the ledger's SQL functions.
+ */
+export const LedgerPermission = {
+  Setup: 'ledger.books.setup',
+  ChartView: 'ledger.chart.view',
+  ChartManage: 'ledger.chart.manage',
+  SubLedgersManage: 'ledger.sub_ledgers.manage',
+  ReferenceSync: 'ledger.reference.sync', // Configuration module registers branches, segments, dimensions
+  FiscalYearsManage: 'ledger.fiscal_years.manage', // (db)
+  PeriodsView: 'ledger.periods.view',
+  PeriodsSoftClose: 'ledger.periods.soft_close', // (db)
+  PeriodsHardClose: 'ledger.periods.hard_close', // (db)
+  PeriodsReopen: 'ledger.periods.reopen', // (db)
+  PeriodsPostSoftClosed: 'ledger.periods.post_soft_closed', // (db)
+  NumberingManage: 'ledger.numbering.manage',
+  JournalsPost: 'ledger.journals.post',
+  VouchersView: 'ledger.vouchers.view',
+  VouchersReverse: 'ledger.vouchers.reverse',
+  VouchersVoid: 'ledger.vouchers.void', // (db) special permission
+  PostingsSystem: 'ledger.postings.system', // other modules or services posting their documents
+  ReportsView: 'ledger.reports.view',
+  IntegrityView: 'ledger.integrity.view',
+} as const;

@@ -394,6 +394,56 @@ Each month (release):
 | PR-21 | Negative journal line amounts: keep (FIN-22) or flip to the other side? | Flip on entry, store positive | Accountant |
 | PR-22 | Allocation journals across segments as a linked batch of single-segment journals? | Yes | Accountant |
 
+## 16. Base chart of accounts (seed data)
+
+Loaded once per company by the ledger setup call (`POST /v1/ledger/setup`); the seed lives in `apps/api/src/modules/ledger/setup/base-chart.ts`, and the two must change together. It answers the "no full base COA" gap (OQ-7, C-9) with a working draft: **the accountant must review it before the pilot** [P-1]. Companies may rename, add and deactivate ledgers after loading (PRD 3.5). Tax ledgers exist because the posting rules above need them; their names and treatment are **verify with local adviser**.
+
+**Groups:** 1 Assets (11 Current Assets, 1102 Bank Accounts, 12 Non-current Assets); 2 Liabilities (21 Current, 22 Non-current); 3 Equity; 4 Income (41 Operating Income, 42 Other Income); 5 Expenses (51 Cost of Sales, 52 Employee Costs, 53 Administrative Expenses).
+
+| Code | Ledger | Group | Sub-ledger type | Flags | Ledger role (1.6) |
+|---|---|---|---|---|---|
+| 1101 | Cash in Hand | 11 | | cash (negative balance blocked, FR-RP-7) | |
+| 110201 | Bank Current Account | 1102 | | bank | |
+| 1103 | Trade Receivables | 11 | Customer | control | TRADE_RECEIVABLES |
+| 1104 | Withholding Tax Receivable | 11 | Customer | control | WITHHOLDING_RECEIVABLE |
+| 1105 | Input VAT | 11 | | control | INPUT_VAT |
+| 1106 | Input SSCL | 11 | | control | INPUT_SSCL |
+| 1107 | Employee Advances | 11 | Employee | | |
+| 1108 | Prepayments | 11 | | | |
+| 1109 | Inter-branch Account | 11 | Branch | | |
+| 1201 | Property, Plant and Equipment | 12 | | | |
+| 1202 | Accumulated Depreciation | 12 | | contra | |
+| 2101 | Trade Payables | 21 | Vendor | control | TRADE_PAYABLES |
+| 2102 | Output VAT | 21 | | control | OUTPUT_VAT |
+| 2103 | Withholding Tax Payable | 21 | Vendor | control | WITHHOLDING_PAYABLE |
+| 2104 | SSCL Payable | 21 | | control | SSCL_PAYABLE |
+| 2105 | Accrued Expenses | 21 | | | |
+| 2106 | Deferred Income | 21 | | | DEFERRED_INCOME |
+| 2107 | Income Tax Payable | 21 | | | |
+| 2108 | Employee Payables | 21 | Employee | | |
+| 2199 | Suspense | 21 | | system | SUSPENSE |
+| 2201 | Long-term Borrowings | 22 | | | |
+| 3101 | Stated Capital | 3 | | | |
+| 3102 | Retained Earnings | 3 | | system | RETAINED_EARNINGS |
+| 3103 | Opening Balance Equity | 3 | | system | OPENING_BALANCE_EQUITY |
+| 4101 | Service Income | 41 | | | DEFAULT_INCOME |
+| 4102 | Sales Returns | 41 | | contra | |
+| 4201 | Exchange Gain or Loss | 42 | | system | EXCHANGE_GAIN_LOSS |
+| 4202 | Interest Income | 42 | | | |
+| 4203 | Other Income | 42 | | | |
+| 5101 | Direct Costs | 51 | | | |
+| 5201 | Salaries and Wages | 52 | | | |
+| 5301 | Rent | 53 | | | |
+| 5302 | Utilities | 53 | | | |
+| 5303 | Depreciation | 53 | | | |
+| 5304 | Rounding Off | 53 | | system | ROUNDING_OFF |
+| 5305 | Bank Charges | 53 | | | BANK_CHARGES |
+| 5306 | Professional Fees | 53 | | | |
+
+- **Control** ledgers are closed to manual journals by default [PR-20]; only the owning module posts to them.
+- **System** ledgers cannot be deactivated (PRD 3.5).
+- Codes from the PRD 3.5 sample are kept where they exist.
+
 ## Not covered here
 
 - Bank and gateway reconciliation postings (gateway fees from settlement files, FR-RC-3): phase 2.

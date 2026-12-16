@@ -1,0 +1,11 @@
+{
+  "name": "core-finance-platform",
+  "private": true,
+  "description": "Core Finance Platform: API-first billing and accounting core",
+  "workspaces": ["apps/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
+  }
+}

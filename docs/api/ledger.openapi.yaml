@@ -1,0 +1,914 @@
+openapi: 3.1.0
+info:
+  title: Core Finance Platform - Ledger API
+  version: 0.1.0
+  description: |
+    The ledger engine's public contract. Implemented in `apps/api/src/modules/ledger`;
+    request schemas in `api/schemas.ts` must match this file. Design: `docs/ledger-engine.md`.
+
+    Conventions
+    - Amounts are decimal strings ("1180.40"), never JSON numbers. Requests may send up to
+      the currency's precision (2 for LKR and NPR); responses are fixed at that precision.
+    - Dates are AD, `YYYY-MM-DD`. Bikram Sambat is a display concern of the client.
+    - Every POST that creates something needs an `Idempotency-Key` header. A repeat with the
+      same key and body returns the stored response with `Idempotent-Replayed: true`; the
+      same key with a different body returns 409 `IDEMPOTENCY_KEY_REUSED`.
+    - PATCH on master data needs the record's `rowVersion`; a stale one returns 409 `STALE_ROW_VERSION`.
+    - Unknown fields are rejected (400 `VALIDATION_FAILED`).
+    - Errors are `application/problem+json` with a stable `code` (see `Error`).
+    - Each operation lists the permission it needs (`x-permission`). Permissions are Keycloak
+      roles; business roles (Accountant, Auditor, ...) are composite roles.
+servers:
+  - url: https://api.{customer}.example
+    variables:
+      customer: { default: pilot }
+security:
+  - bearer: []
+tags:
+  - name: Setup
+  - name: Reference data
+    description: Registered by the Configuration module, which owns these masters.
+  - name: Chart of accounts
+  - name: Periods
+  - name: Numbering
+  - name: Journals and vouchers
+  - name: Reports
+
+paths:
+  /v1/ledger/setup:
+    post:
+      tags: [Setup]
+      summary: Open the books (once per tenant)
+      description: Sets base currency and precision, creates the five system sub-ledger types and optionally loads the base chart of accounts and account roles (docs/posting-rules.md section 16).
+      x-permission: ledger.books.setup
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, baseCurrency]
+              properties:
+                name: { type: string, maxLength: 200 }
+                baseCurrency: { type: string, enum: [LKR, NPR] }
+                loadBaseChart: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Books opened
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  baseCurrency: { type: string }
+                  moneyScale: { type: integer }
+                  subLedgerTypes: { type: integer }
+                  accounts: { type: integer }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/ledger/book:
+    get:
+      tags: [Setup]
+      summary: Book settings (currency, precision, whether locked by the first posting)
+      x-permission: ledger.chart.view
+      responses:
+        '200':
+          description: Book
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  baseCurrency: { type: string }
+                  moneyScale: { type: integer }
+                  firstPostingAt: { type: [string, 'null'], format: date-time }
+                  locked: { type: boolean }
+
+  /v1/ledger/reference:
+    get:
+      tags: [Reference data]
+      summary: Branches, segments and dimensions as the ledger knows them
+      x-permission: ledger.chart.view
+      responses:
+        '200': { description: Reference data }
+  /v1/ledger/segments/{id}:
+    put:
+      tags: [Reference data]
+      summary: Register or update a segment (a hierarchy node at the company's segment level)
+      description: A segment with postings cannot move (its path is frozen); create a new segment and deactivate the old one (409 `MASTER_LOCKED`).
+      x-permission: ledger.reference.sync
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, path]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                path: { type: string, example: FULFILLMENT.FTL, description: Dot-separated node codes from the hierarchy root }
+                active: { type: boolean, default: true }
+      responses:
+        '200': { description: Segment as stored }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/ledger/branches/{id}:
+    put:
+      tags: [Reference data]
+      summary: Register or update a branch
+      x-permission: ledger.reference.sync
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name]
+              properties:
+                code: { type: string, pattern: '^[^\s]{1,15}$', description: 'Branch code; the QQQQ part of Sri Lanka invoice numbers' }
+                name: { type: string }
+                defaultSegmentId: { type: [string, 'null'], format: uuid, description: Segment for receipts, payments and contras with no allocated document (PR-2) }
+                active: { type: boolean, default: true }
+      responses:
+        '200': { description: Branch as stored }
+  /v1/ledger/dimensions/{id}:
+    put:
+      tags: [Reference data]
+      summary: Register or update a dimension
+      x-permission: ledger.reference.sync
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, tiedToSegment]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                tiedToSegment: { type: boolean, description: 'True: each value belongs to one segment and may only be used on documents of that segment (FR-GL-7). Service Type is not tied.' }
+                active: { type: boolean, default: true }
+      responses:
+        '200': { description: Dimension as stored }
+  /v1/ledger/dimensions/{dimensionId}/values/{id}:
+    put:
+      tags: [Reference data]
+      summary: Register or update a dimension value
+      x-permission: ledger.reference.sync
+      parameters:
+        - { name: dimensionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                segmentId: { type: [string, 'null'], format: uuid, description: Required exactly when the dimension is tied to segments }
+                active: { type: boolean, default: true }
+      responses:
+        '200': { description: Value as stored }
+
+  /v1/ledger/account-groups:
+    get:
+      tags: [Chart of accounts]
+      summary: List account groups
+      x-permission: ledger.chart.view
+      responses:
+        '200':
+          description: Groups
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AccountGroup' } } } }
+    post:
+      tags: [Chart of accounts]
+      summary: Create a group under a parent; nature is inherited
+      x-permission: ledger.chart.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, parentId]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                parentId: { type: string, format: uuid }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AccountGroup' } } } }
+  /v1/ledger/account-groups/{id}:
+    patch:
+      tags: [Chart of accounts]
+      summary: Rename, move (same nature only) or deactivate a group
+      x-permission: ledger.chart.manage
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rowVersion]
+              properties:
+                rowVersion: { type: integer }
+                name: { type: string }
+                parentId: { type: string, format: uuid }
+                active: { type: boolean }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/AccountGroup' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/ledger/accounts:
+    get:
+      tags: [Chart of accounts]
+      summary: List accounts (the PRD's "ledgers")
+      x-permission: ledger.chart.view
+      parameters:
+        - { name: groupId, in: query, schema: { type: string, format: uuid } }
+        - { name: active, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: cashOrBank, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: q, in: query, description: Code prefix or name contains, schema: { type: string } }
+      responses:
+        '200': { description: Accounts, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Account' } } } } }
+    post:
+      tags: [Chart of accounts]
+      summary: Create an account
+      description: |
+        Defaults: control accounts are closed to manual journals (PR-20); cash accounts may not go negative (FR-RP-7).
+        An account with a sub-ledger type takes postings only with a sub-ledger of that type (FR-GL-5).
+      x-permission: ledger.chart.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, groupId]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                groupId: { type: string, format: uuid }
+                subLedgerTypeId: { type: [string, 'null'], format: uuid }
+                isControl: { type: boolean, default: false }
+                isCash: { type: boolean, default: false }
+                isBank: { type: boolean, default: false }
+                isContra: { type: boolean, default: false }
+                manualPostingAllowed: { type: boolean }
+                allowNegative: { type: boolean }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /v1/ledger/accounts/{id}:
+    get:
+      tags: [Chart of accounts]
+      summary: Get an account
+      x-permission: ledger.chart.view
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Account, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Chart of accounts]
+      summary: Change an account
+      description: Once posted, the nature (via group) and sub-ledger type cannot change; system accounts cannot be deactivated (409 `MASTER_LOCKED`). Every change is audited with old and new values.
+      x-permission: ledger.chart.manage
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rowVersion]
+              properties:
+                rowVersion: { type: integer }
+                code: { $ref: '#/components/schemas/Code' }
+                name: { type: string }
+                groupId: { type: string, format: uuid }
+                active: { type: boolean }
+                subLedgerTypeId: { type: [string, 'null'], format: uuid }
+                isControl: { type: boolean }
+                isCash: { type: boolean }
+                isBank: { type: boolean }
+                isContra: { type: boolean }
+                manualPostingAllowed: { type: boolean }
+                allowNegative: { type: boolean }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/ledger/sub-ledger-types:
+    get:
+      tags: [Chart of accounts]
+      summary: List sub-ledger types (Customer, Vendor, Employee, Branch, Other, plus tenant types)
+      x-permission: ledger.chart.view
+      responses: { '200': { description: Types } }
+    post:
+      tags: [Chart of accounts]
+      summary: Add a tenant sub-ledger type
+      x-permission: ledger.chart.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name]
+              properties:
+                code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,29}$' }
+                name: { type: string }
+      responses: { '201': { description: Created } }
+  /v1/ledger/sub-ledgers:
+    get:
+      tags: [Chart of accounts]
+      summary: List sub-ledgers (keyset-paged by code)
+      x-permission: ledger.chart.view
+      parameters:
+        - { name: typeId, in: query, schema: { type: string, format: uuid } }
+        - { name: active, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'Page: { items, nextCursor }' } }
+    post:
+      tags: [Chart of accounts]
+      summary: Create a sub-ledger (one per customer, vendor, employee, branch, other)
+      x-permission: ledger.sub_ledgers.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [typeId, code, name]
+              properties:
+                typeId: { type: string, format: uuid }
+                code: { type: string, pattern: '^[^\s]{1,30}$' }
+                name: { type: string }
+                externalRef: { type: [string, 'null'], description: e.g. the party id in the Parties module }
+      responses: { '201': { description: Created } }
+  /v1/ledger/sub-ledgers/{id}:
+    patch:
+      tags: [Chart of accounts]
+      summary: Rename or deactivate a sub-ledger
+      x-permission: ledger.sub_ledgers.manage
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rowVersion]
+              properties:
+                rowVersion: { type: integer }
+                name: { type: string }
+                externalRef: { type: [string, 'null'] }
+                active: { type: boolean }
+      responses: { '200': { description: Updated } }
+  /v1/ledger/account-roles:
+    get:
+      tags: [Chart of accounts]
+      summary: Which account plays each posting role (Trade Receivables, Output VAT, ...)
+      x-permission: ledger.chart.view
+      responses: { '200': { description: 'List of { role, accountId }' } }
+  /v1/ledger/account-roles/{role}:
+    put:
+      tags: [Chart of accounts]
+      summary: Map a posting role to an account
+      description: Control roles need the matching sub-ledger type (Trade Receivables and Withholding Receivable take Customer; Trade Payables and Withholding Payable take Vendor).
+      x-permission: ledger.chart.manage
+      parameters:
+        - name: role
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [TRADE_RECEIVABLES, TRADE_PAYABLES, OUTPUT_VAT, INPUT_VAT, SSCL_PAYABLE, INPUT_SSCL, WITHHOLDING_PAYABLE, WITHHOLDING_RECEIVABLE, ROUNDING_OFF, EXCHANGE_GAIN_LOSS, BANK_CHARGES, RETAINED_EARNINGS, SUSPENSE, DEFERRED_INCOME, DEFAULT_INCOME, OPENING_BALANCE_EQUITY]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [accountId], properties: { accountId: { type: string, format: uuid } } }
+      responses: { '200': { description: Mapped } }
+
+  /v1/ledger/fiscal-years:
+    get:
+      tags: [Periods]
+      summary: List fiscal years
+      x-permission: ledger.periods.view
+      responses: { '200': { description: Years } }
+    post:
+      tags: [Periods]
+      summary: Create a fiscal year and its monthly periods (all Open)
+      description: Without `periods`, the year must start on the 1st and its 12 calendar months are created. A Bikram Sambat year passes its month boundaries from the Nepal pack (verify with local adviser). Periods must tile the year exactly. Years may not overlap.
+      x-permission: ledger.fiscal_years.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, startDate, endDate]
+              properties:
+                code: { type: string, example: 2026/27 }
+                startDate: { type: string, format: date }
+                endDate: { type: string, format: date }
+                periods:
+                  type: array
+                  maxItems: 13
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [startDate, endDate]
+                    properties:
+                      startDate: { type: string, format: date }
+                      endDate: { type: string, format: date }
+      responses:
+        '201': { description: Year with its periods }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/ledger/periods:
+    get:
+      tags: [Periods]
+      summary: List periods
+      x-permission: ledger.periods.view
+      parameters: [{ name: fiscalYearId, in: query, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Periods, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Period' } } } } } }
+  /v1/ledger/periods/{id}:
+    get:
+      tags: [Periods]
+      summary: A period with its state history
+      x-permission: ledger.periods.view
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Period and history } }
+  /v1/ledger/periods/{id}/state:
+    post:
+      tags: [Periods]
+      summary: Move a period between Open, SoftClosed and Closed
+      description: |
+        Open -> SoftClosed and back: `ledger.periods.soft_close`. SoftClosed -> Closed: `ledger.periods.hard_close`,
+        and every earlier period must be Closed. Closed -> SoftClosed: `ledger.periods.reopen`, with a reason, and no later
+        period may be Closed. Posting into a SoftClosed period needs `ledger.periods.post_soft_closed` (role only, decided);
+        a Closed period accepts nothing. Permissions are checked in the database.
+      x-permission: ledger.periods.view (plus the step's permission)
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [state]
+              properties:
+                state: { type: string, enum: [Open, SoftClosed, Closed] }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Period after the change, content: { application/json: { schema: { $ref: '#/components/schemas/Period' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/ledger/number-series:
+    get:
+      tags: [Numbering]
+      summary: List number series
+      x-permission: ledger.periods.view
+      responses: { '200': { description: Series } }
+    post:
+      tags: [Numbering]
+      summary: Create a number series for a voucher type and branch
+      description: |
+        Gap-free: the number is taken inside the posting transaction, so a failed posting gives it back.
+        Pattern tokens: {YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {SEQ}. Sri Lanka: `{YY}{MMM}_{BRANCH}_{SEQ}` gives `26OCT_BR03_1`
+        (no spaces, at most 40 characters; verify with local adviser). Monthly restarts follow fiscal periods.
+        Once a number is issued, pattern, padding, cycle and scope are frozen.
+      x-permission: ledger.numbering.manage
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [voucherType, branchId, name, pattern, restartCycle]
+              properties:
+                voucherType: { $ref: '#/components/schemas/VoucherType' }
+                branchId: { type: string, format: uuid }
+                fiscalYearId: { type: [string, 'null'], format: uuid, description: Null for one series across years }
+                name: { type: string }
+                pattern: { type: string, example: '{YY}{MMM}_{BRANCH}_{SEQ}' }
+                seqPadding: { type: integer, minimum: 0, maximum: 12, default: 0 }
+                restartCycle: { type: string, enum: [Never, Monthly, Yearly, FiscalYear] }
+                maxLength: { type: integer, minimum: 8, maximum: 100, default: 40 }
+      responses: { '201': { description: Created } }
+  /v1/ledger/number-series/{id}:
+    patch:
+      tags: [Numbering]
+      summary: Rename, deactivate or change max length
+      x-permission: ledger.numbering.manage
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rowVersion]
+              properties:
+                rowVersion: { type: integer }
+                name: { type: string }
+                active: { type: boolean }
+                maxLength: { type: integer }
+      responses: { '200': { description: Updated } }
+  /v1/ledger/number-series/{id}/preview:
+    get:
+      tags: [Numbering]
+      summary: The next number on a date (not reserved)
+      x-permission: ledger.periods.view
+      parameters: [{ $ref: '#/components/parameters/Id' }, { name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { '200': { description: '{ seriesId, date, nextNumber }' } }
+
+  /v1/ledger/journals:
+    post:
+      tags: [Journals and vouchers]
+      summary: Post a manual journal or contra
+      description: |
+        Posts directly (drafts and approval come with the Documents module, which will call the same posting service).
+        Rules, all enforced by PostgreSQL: debits equal credits; at least 2 lines; amounts positive with at most the
+        currency's decimals; one branch and one segment; accounts active and open to manual journals; sub-ledger exactly
+        when the account has a sub-ledger type; segment-tied dimension values from the same segment; period Open, or
+        SoftClosed with permission; contra only between two different cash or bank accounts. The gap-free number is
+        assigned in the same transaction.
+      x-permission: ledger.journals.post
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [postingDate, branchId, segmentId, lines]
+              properties:
+                type: { type: string, enum: [JOURNAL, CONTRA], default: JOURNAL }
+                postingDate: { type: string, format: date }
+                branchId: { type: string, format: uuid }
+                segmentId: { type: string, format: uuid }
+                narration: { type: [string, 'null'], maxLength: 1000 }
+                externalReference: { type: [string, 'null'], maxLength: 100 }
+                lines: { type: array, minItems: 2, maxItems: 5000, items: { $ref: '#/components/schemas/PostingLine' } }
+            example:
+              postingDate: '2026-10-07'
+              branchId: 0190a000-0000-7000-8000-0000000000b1
+              segmentId: 0190a000-0000-7000-8000-0000000000c1
+              narration: Rent October
+              lines:
+                - { accountId: 0190a000-0000-7000-8000-000000005301, side: D, amount: '2500.50' }
+                - { accountId: 0190a000-0000-7000-8000-000000001101, side: C, amount: '2500.50' }
+      responses:
+        '201': { description: Posted, content: { application/json: { schema: { $ref: '#/components/schemas/PostedVoucher' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/ledger/vouchers:
+    get:
+      tags: [Journals and vouchers]
+      summary: List vouchers by posting date (keyset-paged)
+      x-permission: ledger.vouchers.view
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: voucherType, in: query, schema: { $ref: '#/components/schemas/VoucherType' } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: segmentId, in: query, schema: { type: string, format: uuid } }
+        - { name: sourceId, in: query, description: The source document's id, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'Page: { items, nextCursor }' } }
+    post:
+      tags: [Journals and vouchers]
+      summary: Post a voucher for a document of another module or service (system posting)
+      description: |
+        For Sales, Purchases and Treasury when they run as separate services; in the monolith they call
+        LedgerPostingService inside their own issue transaction instead. `sourceModule` must be the module that owns
+        `voucherType` (403 `WRONG_SOURCE_MODULE`). One voucher per (sourceModule, sourceType, sourceId).
+      x-permission: ledger.postings.system
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [voucherType, sourceModule, sourceType, sourceId, postingDate, branchId, segmentId, lines]
+              properties:
+                voucherId: { type: string, format: uuid }
+                voucherType: { $ref: '#/components/schemas/VoucherType' }
+                sourceModule: { type: string, enum: [ledger, sales, purchases, treasury] }
+                sourceType: { type: string }
+                sourceId: { type: string, format: uuid }
+                postingDate: { type: string, format: date }
+                branchId: { type: string, format: uuid }
+                segmentId: { type: string, format: uuid }
+                narration: { type: [string, 'null'] }
+                externalReference: { type: [string, 'null'] }
+                lines:
+                  type: array
+                  minItems: 2
+                  items:
+                    allOf:
+                      - { $ref: '#/components/schemas/PostingLine' }
+                      - { type: object, properties: { sourceLineId: { type: [string, 'null'], format: uuid } } }
+      responses:
+        '201': { description: Posted, content: { application/json: { schema: { $ref: '#/components/schemas/PostedVoucher' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /v1/ledger/vouchers/{id}:
+    get:
+      tags: [Journals and vouchers]
+      summary: A voucher with its lines, dimensions and any reversal
+      x-permission: ledger.vouchers.view
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Voucher }, '404': { $ref: '#/components/responses/Error' } }
+  /v1/ledger/vouchers/{id}/reverse:
+    post:
+      tags: [Journals and vouchers]
+      summary: Reverse a ledger-owned voucher (journal, contra, opening balance, year-end close)
+      description: Posts a mirror voucher (same accounts, sub-ledgers, segment and dimensions; sides swapped; nothing recalculated) dated `postingDate`, numbered from the branch's REVERSAL series. At most once per voucher. Invoices and notes are never reversed (credit note or void).
+      x-permission: ledger.vouchers.reverse
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [postingDate, reason]
+              properties:
+                postingDate: { type: string, format: date }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '201': { description: Reversal posted, content: { application/json: { schema: { $ref: '#/components/schemas/PostedVoucher' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/ledger/vouchers/{id}/corrections:
+    post:
+      tags: [Journals and vouchers]
+      summary: Reversal or void requested by the module that owns the document
+      description: Void (tax invoices and notes) also needs the special `ledger.vouchers.void` permission, checked in the database.
+      x-permission: ledger.postings.system
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, postingDate, reason, sourceModule]
+              properties:
+                kind: { type: string, enum: [Reversal, Void] }
+                postingDate: { type: string, format: date }
+                reason: { type: string }
+                sourceModule: { type: string, enum: [ledger, sales, purchases, treasury] }
+                sourceType: { type: string }
+                sourceId: { type: string, format: uuid }
+      responses: { '201': { description: Correction posted }, '403': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+
+  /v1/ledger/trial-balance:
+    get:
+      tags: [Reports]
+      summary: Trial balance for a date range
+      description: Opening, movement and closing per account, optionally for one branch or segment. Exact at commit time (does not wait for the balance roll-up). `balanced` is false only if the books are corrupt.
+      x-permission: ledger.reports.view
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: segmentId, in: query, schema: { type: string, format: uuid } }
+      responses: { '200': { description: 'Trial balance: { lines[], totals, balanced }' } }
+  /v1/ledger/accounts/{id}/balance:
+    get:
+      tags: [Reports]
+      summary: Account balance as of a date
+      x-permission: ledger.reports.view
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: segmentId, in: query, schema: { type: string, format: uuid } }
+      responses: { '200': { description: '{ debit, credit, balance }; balance = debit - credit' } }
+  /v1/ledger/accounts/{id}/sub-ledger-balances:
+    get:
+      tags: [Reports]
+      summary: Sub-ledger report (balance per customer, vendor, ...) with reconciliation to the account
+      x-permission: ledger.reports.view
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: segmentId, in: query, schema: { type: string, format: uuid } }
+      responses: { '200': { description: '{ items[], total, accountBalance, reconciles }' } }
+  /v1/ledger/accounts/{id}/entries:
+    get:
+      tags: [Reports]
+      summary: Account statement with opening and running balance (keyset-paged)
+      x-permission: ledger.reports.view
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: subLedgerId, in: query, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: '{ openingBalance, items[] with balance and source drill-down, nextCursor }' } }
+  /v1/ledger/integrity:
+    get:
+      tags: [Reports]
+      summary: Run the ledger invariant checks now
+      description: Trial balance, derived balances equal lines, each voucher balances, numbering has no gaps, cash balances equal lines. Also runs nightly.
+      x-permission: ledger.integrity.view
+      responses: { '200': { description: '{ ok, violations[] }' } }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from the customer's Keycloak realm (users and API clients alike).
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_\-:.]{8,128}$' }
+    Cursor: { name: cursor, in: query, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Code: { type: string, pattern: '^[^\s]{1,20}$' }
+    Amount:
+      type: string
+      pattern: '^(0|[1-9]\d{0,11})(\.\d{1,8})?$'
+      description: Positive decimal string. The ledger accepts at most the currency's precision (2 for LKR and NPR).
+      example: '1180.40'
+    VoucherType:
+      type: string
+      enum: [JOURNAL, CONTRA, OPENING_BALANCE, YEAR_END_CLOSE, DEFERRAL_RELEASE, SALES_INVOICE, CREDIT_NOTE, ATTACHED_JOURNAL, PURCHASE_INVOICE, DEBIT_NOTE, RECEIPT, PAYMENT, POST_DIFFERENCE, WITHHOLDING_REMITTANCE, REVERSAL, VOID]
+    PostingLine:
+      type: object
+      additionalProperties: false
+      required: [accountId, side, amount]
+      properties:
+        accountId: { type: string, format: uuid }
+        subLedgerId: { type: [string, 'null'], format: uuid }
+        side: { type: string, enum: [D, C], description: Amounts are stored positive on one side (PR-21). A UI may accept a negative and flip the side. }
+        amount: { $ref: '#/components/schemas/Amount' }
+        narration: { type: [string, 'null'] }
+        dimensionValueIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+    PostedVoucher:
+      type: object
+      properties:
+        voucherId: { type: string, format: uuid }
+        number: { type: string, example: JV_26OCT_BR03_2 }
+        postingDate: { type: string, format: date }
+        periodId: { type: string, format: uuid }
+    AccountGroup:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        parentId: { type: [string, 'null'], format: uuid }
+        nature: { type: string, enum: [Asset, Liability, Equity, Income, Expense] }
+        isSystem: { type: boolean }
+        active: { type: boolean }
+        rowVersion: { type: integer }
+    Account:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        groupId: { type: string, format: uuid }
+        nature: { type: string, enum: [Asset, Liability, Equity, Income, Expense] }
+        subLedgerTypeId: { type: [string, 'null'], format: uuid }
+        isControl: { type: boolean }
+        isCash: { type: boolean }
+        isBank: { type: boolean }
+        isContra: { type: boolean }
+        manualPostingAllowed: { type: boolean }
+        allowNegative: { type: boolean }
+        isSystem: { type: boolean }
+        active: { type: boolean }
+        hasPostings: { type: boolean }
+        rowVersion: { type: integer }
+    Period:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fiscalYearId: { type: string, format: uuid }
+        periodNo: { type: integer }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        state: { type: string, enum: [Open, SoftClosed, Closed] }
+        stateChangedAt: { type: [string, 'null'], format: date-time }
+        stateChangedBy: { type: [string, 'null'], format: uuid }
+    Error:
+      type: object
+      required: [status, code, message]
+      properties:
+        status: { type: integer }
+        code:
+          type: string
+          description: Stable error code.
+          enum:
+            - VALIDATION_FAILED
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - STALE_ROW_VERSION
+            - IDEMPOTENCY_KEY_REUSED
+            - INVALID_CURSOR
+            - REFERENCE_NOT_FOUND
+            - CONSTRAINT_VIOLATED
+            - OVERLAP
+            - INVALID_VALUE
+            - BOOKS_NOT_SET_UP
+            - BOOKS_ALREADY_SET_UP
+            - VOUCHER_UNBALANCED
+            - VOUCHER_LINE_COUNT
+            - AMOUNT_INVALID
+            - VOUCHER_TYPE_INVALID
+            - WRONG_SOURCE_MODULE
+            - LINE_HEADER_MISMATCH
+            - ACCOUNT_NOT_POSTABLE
+            - MANUAL_POSTING_NOT_ALLOWED
+            - SUB_LEDGER_MISMATCH
+            - SUB_LEDGER_INACTIVE
+            - CONTRA_INVALID
+            - BALANCE_WOULD_GO_NEGATIVE
+            - PERIOD_NOT_FOUND
+            - PERIOD_CLOSED
+            - PERIOD_SOFT_CLOSED
+            - PERIOD_TRANSITION_INVALID
+            - SEGMENT_INVALID
+            - BRANCH_INVALID
+            - DIMENSION_INVALID
+            - NUMBER_SERIES_MISSING
+            - NUMBER_TOO_LONG
+            - CORRECTION_NOT_ALLOWED
+            - ALREADY_REVERSED
+            - VOID_PERMISSION_REQUIRED
+            - CORRECTION_DATE_INVALID
+            - REASON_REQUIRED
+            - VOUCHER_NOT_FOUND
+            - IMMUTABLE
+            - MASTER_LOCKED
+            - FISCAL_YEAR_INVALID
+            - INTERNAL_ERROR
+        message: { type: string }
+        details: {}
+        correlationId: { type: [string, 'null'] }
+
+# Outbox events (delivered at least once; consumers must be idempotent)
+x-events:
+  ledger.voucher.posted: { voucherId, number, voucherType, kind, postingDate, branchId, segmentId, sourceModule, sourceType, sourceId, total }
+  ledger.voucher.reversed: { voucherId, number, kind, postingDate, originalVoucherId, originalNumber, sourceModule, sourceType, sourceId, reason }
+  ledger.period.state_changed: { periodId, state, fromState, startDate, endDate }
+  ledger.fiscal_year.created: { fiscalYearId, code, startDate, endDate }
