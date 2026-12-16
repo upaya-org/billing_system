@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from '../api/client';
 import { isApiError } from '../api/errors';
 import { env } from '../config/env';
-import type { Permission } from './permissions';
+import { P, type Permission } from './permissions';
 import { bffLoginUrl, bffLogout, decodeDevToken, devTokenStore, loadBffSession, type SessionUser } from './session';
 
 type AuthState =
@@ -23,7 +23,13 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const NO_AUTH_STATE: AuthState = {
+  status: 'authenticated',
+  user: { id: 'dev-user', name: 'Dev User', permissions: new Set(Object.values(P)), expiresAt: null },
+};
+
 function initialDevState(): AuthState {
+  if (env.authMode === 'none') return NO_AUTH_STATE;
   const token = devTokenStore.read();
   if (!token) return { status: 'anonymous' };
   try {
@@ -37,7 +43,7 @@ function initialDevState(): AuthState {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(() => (env.authMode === 'dev-token' ? initialDevState() : { status: 'loading' }));
+  const [state, setState] = useState<AuthState>(() => (env.authMode !== 'bff' ? initialDevState() : { status: 'loading' }));
   const [attempt, setAttempt] = useState(0);
 
   // bff mode: ask the server who we are.

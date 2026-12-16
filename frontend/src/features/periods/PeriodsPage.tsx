@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import type { CreateFiscalYearInput, Period, PeriodState } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
@@ -10,7 +10,7 @@ import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
-import { formatDate, formatDateTime, isIsoDate } from '../../lib/dates';
+import { addDaysIso, formatDate, formatDateTime, isIsoDate, monthlyPeriodEnds } from '../../lib/dates';
 import { periodTone, transitionsFrom, type Transition } from './periodState';
 
 /** Fiscal years and monthly periods; soft close, hard close and reopen (FR-PC-0..3). */
@@ -135,16 +135,37 @@ export default function PeriodsPage() {
   );
 }
 
+const MAX_PERIODS = 13; // the API's limit
+
 function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
   const notify = useToast();
-  const [form, setForm] = useState<CreateFiscalYearInput>({ code: '', startDate: '', endDate: '' });
+  const [form, setForm] = useState({ code: '', startDate: '', endDate: '' });
+  // Period end dates, prefilled monthly from the start date; each can be moved (Bikram Sambat months).
+  const [ends, setEnds] = useState<string[]>([]);
   const create = useMutation(useCallback((input: CreateFiscalYearInput, key: string) => ledgerApi.createFiscalYear(input, key), []));
   const datesOk = isIsoDate(form.startDate) && isIsoDate(form.endDate) && form.endDate > form.startDate;
 
+  useEffect(() => {
+    setEnds(datesOk ? monthlyPeriodEnds(form.startDate, form.endDate) : []);
+  }, [datesOk, form.startDate, form.endDate]);
+
+  const periods = useMemo(
+    () => ends.map((end, i) => ({ startDate: i === 0 ? form.startDate : addDaysIso(ends[i - 1]!, 1), endDate: end })),
+    [ends, form.startDate],
+  );
+  const periodError =
+    periods.length > MAX_PERIODS
+      ? `A year can have at most ${MAX_PERIODS} periods; shorten the year.`
+      : periods.some((p) => !isIsoDate(p.endDate) || p.endDate < p.startDate)
+        ? 'Each period must end on or after the day it starts.'
+        : null;
+
+  const setEnd = (i: number, value: string) => setEnds((prev) => prev.map((e, j) => (j === i ? value : e)));
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!datesOk) return;
-    const year = await create.run({ ...form, code: form.code.trim() });
+    if (!datesOk || periodError) return;
+    const year = await create.run({ ...form, code: form.code.trim(), periods });
     if (year) {
       notify(`Fiscal year ${year.code} created with ${year.periods.length} periods.`);
       onCreated(year.id);
@@ -157,17 +178,58 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
         <input value={form.code} maxLength={20} pattern="\S+" required onChange={(e) => setForm({ ...form, code: e.target.value })} />
       </Field>
       <div className="grid-2">
-        <Field label="Start date" hint="The 1st of a month">
+        <Field label="Start date">
           <input type="date" value={form.startDate} required onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </Field>
         <Field label="End date" error={form.startDate && form.endDate && !datesOk ? 'End date must be after the start date' : undefined}>
           <input type="date" value={form.endDate} required onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         </Field>
       </div>
-      <p className="muted small">Calendar-month periods are created, all Open. Bikram Sambat months come with the Nepal pack.</p>
+      {periods.length > 0 && (
+        <>
+          <p className="muted small">
+            Periods are split monthly from the start date, all Open. Change an end date to move a boundary (for example to
+            Bikram Sambat months); the next period starts the day after.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Start</th>
+                  <th>End</th>
+                </tr>
+              </thead>
+              <tbody>
+                {periods.map((p, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>{formatDate(p.startDate)}</td>
+                    <td>
+                      {i === periods.length - 1 ? (
+                        formatDate(p.endDate)
+                      ) : (
+                        <input
+                          type="date"
+                          aria-label={`End of period ${i + 1}`}
+                          value={p.endDate}
+                          min={p.startDate}
+                          max={form.endDate}
+                          onChange={(e) => setEnd(i, e.target.value)}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {periodError && <p className="alert alert-error">{periodError}</p>}
+        </>
+      )}
       <ErrorAlert error={create.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={create.pending || !datesOk}>
+        <button type="submit" className="btn btn-primary" disabled={create.pending || !datesOk || Boolean(periodError)}>
           {create.pending ? 'Creating…' : 'Create'}
         </button>
       </div>

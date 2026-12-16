@@ -20,7 +20,7 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 |---|---|---|---|
 | Platform | App shell, menu, lazy routes, error boundaries | - | Menu groups follow `docs/menu-structure.md`; items hidden without the view permission |
 | Platform | API client | all | Timeout 30 s, abort, correlation id per request, problem+json mapped to `ApiError`, 401 ends the session |
-| Platform | Auth | API guard | dev-token mode working; bff mode written against a proposed contract (below) |
+| Platform | Auth | API guard | dev-token mode working; `none` mode (dev only, needs API `AUTH_DISABLED=true`) skips sign-in; bff mode written against a proposed contract (below) |
 | Platform | Idle sign-out | - | 30 min default, warning 60 s before |
 | Platform | Shared masters cache | book, reference, groups, accounts, sub-ledger types | `ReferenceProvider` |
 | Setup | Open the books | `POST /setup`, `GET /book` | Shown automatically when the book does not exist (404) |
@@ -29,7 +29,7 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 | Accounting | New journal / contra | `POST /journals` | Debit and credit columns, live totals with decimal.js, sub-ledger search, dimensions (segment-tied values filtered), client checks matching the API, server field errors mapped to rows, unsaved-work warning |
 | Accounting | Voucher detail | `GET /vouchers/{id}` | Lines, dimensions, reversal links, print |
 | Accounting | Reverse | `POST /vouchers/{id}/reverse` | Ledger-owned types only, reason required |
-| Accounting | Periods and close | fiscal years, periods, state, history | Soft close, reopen, hard close, reopen with reason; buttons per permission |
+| Accounting | Periods and close | fiscal years, periods, state, history | Any start and end date; periods split monthly from the start day, each end editable (Bikram Sambat boundaries), sent as explicit periods. Soft close, reopen, hard close, reopen with reason; buttons per permission |
 | Reports | Trial balance | `GET /trial-balance` | Branch and segment filter, drill to account, CSV, print, alert if not balanced |
 | Reports | Account statement | `GET /accounts/{id}/balance`, `/entries` | Opening and running balance, sub-ledger filter, drill to voucher |
 | Reports | Sub-ledger report | `GET /accounts/{id}/sub-ledger-balances` | Reconciliation badge, CSV |

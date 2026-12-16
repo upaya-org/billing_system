@@ -5,6 +5,7 @@ import { createRemoteJWKSet, JWTPayload, jwtVerify } from 'jose';
 import { APP_CONFIG, AppConfig } from '../../config';
 import { RequestContext } from '../context';
 import { AppError } from '../http/errors';
+import { LedgerPermission } from '../../modules/ledger/domain/ledger-permissions';
 import { PERMISSION_KEY, PUBLIC_KEY } from './permissions';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +44,7 @@ export class AuthGuard implements CanActivate {
       this.devKey = new TextEncoder().encode(config.auth.devSharedSecret);
       this.logger.warn('development token verification (HS256 shared secret) is ON; never use this in production');
     }
+    if (config.auth.disabled) this.logger.warn('AUTH_DISABLED: every request runs as a dev user with all permissions; never use this in production');
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -57,6 +59,15 @@ export class AuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; ctx?: RequestContext }>();
+    if (this.config.auth.disabled) {
+      request.ctx = {
+        tenantId: this.config.tenantId,
+        principalId: '00000000-0000-4000-8000-000000000001',
+        permissions: new Set(Object.values(LedgerPermission)),
+        correlationId: randomUUID(),
+      };
+      return true;
+    }
     const claims = await this.verify(request.headers.authorization);
 
     if (claims.tenant_id !== undefined && claims.tenant_id !== this.config.tenantId) {

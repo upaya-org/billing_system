@@ -2,12 +2,14 @@
  * Browser configuration, read once. Only VITE_* variables are exposed by Vite, and
  * nothing secret may be one of them.
  */
-export type AuthMode = 'bff' | 'dev-token';
+export type AuthMode = 'bff' | 'dev-token' | 'none';
 
 function readAuthMode(): AuthMode {
   const raw = import.meta.env.VITE_AUTH_MODE;
   // dev-token is refused in production builds, whatever the env says (security 2.3).
   if (import.meta.env.PROD) return 'bff';
+  // none: no sign-in, a local user with every permission. Needs AUTH_DISABLED=true on the API.
+  if (raw === 'none') return 'none';
   return raw === 'bff' ? 'bff' : 'dev-token';
 }
 

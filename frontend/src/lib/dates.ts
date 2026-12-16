@@ -38,3 +38,33 @@ export function formatDateTime(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : dateTimeFormat.format(d);
 }
+
+function parseIso(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
+
+export function addDaysIso(iso: string, days: number): string {
+  const d = parseIso(iso);
+  return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
+}
+
+/**
+ * Splits start..end (inclusive) into month-long periods that begin on the start's day of
+ * the month (16th to 15th, ...), clamped to short months. The last period ends on `end`.
+ * Returns each period's end date; a period starts the day after the previous one ends.
+ */
+export function monthlyPeriodEnds(start: string, end: string): string[] {
+  const s = parseIso(start);
+  const ends: string[] = [];
+  for (let i = 1; ; i++) {
+    const y = s.getFullYear();
+    const m = s.getMonth() + i;
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const nextStart = toIsoDate(new Date(y, m, Math.min(s.getDate(), daysInMonth)));
+    if (nextStart > end) break;
+    ends.push(addDaysIso(nextStart, -1));
+  }
+  if (ends.at(-1) !== end) ends.push(end);
+  return ends;
+}
