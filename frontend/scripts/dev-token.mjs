@@ -5,7 +5,7 @@
 //   node scripts/dev-token.mjs --secret "$AUTH_DEV_SHARED_SECRET" --issuer "$AUTH_ISSUER" --audience cfp-api \
 //     [--tenant <TENANT_ID>] [--sub <uuid>] [--name "Dev User"] [--hours 8] [--roles ledger.chart.view,ledger.journals.post]
 //
-// Without --roles the token holds every ledger permission (a dev "Accountant + Admin").
+// Without --roles the token holds every permission the API checks (a dev "Accountant + Admin").
 import { createHmac, randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
@@ -14,6 +14,12 @@ const ALL = [
   'ledger.periods.view', 'ledger.periods.soft_close', 'ledger.periods.hard_close', 'ledger.periods.reopen',
   'ledger.periods.post_soft_closed', 'ledger.numbering.manage', 'ledger.journals.post', 'ledger.vouchers.view',
   'ledger.vouchers.reverse', 'ledger.reports.view', 'ledger.integrity.view',
+  'ledger.opening_balances.post', 'ledger.year_end.close',
+  'configuration.masters.view', 'configuration.company.manage', 'configuration.structure.manage',
+  'configuration.services.manage', 'configuration.tax.manage', 'configuration.billing.manage',
+  'configuration.approvals.manage', 'configuration.users.manage',
+  'documents.journals.view', 'documents.journals.draft', 'documents.journals.issue',
+  'documents.approvals.decide', 'documents.journal_templates.manage',
 ];
 
 const { values: a } = parseArgs({

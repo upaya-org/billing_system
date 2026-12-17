@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Account } from '../../api/types';
-import { newLine, toPostingLines, totals, validateLines, type LineDraft } from './journalLines';
+import { newLine, toLineDrafts, toPostingLines, totals, validateLines, type LineDraft } from './journalLines';
 
 const account = (id: string, subLedgerTypeId: string | null = null) => ({ id, subLedgerTypeId }) as Account;
 const accounts = new Map([['rent', account('rent')], ['ar', account('ar', 'CUSTOMER')]]);
@@ -37,6 +37,19 @@ describe('journal lines', () => {
     expect(lines).toEqual([
       { accountId: 'rent', subLedgerId: null, side: 'D', amount: '1250.50', narration: null, dimensionValueIds: ['v1'] },
       { accountId: 'ar', subLedgerId: 's1', side: 'C', amount: '1250.5', narration: null },
+    ]);
+  });
+
+  it('round-trips saved lines back into editable rows', () => {
+    const rows = toLineDrafts(
+      [{ accountId: 'ar', subLedger: { id: 's1', code: 'C1', name: 'Customer' }, side: 'C', amount: '5.00', narration: null, dimensionValueIds: ['v1'] }],
+      accounts,
+      (v) => (v === 'v1' ? 'dim' : undefined),
+    );
+    expect(rows).toHaveLength(2); // padded to two rows
+    expect(rows[0]).toMatchObject({ credit: '5.00', debit: '', dimensions: { dim: 'v1' } });
+    expect(toPostingLines(rows, accounts).lines).toEqual([
+      { accountId: 'ar', subLedgerId: 's1', side: 'C', amount: '5.00', narration: null, dimensionValueIds: ['v1'] },
     ]);
   });
 });

@@ -1,14 +1,16 @@
 import { Module } from '@nestjs/common';
+import { ConfigurationModule } from './modules/configuration';
+import { DocumentsModule } from './modules/documents';
 import { LedgerModule } from './modules/ledger';
 import { PlatformModule } from './platform/platform.module';
 
 /**
  * The modular monolith: one deployable, one module per bounded context (PRD 9.1).
- * Modules are added here as they are built (Configuration, Documents/Sales,
- * Purchases, Treasury, Tax, ...). Each owns its own schema.
+ * Modules are added here as they are built (Sales, Purchases, Treasury, Tax
+ * follow). Each owns its own schema.
  */
 @Module({
-  imports: [PlatformModule, LedgerModule],
+  imports: [PlatformModule, LedgerModule, ConfigurationModule, DocumentsModule],
 })
 export class AppModule {}
 

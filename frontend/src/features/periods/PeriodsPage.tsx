@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
-import type { CreateFiscalYearInput, Period, PeriodState } from '../../api/types';
+import type { CreateFiscalYearInput, Period, PeriodState, YearEndResult } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
-import { Button } from '../../components/Button';
+import { Button, ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Alert, Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
@@ -13,6 +14,8 @@ import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { addDaysIso, formatDate, formatDateTime, isIsoDate, monthlyPeriodEnds } from '../../lib/dates';
+import { formatAmount } from '../../lib/money';
+import { useReference } from '../reference/ReferenceProvider';
 import { periodTone, transitionsFrom, type Transition } from './periodState';
 
 /** Fiscal years and monthly periods; soft close, hard close and reopen (FR-PC-0..3). */
@@ -24,6 +27,7 @@ export default function PeriodsPage() {
   const [creating, setCreating] = useState(false);
   const [change, setChange] = useState<{ period: Period; transition: Transition } | null>(null);
   const [historyOf, setHistoryOf] = useState<Period | null>(null);
+  const [closingYear, setClosingYear] = useState(false);
 
   // Default to the latest year once years arrive.
   useEffect(() => {
@@ -69,6 +73,8 @@ export default function PeriodsPage() {
               ))}
             </select>
           </Field>
+          {can(P.YearEndClose) && yearId && <Button onClick={() => setClosingYear(true)}>Close the year</Button>}
+          {can(P.OpeningBalancesPost) && <ButtonLink to="/periods/opening-balances">Opening balances</ButtonLink>}
         </div>
       )}
 
@@ -128,9 +134,64 @@ export default function PeriodsPage() {
       <Modal open={change !== null} title={change ? `${change.transition.label}: period ${change.period.periodNo}` : ''} onClose={() => setChange(null)}>
         {change && <ChangeStateForm period={change.period} transition={change.transition} onDone={onStateChanged} />}
       </Modal>
+      <Modal open={closingYear} title="Close the fiscal year" onClose={() => setClosingYear(false)}>
+        {closingYear && <CloseYearForm fiscalYearId={yearId} />}
+      </Modal>
       <Modal open={historyOf !== null} title={historyOf ? `History: period ${historyOf.periodNo}` : ''} onClose={() => setHistoryOf(null)}>
         {historyOf && <PeriodHistory periodId={historyOf.id} />}
       </Modal>
+    </>
+  );
+}
+
+/**
+ * Year-end close (FR-PC-5): posts one YEAR_END_CLOSE voucher per branch and segment that
+ * moves the year's income and expense to retained earnings. Safe to repeat: a second run
+ * posts only what changed since.
+ */
+function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
+  const notify = useToast();
+  const { scale } = useReference();
+  const close = useMutation(useCallback((id: string, key: string) => ledgerApi.closeFiscalYear(id, key), []));
+  const [result, setResult] = useState<YearEndResult | null>(null);
+  const run = async () => {
+    const r = await close.run(fiscalYearId);
+    if (r) {
+      setResult(r);
+      notify(r.vouchers.length ? `Year closed with ${r.vouchers.length} vouchers.` : 'Nothing left to close.');
+    }
+  };
+  if (result) {
+    return result.vouchers.length === 0 ? (
+      <p>Nothing to close: income and expense for this year are already in retained earnings.</p>
+    ) : (
+      <>
+        <p>Result moved to retained earnings: {formatAmount(result.result, scale)}.</p>
+        <ul>
+          {result.vouchers.map((v) => (
+            <li key={v.voucherId}>
+              <Link to={`/journals/${v.voucherId}`} className="mono">
+                {v.number}
+              </Link>{' '}
+              {formatAmount(v.result, scale)}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        Moves this year&apos;s income and expense to the account mapped to RETAINED_EARNINGS, one voucher per branch and business segment.
+        Close the last period first. Running it again posts only what changed since.
+      </p>
+      <ErrorAlert error={close.error} />
+      <div className="actions">
+        <Button variant="danger" disabled={close.pending} onClick={() => void run()}>
+          {close.pending ? 'Closing…' : 'Close the year'}
+        </Button>
+      </div>
     </>
   );
 }

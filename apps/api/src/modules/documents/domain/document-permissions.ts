@@ -1,0 +1,12 @@
+/**
+ * Documents permissions (PRD 5, maker-checker). Keycloak roles, like the ledger's.
+ * Who may approve a particular journal is decided in the database: the approver must
+ * hold the approval rule's role (iam.role_assignment) and cannot approve their own.
+ */
+export const DocumentPermission = {
+  JournalsView: 'documents.journals.view',
+  JournalsDraft: 'documents.journals.draft', // create, edit, submit, withdraw, discard
+  JournalsIssue: 'documents.journals.issue', // post an approved (or rule-free) journal
+  ApprovalsDecide: 'documents.approvals.decide', // see the approvals queue and approve or reject
+  TemplatesManage: 'documents.journal_templates.manage',
+} as const;

@@ -5,6 +5,7 @@ import { IdleTimeout } from './auth/IdleTimeout';
 import { LoginPage } from './auth/LoginPage';
 import { P, type Permission } from './auth/permissions';
 import { RequirePermission } from './auth/RequirePermission';
+import { loadBffSession } from './auth/session';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthShell } from './components/Brand';
 import { Button } from './components/Button';
@@ -31,6 +32,21 @@ const SubLedgerReportPage = lazy(() => import('./features/reports/SubLedgerRepor
 const IntegrityPage = lazy(() => import('./features/reports/IntegrityPage'));
 const ReferenceDataPage = lazy(() => import('./features/reference/ReferenceDataPage'));
 const NotFoundPage = lazy(() => import('./features/system/NotFoundPage'));
+const JournalDraftsPage = lazy(() => import('./features/documents/JournalDraftsPage'));
+const JournalDocumentPage = lazy(() => import('./features/documents/JournalDocumentPage'));
+const ApprovalsPage = lazy(() => import('./features/documents/ApprovalsPage'));
+const JournalTemplatesPage = lazy(() => import('./features/documents/JournalTemplatesPage'));
+const OpeningBalancesPage = lazy(() => import('./features/periods/OpeningBalancesPage'));
+const ProfitAndLossPage = lazy(() => import('./features/reports/ProfitAndLossPage'));
+const BalanceSheetPage = lazy(() => import('./features/reports/BalanceSheetPage'));
+const CashFlowPage = lazy(() => import('./features/reports/CashFlowPage'));
+const DayBookPage = lazy(() => import('./features/reports/DayBookPage'));
+const CashBookPage = lazy(() => import('./features/reports/CashBookPage'));
+const ConfigurationPage = lazy(() => import('./features/configuration/ConfigurationPage'));
+const CompanyPage = lazy(() => import('./features/configuration/CompanyPage'));
+const MasterPage = lazy(() => import('./features/configuration/MasterPage'));
+const RolesPage = lazy(() => import('./features/configuration/RolesPage'));
+const RoleAssignmentsPage = lazy(() => import('./features/configuration/RoleAssignmentsPage'));
 
 const guard = (permission: Permission, page: ReactNode) => <RequirePermission permission={permission}>{page}</RequirePermission>;
 
@@ -40,7 +56,13 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={guard(P.ChartView, <DashboardPage />)} />
         <Route path="journals" element={guard(P.VouchersView, <VouchersPage />)} />
-        <Route path="journals/new" element={guard(P.JournalsPost, <JournalFormPage />)} />
+        <Route path="journals/new" element={guard(P.DocJournalsDraft, <JournalFormPage />)} />
+        <Route path="journals/drafts" element={guard(P.DocJournalsView, <JournalDraftsPage />)} />
+        <Route path="journals/drafts/:docId" element={guard(P.DocJournalsView, <JournalDocumentPage />)} />
+        <Route path="journals/drafts/:docId/edit" element={guard(P.DocJournalsDraft, <JournalFormPage />)} />
+        <Route path="journals/templates" element={guard(P.DocJournalsView, <JournalTemplatesPage />)} />
+        <Route path="approvals" element={guard(P.ApprovalsDecide, <ApprovalsPage />)} />
+        <Route path="periods/opening-balances" element={guard(P.OpeningBalancesPost, <OpeningBalancesPage />)} />
         <Route path="journals/:voucherId" element={guard(P.VouchersView, <VoucherDetailPage />)} />
         <Route path="periods" element={guard(P.PeriodsView, <PeriodsPage />)} />
         <Route path="accounts" element={guard(P.ChartView, <AccountsPage />)} />
@@ -52,6 +74,18 @@ function AppRoutes() {
         <Route path="reports/trial-balance" element={guard(P.ReportsView, <TrialBalancePage />)} />
         <Route path="reports/sub-ledger" element={guard(P.ReportsView, <SubLedgerReportPage />)} />
         <Route path="reports/integrity" element={guard(P.IntegrityView, <IntegrityPage />)} />
+        <Route path="reports/profit-and-loss" element={guard(P.ReportsView, <ProfitAndLossPage />)} />
+        <Route path="reports/balance-sheet" element={guard(P.ReportsView, <BalanceSheetPage />)} />
+        <Route path="reports/cash-flow" element={guard(P.ReportsView, <CashFlowPage />)} />
+        <Route path="reports/day-book" element={guard(P.ReportsView, <DayBookPage />)} />
+        <Route path="reports/cash-book" element={guard(P.ReportsView, <CashBookPage kind="cash" />)} />
+        <Route path="reports/bank-book" element={guard(P.ReportsView, <CashBookPage kind="bank" />)} />
+        <Route path="setup" element={guard(P.ConfigView, <ConfigurationPage />)} />
+        <Route path="setup/company" element={guard(P.ConfigView, <CompanyPage />)} />
+        <Route path="setup/:resource" element={guard(P.ConfigView, <MasterPage />)} />
+        <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
+        <Route path="admin/roles" element={guard(P.UsersManage, <RolesPage />)} />
+        <Route path="admin/role-assignments" element={guard(P.UsersManage, <RoleAssignmentsPage />)} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
@@ -87,6 +121,9 @@ function BooksGate() {
   return <AppRoutes />;
 }
 
+// Any API call slides the server's idle timeout; a 401 here ends the session through the client.
+const keepBffSessionAlive = () => void loadBffSession().catch(() => undefined);
+
 function AuthGate() {
   const { state, signOut, retry } = useAuth();
   switch (state.status) {
@@ -105,7 +142,11 @@ function AuthGate() {
       return (
         // key: a different user gets fresh masters, never the previous user's cache.
         <ReferenceProvider key={state.user.id}>
-          <IdleTimeout timeoutMs={env.idleTimeoutMs} onTimeout={() => signOut('You were signed out after a period of inactivity.')} />
+          <IdleTimeout
+            timeoutMs={Math.min(state.user.idleMs ?? env.idleTimeoutMs, env.idleTimeoutMs)}
+            keepAlive={env.authMode === 'bff' ? keepBffSessionAlive : undefined}
+            onTimeout={() => signOut('You were signed out after a period of inactivity.')}
+          />
           <BooksGate />
         </ReferenceProvider>
       );

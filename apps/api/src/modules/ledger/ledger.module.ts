@@ -4,6 +4,7 @@ import { ChartController } from './api/chart.controller';
 import { PeriodsController } from './api/periods.controller';
 import { ReportsController } from './api/reports.controller';
 import { SetupController } from './api/setup.controller';
+import { StatementsController } from './api/statements.controller';
 import { VouchersController } from './api/vouchers.controller';
 import { ChartService } from './application/chart.service';
 import { NumberingService } from './application/numbering.service';
@@ -11,7 +12,9 @@ import { PeriodService } from './application/period.service';
 import { LedgerPostingService } from './application/posting.service';
 import { ReferenceService } from './application/reference.service';
 import { ReportService } from './application/report.service';
+import { StatementsService } from './application/statements.service';
 import { VoucherQueryService } from './application/voucher-query.service';
+import { YearEndService } from './application/year-end.service';
 import { LEDGER_DB_ERRORS } from './domain/ledger-errors';
 import { SetupService } from './setup/setup.service';
 import { LedgerTasks } from './worker/ledger.tasks';
@@ -31,7 +34,7 @@ import { LedgerTasks } from './worker/ledger.tasks';
  *    values) is registered with it, not read from Configuration's tables.
  */
 @Module({
-  controllers: [SetupController, ChartController, PeriodsController, VouchersController, ReportsController],
+  controllers: [SetupController, ChartController, PeriodsController, VouchersController, ReportsController, StatementsController],
   providers: [
     LedgerPostingService,
     VoucherQueryService,
@@ -40,10 +43,12 @@ import { LedgerTasks } from './worker/ledger.tasks';
     PeriodService,
     NumberingService,
     ReportService,
+    StatementsService,
+    YearEndService,
     SetupService,
     LedgerTasks,
   ],
-  exports: [LedgerPostingService, ReportService, LedgerTasks],
+  exports: [LedgerPostingService, ReportService, ReferenceService, LedgerTasks],
 })
 export class LedgerModule implements OnModuleInit {
   onModuleInit(): void {

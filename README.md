@@ -37,6 +37,7 @@ If you read only two things, read the [open questions](docs/open-questions.md) (
 | [docs/security.md](docs/security.md) | Application and infrastructure security: identity, authorization, API, database, encryption, operations, pilot must-haves, and decisions needed (S-n) | You are working on access, hosting, deployment or the TTA |
 | [docs/ledger-engine.md](docs/ledger-engine.md) | How the ledger engine is built: module boundary, posting flow, rules the database enforces, performance, security, decisions taken, extraction plan | You are working on or calling the ledger |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | Ledger REST API (journals, reversal, chart, periods, numbering, balances, trial balance) | You are building a client or another module |
+| [docs/api/README.md](docs/api/README.md) | Endpoints not yet in OpenAPI: browser sign-in (BFF), Configuration, journal documents with approvals, financial statements, books, dashboard, opening balances, year-end close | You are wiring a screen to them |
 | [docs/open-questions.md](docs/open-questions.md) | Every open question from all of the above in one register, grouped by who answers, with priority and recommendation | You want to know what is blocked and on whom |
 
 ### Outside this repository
@@ -133,7 +134,7 @@ cp apps/api/.env.example apps/api/.env     # then fill it in; git ignores .env
 npm ci                                     # from the repository root (npm workspaces)
 npm run build -w apps/api
 npm run migrate -w apps/api                # applies new files in apps/api/db/migrations
-npm run start -w apps/api                  # HTTP API on PORT (default 3000)
+npm run start -w apps/api                  # HTTP API on PORT (default 3010)
 npm run start:worker -w apps/api           # background jobs, in a second terminal
 ```
 
@@ -158,7 +159,7 @@ ALTER ROLE billing_user SET createrole_self_grant = 'set, inherit';
 DO THIS BEFORE RUNNING MIGRATION
 ```
 
-`npm run dev -w apps/api` (tsx watch) does not start yet: tsx does not emit the decorator metadata NestJS dependency injection needs. Use build + start until that is fixed.
+`npm run dev -w apps/api` builds with `tsc` and restarts the API when `dist/` changes. It does not use tsx: tsx (esbuild) does not emit the decorator metadata NestJS dependency injection needs.
 
 ### 3. Frontend (`frontend/`)
 
@@ -166,7 +167,7 @@ The frontend has its own `package.json` (it is not an npm workspace).
 
 ```bash
 cd frontend
-cp .env.example .env.local        # VITE_API_PROXY_TARGET=http://localhost:3000
+cp .env.example .env.local        # VITE_API_PROXY_TARGET=http://localhost:3010
 npm ci
 npm run dev                       # http://localhost:5173, proxies /v1 and /health to the API
 ```
@@ -189,8 +190,8 @@ Run these before every push or deploy.
 | API build | `npm run build -w apps/api` | `apps/api/dist/src/main.js` and `dist/db/migrate.js` exist |
 | Frontend types, lint, unit tests | `cd frontend && npm run check` | exit 0, all tests pass |
 | Frontend build | `cd frontend && npm run build` | `frontend/dist/index.html` exists |
-| API is up | `curl localhost:3000/health/live` | `{"status":"ok"}` |
-| API reaches the database | `curl localhost:3000/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
+| API is up | `curl localhost:3010/health/live` | `{"status":"ok"}` |
+| API reaches the database | `curl localhost:3010/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
 | Database URL parses | `cd apps/api && node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);console.log(u.username,u.host,u.pathname)"` | the right user, host and database print |
 | Database login works | `psql "<DATABASE_URL>" -c "select current_user"` | the expected login prints |
 | Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
@@ -206,11 +207,11 @@ One image (`apps/api/Dockerfile`, Node 24 Alpine, runs as the non-root `node` us
 cp apps/api/.env.example apps/api/.env               # fill in; NODE_ENV=production on servers
 docker compose build
 docker compose --profile migrate run --rm migrate    # apply migrations: a deliberate step, never run by "up"
-docker compose up -d                                 # api on ${API_PORT:-3000}, plus worker
+docker compose up -d                                 # api on ${API_PORT:-3010}, plus worker
 docker compose ps                                    # api becomes "healthy" once /health/ready answers
 docker compose logs -f api worker
 ```
 
 Update a server: `git pull`, `docker compose build`, run the migrate step if there are new migration files, then `docker compose up -d`. Stop: `docker compose down`.
 
-Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3000; the API speaks plain HTTP.
+Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3010; the API speaks plain HTTP.

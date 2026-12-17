@@ -93,6 +93,15 @@ A shared Keycloak is the one component that, if taken over, reaches every custom
 | Session list | "Devices and sessions" screen (PRD 5, menu Admin) shows active sessions; user and Tenant Admin can revoke |
 | Logout | Ends the app session and the Keycloak session (back-channel logout) |
 
+**Implemented (17 Dec 2026)** in `apps/api/src/platform/auth` (`bff.controller.ts`, `sessions.ts`, `oidc.ts`, `auth.guard.ts`), switched on by `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `PUBLIC_ORIGIN` and `SESSION_SECRET`:
+
+- `GET /bff/login?returnTo=/path` sets a signed 10-minute login cookie (state, nonce, PKCE verifier) and redirects to the realm. `returnTo` must be a same-origin path; anything else becomes `/`.
+- `GET /bff/callback` checks state, swaps the code (client_secret_basic, PKCE S256), verifies the ID token (audience = client id, nonce) and the access token (audience = `AUTH_AUDIENCE`), upserts `iam.principal`, stores the session (`iam.session`, sha256 of a 256-bit id) and sets `__Host-cfp_session` (plain `cfp_session` only when `PUBLIC_ORIGIN` is http, for local work).
+- `GET /bff/session` returns `{ user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt }` or 401. `POST /bff/logout` needs the CSRF token, revokes the session and returns 204.
+- The guard accepts either a bearer token or the session cookie. With the cookie, every request other than GET, HEAD and OPTIONS must send `X-CSRF-Token` (HMAC of the session id with `SESSION_SECRET`).
+- Permissions are taken from the access token at sign-in and kept on the session (0021), so a role change in Keycloak applies at the next sign-in (12 hours at most). Revoking the session or deactivating the principal applies at once. Tokens are not stored.
+- Not done yet: ending the Keycloak session on logout (needs the stored ID token or refresh token, or a front-channel redirect), the "Devices and sessions" screen, step-up MFA (2.4).
+
 ### 2.4 Step-up authentication
 
 These actions ask for MFA again if the last MFA is older than 5 minutes, and are logged with the reason:

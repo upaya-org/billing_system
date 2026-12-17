@@ -15,23 +15,36 @@ interface NavItem {
 }
 
 /**
- * Menu groups follow docs/menu-structure.md. Only screens the ledger API serves today are
- * listed; Sales, Purchases, Cash and bank, Tax and Administration arrive with their modules
- * (see PROGRESS.md). An item shows only when the user holds its view permission, and an
+ * Menu groups follow docs/menu-structure.md. Only screens the API serves today are listed;
+ * Sales, Purchases, Cash and bank and Tax arrive with their modules (see PROGRESS.md). An item shows only when the user holds its view permission, and an
  * empty group is hidden (menu rule 2).
  */
 const NAV: { group: string; items: NavItem[] }[] = [
-  { group: 'Home', items: [{ to: '/', label: 'Dashboard', permission: P.ChartView }] },
+  {
+    group: 'Home',
+    items: [
+      { to: '/', label: 'Dashboard', permission: P.ChartView },
+      { to: '/approvals', label: 'Approvals', permission: P.ApprovalsDecide },
+    ],
+  },
   {
     group: 'Accounting',
     items: [
-      { to: '/journals', label: 'Journal vouchers', permission: P.VouchersView },
+      { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },
+      { to: '/journals', label: 'Posted vouchers', permission: P.VouchersView },
+      { to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView },
       { to: '/periods', label: 'Periods and close', permission: P.PeriodsView },
     ],
   },
   {
     group: 'Reports',
     items: [
+      { to: '/reports/profit-and-loss', label: 'Profit and loss', permission: P.ReportsView },
+      { to: '/reports/balance-sheet', label: 'Balance sheet', permission: P.ReportsView },
+      { to: '/reports/cash-flow', label: 'Cash flow', permission: P.ReportsView },
+      { to: '/reports/day-book', label: 'Day book', permission: P.ReportsView },
+      { to: '/reports/cash-book', label: 'Cash book', permission: P.ReportsView },
+      { to: '/reports/bank-book', label: 'Bank book', permission: P.ReportsView },
       { to: '/reports/trial-balance', label: 'Trial balance', permission: P.ReportsView },
       { to: '/reports/sub-ledger', label: 'Sub-ledger report', permission: P.ReportsView },
       { to: '/reports/integrity', label: 'Integrity check', permission: P.IntegrityView },
@@ -40,11 +53,21 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: 'Setup',
     items: [
+      { to: '/setup/company', label: 'Company', permission: P.ConfigView },
+      { to: '/setup', label: 'Masters', permission: P.ConfigView },
       { to: '/accounts', label: 'Chart of accounts', permission: P.ChartView },
       { to: '/account-roles', label: 'Account roles', permission: P.ChartView },
       { to: '/sub-ledgers', label: 'Sub-ledgers', permission: P.ChartView },
       { to: '/numbering', label: 'Numbering series', permission: P.PeriodsView },
-      { to: '/reference', label: 'Branches and segments', permission: P.ChartView },
+      { to: '/reference', label: 'Ledger reference data', permission: P.ChartView },
+    ],
+  },
+  {
+    group: 'Administration',
+    items: [
+      { to: '/admin/roles', label: 'Roles and permissions', permission: P.UsersManage },
+      { to: '/admin/role-assignments', label: 'Role assignments', permission: P.UsersManage },
+      { to: '/admin/approval-rules', label: 'Approval rules', permission: P.ConfigView },
     ],
   },
 ];
@@ -84,7 +107,7 @@ export function Layout() {
                 <ul>
                   {visible.map((i) => (
                     <li key={i.to}>
-                      <NavLink to={i.to} end={i.to === '/'}>
+                      <NavLink to={i.to} end={i.to === '/' || i.to === '/journals' || i.to === '/setup'}>
                         {i.label}
                       </NavLink>
                     </li>

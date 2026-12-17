@@ -16,7 +16,7 @@ cp .env.example .env.local
 npm run dev             # http://localhost:5173
 ```
 
-The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY_TARGET` (default `http://localhost:3000`). Start the API as the root README says (`npm run start -w apps/api` after build and migrate).
+The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY_TARGET` (default `http://localhost:3010`). Start the API as the root README says (`npm run start -w apps/api` after build and migrate).
 
 | Script | What it does |
 |---|---|

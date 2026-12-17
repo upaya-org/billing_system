@@ -43,7 +43,7 @@ export default function VouchersPage() {
       <PageHeader
         title="Journal vouchers"
         actions={
-          can(P.JournalsPost) && (
+          can(P.DocJournalsDraft) && (
             <ButtonLink variant="primary" to="/journals/new">
               New journal voucher
             </ButtonLink>

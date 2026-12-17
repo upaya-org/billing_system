@@ -243,3 +243,24 @@ export const AsOfQuery = z.strictObject({ asOf: IsoDate, branchId: Uuid.optional
 export const EntriesQuery = z
   .strictObject({ from: IsoDate, to: IsoDate, subLedgerId: Uuid.optional(), ...PageQuery })
   .refine((q) => q.to >= q.from, { message: 'to must not be before from' });
+
+// --- Financial statements, books and dashboard ------------------------------------------
+const Scope = { branchId: Uuid.optional(), segmentId: Uuid.optional() };
+export const RangeQuery = z
+  .strictObject({ from: IsoDate, to: IsoDate, ...Scope })
+  .refine((q) => q.to >= q.from, { message: 'to must not be before from' });
+export const DashboardQuery = z.strictObject({ asOf: IsoDate.optional(), ...Scope });
+export const DayBookQuery = z
+  .strictObject({ from: IsoDate, to: IsoDate, voucherType: z.string().regex(/^[A-Z][A-Z_]{1,39}$/).optional(), ...Scope, ...PageQuery })
+  .refine((q) => q.to >= q.from, { message: 'to must not be before from' });
+
+// --- Opening balances and year-end close -------------------------------------------------
+export const PostOpeningBalances = z.strictObject({
+  postingDate: IsoDate,
+  branchId: Uuid,
+  segmentId: Uuid,
+  narration: z.string().max(1000).nullable().optional(),
+  lines: z.array(PostingLineSchema).min(1).max(5000),
+  /** Put any difference on the account mapped to OPENING_BALANCE_EQUITY (default true). */
+  balanceToEquity: z.boolean().default(true),
+});

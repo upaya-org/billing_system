@@ -7,6 +7,8 @@ interface Props {
   /** How long before sign-out the warning shows. */
   warningMs?: number;
   onTimeout: () => void;
+  /** Called on activity at most once a minute, to keep the server session alive (bff mode). */
+  keepAlive?: () => void;
 }
 
 interface State {
@@ -28,6 +30,7 @@ export class IdleTimeout extends Component<Props, State> {
   override state: State = { warning: false, secondsLeft: 0 };
 
   private lastActivity = Date.now();
+  private lastKeepAlive = Date.now();
   private ticker: ReturnType<typeof setInterval> | undefined;
 
   override componentDidMount(): void {
@@ -46,11 +49,20 @@ export class IdleTimeout extends Component<Props, State> {
 
   private markActive = (): void => {
     // While the warning is up, only the explicit button keeps the session.
-    if (!this.state.warning) this.lastActivity = Date.now();
+    if (this.state.warning) return;
+    this.lastActivity = Date.now();
+    this.ping();
   };
+
+  private ping(): void {
+    if (!this.props.keepAlive || this.lastActivity - this.lastKeepAlive < 60_000) return;
+    this.lastKeepAlive = this.lastActivity;
+    this.props.keepAlive();
+  }
 
   private stay = (): void => {
     this.lastActivity = Date.now();
+    this.ping();
     this.setState({ warning: false });
   };
 

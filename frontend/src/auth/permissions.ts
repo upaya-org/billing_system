@@ -1,5 +1,6 @@
 /**
- * Permission names, mirrored from apps/api/src/modules/ledger/domain/ledger-permissions.ts.
+ * Permission names, mirrored from the API's ledger-permissions.ts, configuration-permissions.ts
+ * and document-permissions.ts (apps/api/src/modules/<module>/domain).
  * The API is the real control (deny by default); the UI only hides what a user cannot do.
  * Business roles (Accountant, Auditor, ...) are Keycloak composite roles holding these.
  */
@@ -19,6 +20,23 @@ export const P = {
   VouchersReverse: 'ledger.vouchers.reverse',
   ReportsView: 'ledger.reports.view',
   IntegrityView: 'ledger.integrity.view',
+  OpeningBalancesPost: 'ledger.opening_balances.post',
+  YearEndClose: 'ledger.year_end.close',
+
+  ConfigView: 'configuration.masters.view',
+  CompanyManage: 'configuration.company.manage',
+  StructureManage: 'configuration.structure.manage',
+  ServicesManage: 'configuration.services.manage',
+  TaxManage: 'configuration.tax.manage',
+  BillingManage: 'configuration.billing.manage',
+  ApprovalsManage: 'configuration.approvals.manage',
+  UsersManage: 'configuration.users.manage',
+
+  DocJournalsView: 'documents.journals.view',
+  DocJournalsDraft: 'documents.journals.draft',
+  DocJournalsIssue: 'documents.journals.issue',
+  ApprovalsDecide: 'documents.approvals.decide',
+  TemplatesManage: 'documents.journal_templates.manage',
 } as const;
 
 export type Permission = (typeof P)[keyof typeof P];

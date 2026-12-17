@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Kysely, PostgresDialect, sql, Transaction } from 'kysely';
 import { Pool, types } from 'pg';
 import { APP_CONFIG, AppConfig } from '../../config';
@@ -24,7 +24,7 @@ const MAX_ATTEMPTS = 3;
  * outside a context: without the settings, row-level security returns no rows.
  */
 @Injectable()
-export class DatabaseService implements OnModuleDestroy {
+export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
   readonly pool: Pool;
   readonly db: Kysely<Database>;
@@ -41,6 +41,21 @@ export class DatabaseService implements OnModuleDestroy {
     // An idle connection dropped by the server must not crash the process.
     this.pool.on('error', (error) => this.logger.error(`idle database connection error: ${error.message}`));
     this.db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: this.pool }) });
+  }
+
+  /** Opens one connection at startup so the log shows whether the database is reachable. */
+  async onModuleInit(): Promise<void> {
+    try {
+      const { rows } = await this.pool.query<{ db: string; usr: string; version: string }>(
+        `SELECT current_database() AS db, current_user AS usr, current_setting('server_version') AS version`,
+      );
+      const r = rows[0]!;
+      this.logger.log(`database connected: ${r.db} as ${r.usr} (PostgreSQL ${r.version})`);
+    } catch (error) {
+      // Not fatal: the pool reconnects on the next query and /health/ready reports the outage.
+      const e = error as Error & { code?: string };
+      this.logger.error(`database connection failed: ${e.message || e.code || e.name}`);
+    }
   }
 
   async tx<T>(ctx: RequestContext, work: (trx: Tx) => Promise<T>): Promise<T> {

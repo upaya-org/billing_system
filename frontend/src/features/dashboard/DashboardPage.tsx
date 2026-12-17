@@ -1,38 +1,45 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { ButtonLink } from '../../components/Button';
-import { Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
-import { Card, StatTile, Tiles } from '../../components/Surfaces';
+import { Field } from '../../components/Field';
+import { Alert, Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { BranchSelect } from '../../components/Pickers';
+import { Card, StatTile, Table, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { formatDate, formatDateTime, todayIso } from '../../lib/dates';
+import { formatDate, todayIso } from '../../lib/dates';
+import { formatAmount, formatBalance } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
 import { periodTone } from '../periods/periodState';
 
-/**
- * Ledger-only dashboard for now. The PRD's tiles (cash, receivables, payables, revenue,
- * tax due; FR-DB-1, gap G3) need balances by account role and arrive with Treasury and Sales.
- */
+/** Home (FR-DB-1): cash, bank, receivables, payables, year-to-date result and tax due, from GET /v1/ledger/dashboard. */
 export default function DashboardPage() {
   useDocumentTitle('Dashboard');
-  const { book, accounts, reference } = useReference();
+  const { book } = useReference();
   const { can } = useAuth();
   const today = todayIso();
+  const [branchId, setBranchId] = useState('');
 
+  const canReports = can(P.ReportsView);
+  const summary = useAsync(
+    useCallback((s: AbortSignal) => ledgerApi.dashboard({ branchId: branchId || undefined }, s), [branchId]),
+    canReports,
+  );
   const canPeriods = can(P.PeriodsView);
-  const periodLoader = useCallback((signal: AbortSignal) => ledgerApi.listPeriods(undefined, signal), []);
-  const periods = useAsync(periodLoader, canPeriods);
+  const periods = useAsync(useCallback((s: AbortSignal) => ledgerApi.listPeriods(undefined, s), []), canPeriods);
   const current = periods.data?.find((p) => p.startDate <= today && today <= p.endDate);
+  const d = summary.data;
+  const scale = book?.moneyScale ?? 2;
 
   return (
     <>
       <PageHeader
         title="Dashboard"
         actions={
-          can(P.JournalsPost) && (
+          can(P.DocJournalsDraft) && (
             <ButtonLink variant="accent" to="/journals/new">
               New journal voucher
             </ButtonLink>
@@ -40,40 +47,89 @@ export default function DashboardPage() {
         }
       >
         {book?.name}
+        {d && ` · as of ${formatDate(d.asOf)}`}
+        {d?.fiscalYear && ` · fiscal year ${d.fiscalYear.code}`}
       </PageHeader>
-      <Tiles>
-        <StatTile
-          label="Books"
-          value={book?.baseCurrency}
-          meta={`${book?.moneyScale} decimals · ${book?.locked ? `locked since ${formatDateTime(book.firstPostingAt)}` : 'not yet posted to'}`}
-        />
-        {canPeriods && (
-          <StatTile
-            label="Current period"
-            value={current && <Badge tone={periodTone(current.state)}>{current.state}</Badge>}
-            meta={current && `${formatDate(current.startDate)} to ${formatDate(current.endDate)}`}
-          >
-            {periods.loading && <Spinner />}
-            <ErrorAlert error={periods.error} onRetry={periods.reload} />
-            {periods.data && !current && (
-              <p>
-                No fiscal period covers today. <Link to="/periods">Create the fiscal year</Link>.
-              </p>
-            )}
-          </StatTile>
-        )}
-        <StatTile
-          label="Chart of accounts"
-          value={accounts.filter((a) => a.active).length}
-          meta={`active accounts · ${reference.branches.filter((b) => b.active).length} branches`}
-        />
-      </Tiles>
+
+      {canReports && (
+        <div className="toolbar">
+          <Field label="Branch">
+            <BranchSelect value={branchId} onChange={setBranchId} placeholder="All branches" />
+          </Field>
+        </div>
+      )}
+      {summary.loading && !d && <Spinner label="Loading balances…" />}
+      <ErrorAlert error={summary.error} onRetry={summary.reload} />
+      {d && d.unmappedRoles.length > 0 && can(P.ChartView) && (
+        <Alert tone="info">
+          Some figures show zero because no account is mapped to {d.unmappedRoles.join(', ')}. <Link to="/account-roles">Map account roles</Link>.
+        </Alert>
+      )}
+      {d && (
+        <Tiles>
+          <StatTile label="Cash" value={formatAmount(d.cash, scale)} meta={`${d.cashAccounts.filter((a) => a.kind === 'Cash').length} cash accounts`} />
+          <StatTile label="Bank" value={formatAmount(d.bank, scale)} meta={`${d.cashAccounts.filter((a) => a.kind === 'Bank').length} bank accounts`} />
+          <StatTile label="Receivables" value={formatAmount(d.receivables, scale)} meta="Owed by customers" />
+          <StatTile label="Payables" value={formatAmount(d.payables, scale)} meta="Owed to suppliers" />
+          <StatTile label="Revenue this year" value={formatAmount(d.revenueYearToDate, scale)} meta={`Expenses ${formatAmount(d.expensesYearToDate, scale)}`} />
+          <StatTile label="Profit this year" value={formatAmount(d.profitYearToDate, scale)} meta={d.fiscalYear ? `Since ${formatDate(d.fiscalYear.startDate)}` : 'No fiscal year covers today'} />
+          <StatTile label="Tax due" value={formatAmount(d.tax.netDue, scale)} meta="Payable less recoverable" />
+          {canPeriods && (
+            <StatTile
+              label="Current period"
+              value={current && <Badge tone={periodTone(current.state)}>{current.state}</Badge>}
+              meta={current && `${formatDate(current.startDate)} to ${formatDate(current.endDate)}`}
+            >
+              <ErrorAlert error={periods.error} onRetry={periods.reload} />
+              {periods.data && !current && (
+                <p>
+                  No fiscal period covers today. <Link to="/periods">Create the fiscal year</Link>.
+                </p>
+              )}
+            </StatTile>
+          )}
+        </Tiles>
+      )}
+
+      {d && d.cashAccounts.length > 0 && (
+        <Card title="Cash and bank accounts">
+          <Table>
+            <thead>
+              <tr>
+                <th scope="col">Account</th>
+                <th scope="col">Kind</th>
+                <th scope="col" className="num">
+                  Balance
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.cashAccounts.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <Link to={`/accounts/${a.id}`}>
+                      {a.code} · {a.name}
+                    </Link>
+                  </td>
+                  <td>{a.kind}</td>
+                  <td className="num">{formatBalance(a.balance, scale)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
+      )}
+
+      {!canReports && (
+        <Alert tone="info">Balances need the {P.ReportsView} permission. Ask an administrator if you should see them.</Alert>
+      )}
       <Card title="Quick actions">
         <div className="actions">
-          {can(P.VouchersView) && <ButtonLink to="/journals">Vouchers</ButtonLink>}
-          {can(P.ReportsView) && <ButtonLink to="/reports/trial-balance">Trial balance</ButtonLink>}
-          {can(P.PeriodsView) && <ButtonLink to="/periods">Periods and close</ButtonLink>}
-          {can(P.ChartView) && <ButtonLink to="/accounts">Chart of accounts</ButtonLink>}
+          {can(P.ApprovalsDecide) && <ButtonLink to="/approvals">Approvals</ButtonLink>}
+          {can(P.DocJournalsView) && <ButtonLink to="/journals/drafts">Journal drafts</ButtonLink>}
+          {canReports && <ButtonLink to="/reports/profit-and-loss">Profit and loss</ButtonLink>}
+          {canReports && <ButtonLink to="/reports/balance-sheet">Balance sheet</ButtonLink>}
+          {canPeriods && <ButtonLink to="/periods">Periods and close</ButtonLink>}
         </div>
       </Card>
     </>

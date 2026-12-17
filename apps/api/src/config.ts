@@ -7,7 +7,7 @@ import { z } from 'zod';
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3010),
     TENANT_ID: z.uuid(),
     DATABASE_URL: z.string().min(1),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
@@ -16,6 +16,16 @@ const EnvSchema = z
     AUTH_JWKS_URI: z.url().optional(),
     AUTH_DEV_SHARED_SECRET: z.string().min(32).optional(),
     AUTH_DISABLED: z.enum(['true', 'false']).default('false'),
+    // Backend-for-frontend (security 2.3): the API is a confidential OIDC client of the realm.
+    // Leave AUTH_CLIENT_ID unset to run without browser sessions (bearer tokens only).
+    AUTH_CLIENT_ID: z.string().min(1).optional(),
+    AUTH_CLIENT_SECRET: z.string().min(16).optional(),
+    /** Public origin of the web app, e.g. https://books.example.com. The callback is <origin>/bff/callback. */
+    PUBLIC_ORIGIN: z.url().optional(),
+    /** 32+ random characters: signs the login cookie, derives CSRF tokens, encrypts stored tokens. */
+    SESSION_SECRET: z.string().min(32).optional(),
+    SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
+    SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(24).default(12),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.AUTH_DEV_SHARED_SECRET), {
@@ -25,6 +35,14 @@ const EnvSchema = z
   .refine((env) => !(env.NODE_ENV === 'production' && env.AUTH_DISABLED === 'true'), {
     message: 'AUTH_DISABLED must not be true in production',
     path: ['AUTH_DISABLED'],
+  })
+  .refine((env) => !env.AUTH_CLIENT_ID || (env.AUTH_CLIENT_SECRET && env.PUBLIC_ORIGIN && env.SESSION_SECRET), {
+    message: 'AUTH_CLIENT_ID needs AUTH_CLIENT_SECRET, PUBLIC_ORIGIN and SESSION_SECRET',
+    path: ['AUTH_CLIENT_ID'],
+  })
+  .refine((env) => !(env.NODE_ENV === 'production' && env.PUBLIC_ORIGIN && !env.PUBLIC_ORIGIN.startsWith('https://')), {
+    message: 'PUBLIC_ORIGIN must be https in production',
+    path: ['PUBLIC_ORIGIN'],
   });
 
 export type AppConfig = {
@@ -33,6 +51,18 @@ export type AppConfig = {
   tenantId: string;
   database: { url: string; poolMax: number };
   auth: { issuer: string; audience: string; jwksUri: string; devSharedSecret?: string; disabled: boolean };
+  /** Present when browser sessions are configured. */
+  bff?: {
+    clientId: string;
+    clientSecret: string;
+    publicOrigin: string;
+    redirectUri: string;
+    sessionSecret: string;
+    idleMinutes: number;
+    absoluteHours: number;
+    /** Secure cookies with the __Host- prefix; off only for plain-http local development. */
+    secureCookies: boolean;
+  };
   worker: { concurrency: number };
 };
 
@@ -51,6 +81,19 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       devSharedSecret: env.AUTH_DEV_SHARED_SECRET,
       disabled: env.AUTH_DISABLED === 'true' && env.NODE_ENV !== 'production',
     },
+    bff:
+      env.AUTH_CLIENT_ID && env.AUTH_CLIENT_SECRET && env.PUBLIC_ORIGIN && env.SESSION_SECRET
+        ? {
+            clientId: env.AUTH_CLIENT_ID,
+            clientSecret: env.AUTH_CLIENT_SECRET,
+            publicOrigin: env.PUBLIC_ORIGIN.replace(/\/$/, ''),
+            redirectUri: `${env.PUBLIC_ORIGIN.replace(/\/$/, '')}/bff/callback`,
+            sessionSecret: env.SESSION_SECRET,
+            idleMinutes: env.SESSION_IDLE_MINUTES,
+            absoluteHours: env.SESSION_ABSOLUTE_HOURS,
+            secureCookies: env.PUBLIC_ORIGIN.startsWith('https://'),
+          }
+        : undefined,
     worker: { concurrency: env.WORKER_CONCURRENCY },
   };
 }

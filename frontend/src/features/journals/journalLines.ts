@@ -28,7 +28,8 @@ export type LineAction =
   | { type: 'add' }
   | { type: 'remove'; key: string }
   | { type: 'update'; key: string; patch: Partial<Omit<LineDraft, 'key'>> }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'load'; lines: LineDraft[] };
 
 export function linesReducer(lines: LineDraft[], action: LineAction): LineDraft[] {
   switch (action.type) {
@@ -41,6 +42,8 @@ export function linesReducer(lines: LineDraft[], action: LineAction): LineDraft[
       return lines.map((l) => (l.key === action.key ? { ...l, ...action.patch } : l));
     case 'reset':
       return [newLine(), newLine()];
+    case 'load':
+      return action.lines;
   }
 }
 
@@ -97,4 +100,40 @@ export function toPostingLines(lines: LineDraft[], accountById: ReadonlyMap<stri
     });
   }
   return { keys, lines: out };
+}
+
+/** A line as the API stores it on a draft or a template. */
+export interface SavedLine {
+  accountId: string;
+  subLedger: { id: string; code: string; name: string } | null;
+  side: 'D' | 'C';
+  amount: string | null;
+  narration: string | null;
+  dimensionValueIds: string[];
+}
+
+/**
+ * Editable rows from a saved draft or template. `dimensionOf` maps a value id to its dimension.
+ * Templates carry only the sub-ledger id, so its label is a stand-in until the user picks again.
+ */
+export function toLineDrafts(saved: SavedLine[], accountById: ReadonlyMap<string, Account>, dimensionOf: (valueId: string) => string | undefined): LineDraft[] {
+  const rows = saved.map((l): LineDraft => {
+    const typeId = accountById.get(l.accountId)?.subLedgerTypeId ?? '';
+    const dimensions: Record<string, string> = {};
+    for (const v of l.dimensionValueIds) {
+      const d = dimensionOf(v);
+      if (d) dimensions[d] = v;
+    }
+    return {
+      key: crypto.randomUUID(),
+      accountId: l.accountId,
+      subLedger: l.subLedger ? { ...l.subLedger, typeId, externalRef: null, active: true, hasPostings: false, rowVersion: 0 } : null,
+      debit: l.side === 'D' ? (l.amount ?? '') : '',
+      credit: l.side === 'C' ? (l.amount ?? '') : '',
+      narration: l.narration ?? '',
+      dimensions,
+    };
+  });
+  while (rows.length < 2) rows.push(newLine());
+  return rows;
 }

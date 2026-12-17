@@ -22,5 +22,7 @@ export const LedgerPermission = {
   VouchersVoid: 'ledger.vouchers.void', // (db) special permission
   PostingsSystem: 'ledger.postings.system', // other modules or services posting their documents
   ReportsView: 'ledger.reports.view',
+  OpeningBalancesPost: 'ledger.opening_balances.post',
+  YearEndClose: 'ledger.year_end.close', // (db)
   IntegrityView: 'ledger.integrity.view',
 } as const;
