@@ -4,9 +4,11 @@ import { ledgerApi } from '../../api/ledger';
 import { VOUCHER_TYPES, type VoucherSummary } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
+import { Table } from '../../components/Surfaces';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, isIsoDate, startOfMonthIso, todayIso } from '../../lib/dates';
@@ -42,9 +44,9 @@ export default function VouchersPage() {
         title="Journal vouchers"
         actions={
           can(P.JournalsPost) && (
-            <Link className="btn btn-primary" to="/journals/new">
+            <ButtonLink variant="primary" to="/journals/new">
               New journal voucher
-            </Link>
+            </ButtonLink>
           )
         }
       />
@@ -75,51 +77,44 @@ export default function VouchersPage() {
 
       <ErrorAlert error={list.error} onRetry={list.reload} />
       {list.items.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Number</th>
-                <th scope="col">Type</th>
-                <th scope="col">Branch</th>
-                <th scope="col">Narration</th>
-                <th scope="col" className="num">
-                  Total
-                </th>
-                <th scope="col">Status</th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Number</th>
+              <th scope="col">Type</th>
+              <th scope="col">Branch</th>
+              <th scope="col">Narration</th>
+              <th scope="col" className="num">
+                Total
+              </th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.items.map((v) => (
+              <tr key={v.id}>
+                <td>{formatDate(v.postingDate)}</td>
+                <td>
+                  <Link to={`/journals/${v.id}`} className="mono">
+                    {v.number}
+                  </Link>
+                </td>
+                <td>{v.voucherType}</td>
+                <td>{labels.branch(v.branchId)}</td>
+                <td className="truncate">{v.narration}</td>
+                <td className="num">{formatAmount(v.total, scale)}</td>
+                <td>
+                  {v.reversedBy && <Badge tone="warn">Reversed by {v.reversedBy.number}</Badge>}
+                  {v.reversesVoucherId && <Badge>Reversal</Badge>}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {list.items.map((v) => (
-                <tr key={v.id}>
-                  <td>{formatDate(v.postingDate)}</td>
-                  <td>
-                    <Link to={`/journals/${v.id}`} className="mono">
-                      {v.number}
-                    </Link>
-                  </td>
-                  <td>{v.voucherType}</td>
-                  <td>{labels.branch(v.branchId)}</td>
-                  <td className="truncate">{v.narration}</td>
-                  <td className="num">{formatAmount(v.total, scale)}</td>
-                  <td>
-                    {v.reversedBy && <Badge tone="warn">Reversed by {v.reversedBy.number}</Badge>}
-                    {v.reversesVoucherId && <Badge>Reversal</Badge>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
       {valid && !list.loading && !list.error && list.items.length === 0 && <EmptyState>No vouchers in this range.</EmptyState>}
-      {list.loading && <Spinner />}
-      {list.hasMore && !list.loading && (
-        <button type="button" className="btn" onClick={list.loadMore}>
-          Load more
-        </button>
-      )}
+      <LoadMore loading={list.loading} hasMore={list.hasMore} onLoadMore={list.loadMore} />
     </>
   );
 }

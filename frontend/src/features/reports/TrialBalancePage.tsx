@@ -2,9 +2,11 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import type { TrialBalanceQuery } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
+import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { downloadCsv } from '../../lib/csv';
@@ -51,12 +53,12 @@ export default function TrialBalancePage() {
         actions={
           data && (
             <>
-              <button type="button" className="btn" onClick={exportCsv}>
+              <Button onClick={exportCsv}>
                 Export CSV
-              </button>
-              <button type="button" className="btn" onClick={() => window.print()}>
+              </Button>
+              <Button onClick={() => window.print()}>
                 Print
-              </button>
+              </Button>
             </>
           )
         }
@@ -74,9 +76,9 @@ export default function TrialBalancePage() {
         <Field label="Segment">
           <SegmentSelect value={draft.segmentId ?? ''} onChange={(v) => setDraft({ ...draft, segmentId: v })} placeholder="All segments" />
         </Field>
-        <button type="submit" className="btn btn-primary" disabled={!draftValid || loading}>
+        <Button type="submit" variant="primary" disabled={!draftValid || loading}>
           Run
-        </button>
+        </Button>
       </form>
 
       {loading && <Spinner label="Running the trial balance…" />}
@@ -84,71 +86,69 @@ export default function TrialBalancePage() {
       {data && !loading && (
         <>
           {!data.balanced && (
-            <p className="alert alert-error" role="alert">
+            <Alert tone="error">
               The trial balance does not balance. This means the books are inconsistent: run the integrity check and contact support.
-            </p>
+            </Alert>
           )}
           {data.lines.length === 0 ? (
             <EmptyState>No balances in this range.</EmptyState>
           ) : (
-            <div className="table-wrap">
-              <table className="report">
-                <thead>
-                  <tr>
-                    <th scope="col" rowSpan={2}>
-                      Account
-                    </th>
-                    <th scope="colgroup" colSpan={2} className="num">
-                      Opening
-                    </th>
-                    <th scope="colgroup" colSpan={2} className="num">
-                      Movement
-                    </th>
-                    <th scope="colgroup" colSpan={2} className="num">
-                      Closing
-                    </th>
+            <Table className="report">
+              <thead>
+                <tr>
+                  <th scope="col" rowSpan={2}>
+                    Account
+                  </th>
+                  <th scope="colgroup" colSpan={2} className="num">
+                    Opening
+                  </th>
+                  <th scope="colgroup" colSpan={2} className="num">
+                    Movement
+                  </th>
+                  <th scope="colgroup" colSpan={2} className="num">
+                    Closing
+                  </th>
+                </tr>
+                <tr>
+                  {['Opening', 'Movement', 'Closing'].flatMap((g) => [
+                    <th key={`${g}-d`} scope="col" className="num">
+                      Debit
+                    </th>,
+                    <th key={`${g}-c`} scope="col" className="num">
+                      Credit
+                    </th>,
+                  ])}
+                </tr>
+              </thead>
+              <tbody>
+                {data.lines.map((l) => (
+                  <tr key={l.account.id}>
+                    <td>
+                      <Link to={`/accounts/${l.account.id}`}>
+                        {l.account.code} · {l.account.name}
+                      </Link>
+                    </td>
+                    <td className="num">{formatNonZero(l.openingDebit, scale)}</td>
+                    <td className="num">{formatNonZero(l.openingCredit, scale)}</td>
+                    <td className="num">{formatNonZero(l.periodDebit, scale)}</td>
+                    <td className="num">{formatNonZero(l.periodCredit, scale)}</td>
+                    <td className="num">{formatNonZero(l.closingDebit, scale)}</td>
+                    <td className="num">{formatNonZero(l.closingCredit, scale)}</td>
                   </tr>
-                  <tr>
-                    {['Opening', 'Movement', 'Closing'].flatMap((g) => [
-                      <th key={`${g}-d`} scope="col" className="num">
-                        Debit
-                      </th>,
-                      <th key={`${g}-c`} scope="col" className="num">
-                        Credit
-                      </th>,
-                    ])}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.lines.map((l) => (
-                    <tr key={l.account.id}>
-                      <td>
-                        <Link to={`/accounts/${l.account.id}`}>
-                          {l.account.code} · {l.account.name}
-                        </Link>
-                      </td>
-                      <td className="num">{formatNonZero(l.openingDebit, scale)}</td>
-                      <td className="num">{formatNonZero(l.openingCredit, scale)}</td>
-                      <td className="num">{formatNonZero(l.periodDebit, scale)}</td>
-                      <td className="num">{formatNonZero(l.periodCredit, scale)}</td>
-                      <td className="num">{formatNonZero(l.closingDebit, scale)}</td>
-                      <td className="num">{formatNonZero(l.closingCredit, scale)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="row-total">
-                    <td>Total</td>
-                    <td className="num">{formatAmount(data.totals.openingDebit, scale)}</td>
-                    <td className="num">{formatAmount(data.totals.openingCredit, scale)}</td>
-                    <td className="num">{formatAmount(data.totals.periodDebit, scale)}</td>
-                    <td className="num">{formatAmount(data.totals.periodCredit, scale)}</td>
-                    <td className="num">{formatAmount(data.totals.closingDebit, scale)}</td>
-                    <td className="num">{formatAmount(data.totals.closingCredit, scale)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="row-total">
+                  <td>Total</td>
+                  <td className="num">{formatAmount(data.totals.openingDebit, scale)}</td>
+                  <td className="num">{formatAmount(data.totals.openingCredit, scale)}</td>
+                  <td className="num">{formatAmount(data.totals.periodDebit, scale)}</td>
+                  <td className="num">{formatAmount(data.totals.periodCredit, scale)}</td>
+                  <td className="num">{formatAmount(data.totals.closingDebit, scale)}</td>
+                  <td className="num">{formatAmount(data.totals.closingCredit, scale)}</td>
+                </tr>
+              </tfoot>
+            </Table>
           )}
         </>
       )}

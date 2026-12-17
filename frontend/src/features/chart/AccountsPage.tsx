@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import type { Account, AccountGroup } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Badge, EmptyState, PageHeader } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
+import { Table } from '../../components/Surfaces';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useReference } from '../reference/ReferenceProvider';
 import { AccountForm } from './AccountForm';
@@ -46,12 +48,12 @@ export default function AccountsPage() {
         actions={
           canManage && (
             <>
-              <button type="button" className="btn" onClick={() => setEditing({ kind: 'group', group: null })}>
+              <Button onClick={() => setEditing({ kind: 'group', group: null })}>
                 New group
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => setEditing({ kind: 'account', account: null })}>
+              </Button>
+              <Button variant="primary" onClick={() => setEditing({ kind: 'account', account: null })}>
                 New account
-              </button>
+              </Button>
             </>
           )
         }
@@ -77,63 +79,61 @@ export default function AccountsPage() {
           <span>Show inactive</span>
         </label>
         {canManage && groupId && (
-          <button type="button" className="btn btn-small" onClick={() => setEditing({ kind: 'group', group: groupById.get(groupId) ?? null })}>
+          <Button size="sm" onClick={() => setEditing({ kind: 'group', group: groupById.get(groupId) ?? null })}>
             Edit group
-          </button>
+          </Button>
         )}
       </div>
 
       {visible.length === 0 ? (
         <EmptyState>No accounts match.</EmptyState>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="sr-only">Accounts</caption>
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Name</th>
-                <th scope="col">Group</th>
-                <th scope="col">Nature</th>
-                <th scope="col">Sub-ledger type</th>
-                <th scope="col">Flags</th>
+        <Table>
+          <caption className="sr-only">Accounts</caption>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Name</th>
+              <th scope="col">Group</th>
+              <th scope="col">Nature</th>
+              <th scope="col">Sub-ledger type</th>
+              <th scope="col">Flags</th>
+              {canManage && (
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((a) => (
+              <tr key={a.id} className={a.active ? undefined : 'row-inactive'}>
+                <td>
+                  <Link to={`/accounts/${a.id}`}>{a.code}</Link>
+                </td>
+                <td>{a.name}</td>
+                <td className="muted">{groupById.get(a.groupId)?.name ?? ''}</td>
+                <td>{a.nature}</td>
+                <td>{a.subLedgerTypeId ? subLedgerTypeById.get(a.subLedgerTypeId)?.name ?? '' : ''}</td>
+                <td className="flags">
+                  {a.isControl && <Badge>Control</Badge>}
+                  {a.isCash && <Badge>Cash</Badge>}
+                  {a.isBank && <Badge>Bank</Badge>}
+                  {a.isSystem && <Badge>System</Badge>}
+                  {!a.manualPostingAllowed && <Badge tone="warn">No manual JV</Badge>}
+                  {!a.active && <Badge tone="bad">Inactive</Badge>}
+                </td>
                 {canManage && (
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  <td className="row-actions">
+                    <Button size="sm" onClick={() => setEditing({ kind: 'account', account: a })}>
+                      Edit
+                    </Button>
+                  </td>
                 )}
               </tr>
-            </thead>
-            <tbody>
-              {visible.map((a) => (
-                <tr key={a.id} className={a.active ? undefined : 'row-inactive'}>
-                  <td>
-                    <Link to={`/accounts/${a.id}`}>{a.code}</Link>
-                  </td>
-                  <td>{a.name}</td>
-                  <td className="muted">{groupById.get(a.groupId)?.name ?? ''}</td>
-                  <td>{a.nature}</td>
-                  <td>{a.subLedgerTypeId ? subLedgerTypeById.get(a.subLedgerTypeId)?.name ?? '' : ''}</td>
-                  <td className="flags">
-                    {a.isControl && <Badge>Control</Badge>}
-                    {a.isCash && <Badge>Cash</Badge>}
-                    {a.isBank && <Badge>Bank</Badge>}
-                    {a.isSystem && <Badge>System</Badge>}
-                    {!a.manualPostingAllowed && <Badge tone="warn">No manual JV</Badge>}
-                    {!a.active && <Badge tone="bad">Inactive</Badge>}
-                  </td>
-                  {canManage && (
-                    <td className="row-actions">
-                      <button type="button" className="btn btn-small" onClick={() => setEditing({ kind: 'account', account: a })}>
-                        Edit
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       <Modal

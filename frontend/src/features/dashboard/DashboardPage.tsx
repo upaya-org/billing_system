@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { ButtonLink } from '../../components/Button';
 import { Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Card, StatTile, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, formatDateTime, todayIso } from '../../lib/dates';
@@ -27,64 +29,53 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard">{book?.name}</PageHeader>
-      <div className="tiles">
-        <section className="card tile">
-          <h2>Books</h2>
-          <p className="tile-value">{book?.baseCurrency}</p>
-          <p className="muted small">
-            {book?.moneyScale} decimals · {book?.locked ? `locked since ${formatDateTime(book.firstPostingAt)}` : 'not yet posted to'}
-          </p>
-        </section>
+      <PageHeader
+        title="Dashboard"
+        actions={
+          can(P.JournalsPost) && (
+            <ButtonLink variant="accent" to="/journals/new">
+              New journal voucher
+            </ButtonLink>
+          )
+        }
+      >
+        {book?.name}
+      </PageHeader>
+      <Tiles>
+        <StatTile
+          label="Books"
+          value={book?.baseCurrency}
+          meta={`${book?.moneyScale} decimals · ${book?.locked ? `locked since ${formatDateTime(book.firstPostingAt)}` : 'not yet posted to'}`}
+        />
         {canPeriods && (
-          <section className="card tile">
-            <h2>Current period</h2>
-            {periods.loading ? (
-              <Spinner />
-            ) : periods.error ? (
-              <ErrorAlert error={periods.error} onRetry={periods.reload} />
-            ) : current ? (
-              <>
-                <p className="tile-value">
-                  <Badge tone={periodTone(current.state)}>{current.state}</Badge>
-                </p>
-                <p className="muted small">
-                  {formatDate(current.startDate)} to {formatDate(current.endDate)}
-                </p>
-              </>
-            ) : (
+          <StatTile
+            label="Current period"
+            value={current && <Badge tone={periodTone(current.state)}>{current.state}</Badge>}
+            meta={current && `${formatDate(current.startDate)} to ${formatDate(current.endDate)}`}
+          >
+            {periods.loading && <Spinner />}
+            <ErrorAlert error={periods.error} onRetry={periods.reload} />
+            {periods.data && !current && (
               <p>
                 No fiscal period covers today. <Link to="/periods">Create the fiscal year</Link>.
               </p>
             )}
-          </section>
+          </StatTile>
         )}
-        <section className="card tile">
-          <h2>Chart of accounts</h2>
-          <p className="tile-value">{accounts.filter((a) => a.active).length}</p>
-          <p className="muted small">active accounts · {reference.branches.filter((b) => b.active).length} branches</p>
-        </section>
-      </div>
-      <section className="card">
-        <h2>Quick actions</h2>
+        <StatTile
+          label="Chart of accounts"
+          value={accounts.filter((a) => a.active).length}
+          meta={`active accounts · ${reference.branches.filter((b) => b.active).length} branches`}
+        />
+      </Tiles>
+      <Card title="Quick actions">
         <div className="actions">
-          {can(P.JournalsPost) && (
-            <Link className="btn btn-primary" to="/journals/new">
-              New journal voucher
-            </Link>
-          )}
-          {can(P.ReportsView) && (
-            <Link className="btn" to="/reports/trial-balance">
-              Trial balance
-            </Link>
-          )}
-          {can(P.VouchersView) && (
-            <Link className="btn" to="/journals">
-              Vouchers
-            </Link>
-          )}
+          {can(P.VouchersView) && <ButtonLink to="/journals">Vouchers</ButtonLink>}
+          {can(P.ReportsView) && <ButtonLink to="/reports/trial-balance">Trial balance</ButtonLink>}
+          {can(P.PeriodsView) && <ButtonLink to="/periods">Periods and close</ButtonLink>}
+          {can(P.ChartView) && <ButtonLink to="/accounts">Chart of accounts</ButtonLink>}
         </div>
-      </section>
+      </Card>
     </>
   );
 }

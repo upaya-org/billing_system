@@ -2,9 +2,11 @@ import { memo, useCallback, useEffect, useMemo, useReducer, useState, type Dispa
 import { Link, useNavigate } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import type { Account, Dimension, PostJournalInput } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { ErrorAlert, PageHeader } from '../../components/Feedback';
+import { Alert, ErrorAlert, PageHeader } from '../../components/Feedback';
 import { AccountSelect, BranchSelect, SegmentSelect, SubLedgerSelect } from '../../components/Pickers';
+import { Card, Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
@@ -121,7 +123,7 @@ export default function JournalFormPage() {
         Posts immediately and takes the next number of the branch&apos;s series. A posted voucher cannot be edited; it can only be reversed.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
-        <section className="card">
+        <Card>
           <div className="grid-3">
             <Field label="Type">
               <select value={type} onChange={(e) => setType(e.target.value as JournalType)}>
@@ -145,77 +147,72 @@ export default function JournalFormPage() {
               <input value={narration} maxLength={1000} onChange={(e) => setNarration(e.target.value)} />
             </Field>
           </div>
-        </section>
+        </Card>
 
-        <section className="card">
-          <h2>Lines</h2>
-          <div className="table-wrap">
-            <table className="lines-table">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Account</th>
-                  <th scope="col">Sub-ledger</th>
-                  <th scope="col" className="num">
-                    Debit
-                  </th>
-                  <th scope="col" className="num">
-                    Credit
-                  </th>
-                  <th scope="col">Narration</th>
-                  <th scope="col">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((line, i) => (
-                  <LineRow
-                    key={line.key}
-                    index={i}
-                    line={line}
-                    account={accountById.get(line.accountId)}
-                    accountFilter={accountFilter}
-                    dimensions={dimensions}
-                    segmentId={segmentId}
-                    error={serverLineErrors[line.key] ?? (showErrors ? lineErrors[line.key] : undefined)}
-                    dispatch={dispatch}
-                  />
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="row-total">
-                  <td colSpan={3}>
-                    <button type="button" className="btn btn-small" onClick={() => dispatch({ type: 'add' })}>
-                      Add line
-                    </button>
-                  </td>
-                  <td className="num">{formatAmount(sum.debit, scale)}</td>
-                  <td className="num">{formatAmount(sum.credit, scale)}</td>
-                  <td colSpan={2} className={sum.balanced ? 'good' : 'bad'} aria-live="polite">
-                    {sum.balanced ? 'Balanced' : `Difference ${formatAmount(sum.difference.abs(), scale)}`}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
+        <Card title="Lines">
+          <Table className="lines-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Account</th>
+                <th scope="col">Sub-ledger</th>
+                <th scope="col" className="num">
+                  Debit
+                </th>
+                <th scope="col" className="num">
+                  Credit
+                </th>
+                <th scope="col">Narration</th>
+                <th scope="col">
+                  <span className="sr-only">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line, i) => (
+                <LineRow
+                  key={line.key}
+                  index={i}
+                  line={line}
+                  account={accountById.get(line.accountId)}
+                  accountFilter={accountFilter}
+                  dimensions={dimensions}
+                  segmentId={segmentId}
+                  error={serverLineErrors[line.key] ?? (showErrors ? lineErrors[line.key] : undefined)}
+                  dispatch={dispatch}
+                />
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="row-total">
+                <td colSpan={3}>
+                  <Button size="sm" onClick={() => dispatch({ type: 'add' })}>
+                    Add line
+                  </Button>
+                </td>
+                <td className="num">{formatAmount(sum.debit, scale)}</td>
+                <td className="num">{formatAmount(sum.credit, scale)}</td>
+                <td colSpan={2} className={sum.balanced ? 'good' : 'bad'} aria-live="polite">
+                  {sum.balanced ? 'Balanced' : `Difference ${formatAmount(sum.difference.abs(), scale)}`}
+                </td>
+              </tr>
+            </tfoot>
+          </Table>
+        </Card>
 
         {showErrors && formErrors.length > 0 && (
-          <div className="alert alert-error" role="alert">
+          <Alert tone="error">
             {formErrors.map((m) => (
               <p key={m}>{m}</p>
             ))}
-          </div>
+          </Alert>
         )}
         <ErrorAlert error={post.error} />
         <div className="actions sticky-actions">
-          <button type="submit" className="btn btn-primary" disabled={post.pending}>
+          <Button type="submit" variant="primary" disabled={post.pending}>
             {post.pending ? 'Posting…' : 'Post voucher'}
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
             disabled={post.pending}
             onClick={() => {
               dispatch({ type: 'reset' });
@@ -224,7 +221,7 @@ export default function JournalFormPage() {
             }}
           >
             Clear lines
-          </button>
+          </Button>
         </div>
       </form>
     </>
@@ -292,9 +289,9 @@ const LineRow = memo(function LineRow({ index, line, account, accountFilter, dim
           <input value={line.narration} maxLength={500} aria-label={`Line ${n} narration`} onChange={(e) => update({ narration: e.target.value })} />
         </td>
         <td>
-          <button type="button" className="btn btn-icon" aria-label={`Remove line ${n}`} onClick={() => dispatch({ type: 'remove', key: line.key })}>
+          <Button variant="icon" aria-label={`Remove line ${n}`} onClick={() => dispatch({ type: 'remove', key: line.key })}>
             ×
-          </button>
+          </Button>
         </td>
       </tr>
       {dimensions.length > 0 && (

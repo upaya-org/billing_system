@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import type { Account, CreateAccountInput, UpdateAccountInput } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { ErrorAlert } from '../../components/Feedback';
+import { Alert, ErrorAlert } from '../../components/Feedback';
 import { useToast } from '../../components/Toast';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
@@ -117,12 +118,12 @@ export function AccountForm({ account, onDone }: { account: Account | null; onDo
         <Checkbox label="Balance may go negative" checked={effectiveNegative} onChange={(v) => set('allowNegative', v)} />
         {account && <Checkbox label="Active" checked={form.active} disabled={account.isSystem && account.active} onChange={(v) => set('active', v)} />}
       </fieldset>
-      {cashAndBank && <p className="alert alert-error">An account is cash or bank, not both.</p>}
+      {cashAndBank && <Alert tone="error">An account is cash or bank, not both.</Alert>}
       <ErrorAlert error={save.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={save.pending || cashAndBank}>
+        <Button type="submit" variant="primary" disabled={save.pending || cashAndBank}>
           {save.pending ? 'Saving…' : account ? 'Save' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );

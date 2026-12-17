@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
+import { Button } from '../../components/Button';
 import { Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Card } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDateTime } from '../../lib/dates';
@@ -19,9 +21,9 @@ export default function IntegrityPage() {
       <PageHeader
         title="Integrity check"
         actions={
-          <button type="button" className="btn btn-primary" onClick={start} disabled={loading}>
+          <Button variant="primary" onClick={start} disabled={loading}>
             {loading ? 'Checking…' : 'Run checks'}
-          </button>
+          </Button>
         }
       >
         Trial balance, derived balances against lines, each voucher balanced, numbering without gaps, cash balances.
@@ -29,7 +31,7 @@ export default function IntegrityPage() {
       {loading && <Spinner label="Checking the books…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
-        <section className="card">
+        <Card>
           <p>
             {data.ok ? <Badge tone="good">All checks passed</Badge> : <Badge tone="bad">{data.violations.length} problems found</Badge>}{' '}
             <span className="muted small">{formatDateTime(data.checkedAt)}</span>
@@ -43,7 +45,7 @@ export default function IntegrityPage() {
               ))}
             </ul>
           )}
-        </section>
+        </Card>
       )}
     </>
   );

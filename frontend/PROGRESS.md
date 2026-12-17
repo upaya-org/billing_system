@@ -2,7 +2,7 @@
 
 What the web app does today, what is left, and what is blocked on someone else. Update this file in the same change as the code.
 
-Last updated: 16 Dec 2026.
+Last updated: 17 Dec 2026.
 
 ## Status in one paragraph
 
@@ -15,6 +15,8 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 - Smoke test on 16 Dec 2026: every screen and the main flows (sign in, post a journal with a sub-ledger line, reverse, soft close, edit an account, map a role, number preview, all three reports, sign out) ran in headless Chromium against a mock of the ledger API. No console errors and no runtime errors. The requests matched the API contract (Idempotency-Key on every create, `rowVersion` plus only changed fields on PATCH, amounts as strings). It has **not** been run against the real API and database yet; see "Next".
 
 ## Done
+
+**17 Dec 2026, Upaya branding.** The whole UI follows the Upaya Brand & Visual Style Guide, written up in [docs/ui_guidelines.md](../docs/ui_guidelines.md): brand tokens in `styles.css`, Montserrat (self-hosted), the vector logo traced from the guide (`components/Brand.tsx`), brand-blue sidebar, orange heading bars, sign-in and set-up screens on a branded split layout, print letterhead, favicon and tab title "Upaya Billing". New shared components (`Button`, `ButtonLink`, `Card`, `StatTile`, `Table`, `Alert`, `LoadMore`, `Logo`, `BrandPattern`, `AuthShell`) replace hand-written markup in every screen. Checked with screenshots of each main screen against a mocked API, desktop and mobile.
 
 | Area | Screen | API | Notes |
 |---|---|---|---|
@@ -81,7 +83,8 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 | Decision | Why |
 |---|---|
 | No data-fetching or state library | Three small hooks (`useAsync`, `useCursorList`, `useMutation`) and one context cover every screen; fewer dependencies to patch |
-| No UI component library | Native `<dialog>`, `<select>` and `<input type="date">` give accessibility for free; one stylesheet |
+| No UI component library | Native `<dialog>`, `<select>` and `<input type="date">` give accessibility for free; one stylesheet. Our own thin components (`components/`) carry the brand |
+| Montserrat from `@fontsource-variable/montserrat` | Brand typeface, self-hosted so the CSP (`default-src 'self'`) holds; one variable file per script subset |
 | No client-side form schema library | The API validates and returns field paths; the UI repeats only the checks users hit most (amounts, balance, dates, patterns) |
 | Pages lazy-loaded, vendor in one chunk | First load stays small; vendor rarely changes, so it caches well |
 | Frontend is its own npm project, not in the root workspaces | Keeps the API's dependency tree untouched. Add `"frontend"` to the root `workspaces` later if one lockfile is wanted |

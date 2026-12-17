@@ -3,6 +3,8 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { P, type Permission } from '../auth/permissions';
 import { useReference } from '../features/reference/ReferenceProvider';
+import { Logo } from './Brand';
+import { Button } from './Button';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Spinner } from './Feedback';
 
@@ -47,6 +49,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
+function initials(name: string | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
+}
+
 export function Layout() {
   const { user, can, signOut } = useAuth();
   const { book } = useReference();
@@ -59,9 +66,10 @@ export function Layout() {
       </a>
       <aside className="sidebar">
         <div className="brand">
-          <strong>Core Finance</strong>
+          {/* Reverse colourway on brand blue: white word, orange marks (guide page 20). */}
+          <Logo variant="reverse" height={30} />
           {book && (
-            <span className="muted small">
+            <span className="muted brand-book">
               {book.name} · {book.baseCurrency}
             </span>
           )}
@@ -89,12 +97,23 @@ export function Layout() {
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <span className="muted small">Signed in as {user?.name}</span>
-          <button type="button" className="btn btn-small" onClick={() => signOut()}>
+          <span className="user-chip">
+            <span className="user-avatar" aria-hidden="true">
+              {initials(user?.name)}
+            </span>
+            <span>
+              <span className="sr-only">Signed in as </span>
+              {user?.name}
+            </span>
+          </span>
+          <Button size="sm" onClick={() => signOut()}>
             Sign out
-          </button>
+          </Button>
         </header>
         <main id="main" className="content" tabIndex={-1}>
+          <div className="print-only print-brand">
+            <Logo height={32} />
+          </div>
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<Spinner />}>
               <Outlet />

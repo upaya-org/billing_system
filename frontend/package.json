@@ -17,6 +17,7 @@
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
+    "@fontsource-variable/montserrat": "^5.3.1",
     "decimal.js": "^10.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

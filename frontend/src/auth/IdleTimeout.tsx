@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { Button } from '../components/Button';
 
 interface Props {
   /** Total idle time before sign-out (security S-11: 30 minutes proposed). */
@@ -73,9 +74,9 @@ export class IdleTimeout extends Component<Props, State> {
         <p id="idle-title">
           You will be signed out in <strong>{this.state.secondsLeft}</strong> seconds because of inactivity.
         </p>
-        <button type="button" className="btn btn-primary" onClick={this.stay} autoFocus>
+        <Button variant="primary" onClick={this.stay} autoFocus>
           Stay signed in
-        </button>
+        </Button>
       </div>
     );
   }

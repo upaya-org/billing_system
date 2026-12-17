@@ -1,9 +1,11 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import type { Account, AsOfQuery } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { AccountSelect, BranchSelect, SegmentSelect } from '../../components/Pickers';
+import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { downloadCsv } from '../../lib/csv';
@@ -45,9 +47,7 @@ export default function SubLedgerReportPage() {
         title="Sub-ledger report"
         actions={
           data && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() =>
                 downloadCsv(
                   `sub-ledger_${account?.code ?? data.accountId}_${data.asOf}.csv`,
@@ -57,7 +57,7 @@ export default function SubLedgerReportPage() {
               }
             >
               Export CSV
-            </button>
+            </Button>
           )
         }
       />
@@ -74,9 +74,9 @@ export default function SubLedgerReportPage() {
         <Field label="Segment">
           <SegmentSelect value={draft.segmentId ?? ''} onChange={(v) => setDraft({ ...draft, segmentId: v })} placeholder="All segments" />
         </Field>
-        <button type="submit" className="btn btn-primary" disabled={!valid || loading}>
+        <Button type="submit" variant="primary" disabled={!valid || loading}>
           Run
-        </button>
+        </Button>
       </form>
 
       {loading && <Spinner />}
@@ -91,34 +91,32 @@ export default function SubLedgerReportPage() {
           {data.items.length === 0 ? (
             <EmptyState>No balances as of this date.</EmptyState>
           ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Sub-ledger</th>
-                    <th scope="col" className="num">
-                      Debit
-                    </th>
-                    <th scope="col" className="num">
-                      Credit
-                    </th>
-                    <th scope="col" className="num">
-                      Balance
-                    </th>
+            <Table>
+              <thead>
+                <tr>
+                  <th scope="col">Sub-ledger</th>
+                  <th scope="col" className="num">
+                    Debit
+                  </th>
+                  <th scope="col" className="num">
+                    Credit
+                  </th>
+                  <th scope="col" className="num">
+                    Balance
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((i) => (
+                  <tr key={i.subLedger?.id ?? 'none'}>
+                    <td>{i.subLedger ? `${i.subLedger.code ?? ''} · ${i.subLedger.name ?? ''}` : <span className="muted">No sub-ledger</span>}</td>
+                    <td className="num">{formatNonZero(i.debit, scale)}</td>
+                    <td className="num">{formatNonZero(i.credit, scale)}</td>
+                    <td className="num">{formatBalance(i.balance, scale)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((i) => (
-                    <tr key={i.subLedger?.id ?? 'none'}>
-                      <td>{i.subLedger ? `${i.subLedger.code ?? ''} · ${i.subLedger.name ?? ''}` : <span className="muted">No sub-ledger</span>}</td>
-                      <td className="num">{formatNonZero(i.debit, scale)}</td>
-                      <td className="num">{formatNonZero(i.credit, scale)}</td>
-                      <td className="num">{formatBalance(i.balance, scale)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
         </>
       )}

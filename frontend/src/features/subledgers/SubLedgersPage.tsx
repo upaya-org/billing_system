@@ -3,9 +3,11 @@ import { ledgerApi } from '../../api/ledger';
 import type { CreateSubLedgerInput, SubLedger, UpdateSubLedgerInput } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
+import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -43,14 +45,14 @@ export default function SubLedgersPage() {
         actions={
           <>
             {can(P.ChartManage) && (
-              <button type="button" className="btn" onClick={() => setAddingType(true)}>
+              <Button onClick={() => setAddingType(true)}>
                 New sub-ledger type
-              </button>
+              </Button>
             )}
             {can(P.SubLedgersManage) && (
-              <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+              <Button variant="primary" onClick={() => setEditing('new')}>
                 New sub-ledger
-              </button>
+              </Button>
             )}
           </>
         }
@@ -77,50 +79,43 @@ export default function SubLedgersPage() {
 
       <ErrorAlert error={list.error} onRetry={list.reload} />
       {list.items.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Code</th>
-                <th scope="col">Name</th>
-                <th scope="col">Type</th>
-                <th scope="col">External ref.</th>
-                <th scope="col">Status</th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Code</th>
+              <th scope="col">Name</th>
+              <th scope="col">Type</th>
+              <th scope="col">External ref.</th>
+              <th scope="col">Status</th>
+              {can(P.SubLedgersManage) && (
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {list.items.map((s) => (
+              <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
+                <td>{s.code}</td>
+                <td>{s.name}</td>
+                <td>{subLedgerTypeById.get(s.typeId)?.name ?? ''}</td>
+                <td className="muted">{s.externalRef}</td>
+                <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
                 {can(P.SubLedgersManage) && (
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  <td className="row-actions">
+                    <Button size="sm" onClick={() => setEditing(s)}>
+                      Edit
+                    </Button>
+                  </td>
                 )}
               </tr>
-            </thead>
-            <tbody>
-              {list.items.map((s) => (
-                <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
-                  <td>{s.code}</td>
-                  <td>{s.name}</td>
-                  <td>{subLedgerTypeById.get(s.typeId)?.name ?? ''}</td>
-                  <td className="muted">{s.externalRef}</td>
-                  <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
-                  {can(P.SubLedgersManage) && (
-                    <td className="row-actions">
-                      <button type="button" className="btn btn-small" onClick={() => setEditing(s)}>
-                        Edit
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
       {!list.loading && !list.error && list.items.length === 0 && <EmptyState>No sub-ledgers match.</EmptyState>}
-      {list.loading && <Spinner />}
-      {list.hasMore && !list.loading && (
-        <button type="button" className="btn" onClick={list.loadMore}>
-          Load more
-        </button>
-      )}
+      <LoadMore loading={list.loading} hasMore={list.hasMore} onLoadMore={list.loadMore} />
 
       <Modal open={editing !== null} title={editing === 'new' ? 'New sub-ledger' : `Edit ${editing?.code ?? ''}`} onClose={() => setEditing(null)}>
         {editing !== null && (
@@ -211,9 +206,9 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
       {subLedger && <Checkbox label="Active" checked={active} onChange={setActive} />}
       <ErrorAlert error={save.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : subLedger ? 'Save' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -244,9 +239,9 @@ function SubLedgerTypeForm({ onDone }: { onDone: () => void }) {
       </Field>
       <ErrorAlert error={save.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Creating…' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );

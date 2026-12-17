@@ -4,9 +4,11 @@ import { ledgerApi } from '../../api/ledger';
 import type { AccountStatement, StatementEntry, SubLedger } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader, Spinner } from '../../components/Feedback';
 import { SubLedgerSelect } from '../../components/Pickers';
+import { Card, StatTile, Table, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -24,12 +26,9 @@ export default function AccountDetailPage() {
 
   if (!account) {
     return (
-      <div className="card">
-        <h1>Account not found</h1>
-        <p>
-          It may not exist or you may not see it. <Link to="/accounts">Back to the chart of accounts</Link>.
-        </p>
-      </div>
+      <EmptyState action={<ButtonLink to="/accounts">Back to the chart of accounts</ButtonLink>}>
+        Account not found. It may not exist or you may not see it.
+      </EmptyState>
     );
   }
 
@@ -61,21 +60,16 @@ function BalanceToday({ accountId, scale }: { accountId: string; scale: number }
   const loader = useCallback((s: AbortSignal) => ledgerApi.accountBalance(accountId, { asOf: todayIso() }, s), [accountId]);
   const { data, error, loading, reload } = useAsync(loader);
   return (
-    <section className="tiles">
-      <div className="card tile">
-        <h2>Balance today</h2>
+    <Tiles>
+      <StatTile
+        label="Balance today"
+        value={data && formatBalance(data.balance, scale)}
+        meta={data && `Debits ${formatNonZero(data.debit, scale) || '0'} · Credits ${formatNonZero(data.credit, scale) || '0'}`}
+      >
         {loading && <Spinner />}
         <ErrorAlert error={error} onRetry={reload} />
-        {data && (
-          <>
-            <p className="tile-value">{formatBalance(data.balance, scale)}</p>
-            <p className="muted small">
-              Debits {formatNonZero(data.debit, scale) || '0'} · Credits {formatNonZero(data.credit, scale) || '0'}
-            </p>
-          </>
-        )}
-      </div>
-    </section>
+      </StatTile>
+    </Tiles>
   );
 }
 
@@ -93,8 +87,7 @@ function Statement({ accountId, subLedgerTypeId, scale }: { accountId: string; s
   const list = useCursorList<StatementEntry, AccountStatement>(fetchPage, valid);
 
   return (
-    <section className="card">
-      <h2>Statement</h2>
+    <Card title="Statement">
       <div className="toolbar">
         <Field label="From">
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -110,53 +103,46 @@ function Statement({ accountId, subLedgerTypeId, scale }: { accountId: string; s
       </div>
       <ErrorAlert error={list.error} onRetry={list.reload} />
       {list.firstPage && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Voucher</th>
-                <th scope="col">Narration</th>
-                <th scope="col" className="num">
-                  Debit
-                </th>
-                <th scope="col" className="num">
-                  Credit
-                </th>
-                <th scope="col" className="num">
-                  Balance
-                </th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Voucher</th>
+              <th scope="col">Narration</th>
+              <th scope="col" className="num">
+                Debit
+              </th>
+              <th scope="col" className="num">
+                Credit
+              </th>
+              <th scope="col" className="num">
+                Balance
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="row-subtotal">
+              <td>{formatDate(from)}</td>
+              <td colSpan={4}>Opening balance</td>
+              <td className="num">{formatBalance(list.firstPage.openingBalance, scale)}</td>
+            </tr>
+            {list.items.map((e) => (
+              <tr key={`${e.voucher.id}-${e.lineNo}`}>
+                <td>{formatDate(e.postingDate)}</td>
+                <td>
+                  <Link to={`/journals/${e.voucher.id}`}>{e.voucher.number}</Link> <span className="muted small">{e.voucher.type}</span>
+                </td>
+                <td>{e.narration}</td>
+                <td className="num">{formatNonZero(e.debit, scale)}</td>
+                <td className="num">{formatNonZero(e.credit, scale)}</td>
+                <td className="num">{formatBalance(e.balance, scale)}</td>
               </tr>
-            </thead>
-            <tbody>
-              <tr className="row-subtotal">
-                <td>{formatDate(from)}</td>
-                <td colSpan={4}>Opening balance</td>
-                <td className="num">{formatBalance(list.firstPage.openingBalance, scale)}</td>
-              </tr>
-              {list.items.map((e) => (
-                <tr key={`${e.voucher.id}-${e.lineNo}`}>
-                  <td>{formatDate(e.postingDate)}</td>
-                  <td>
-                    <Link to={`/journals/${e.voucher.id}`}>{e.voucher.number}</Link> <span className="muted small">{e.voucher.type}</span>
-                  </td>
-                  <td>{e.narration}</td>
-                  <td className="num">{formatNonZero(e.debit, scale)}</td>
-                  <td className="num">{formatNonZero(e.credit, scale)}</td>
-                  <td className="num">{formatBalance(e.balance, scale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
       {list.firstPage && list.items.length === 0 && <EmptyState>No entries in this range.</EmptyState>}
-      {list.loading && <Spinner />}
-      {list.hasMore && !list.loading && (
-        <button type="button" className="btn" onClick={list.loadMore}>
-          Load more
-        </button>
-      )}
-    </section>
+      <LoadMore loading={list.loading} hasMore={list.hasMore} onLoadMore={list.loadMore} />
+    </Card>
   );
 }

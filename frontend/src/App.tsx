@@ -6,7 +6,9 @@ import { LoginPage } from './auth/LoginPage';
 import { P, type Permission } from './auth/permissions';
 import { RequirePermission } from './auth/RequirePermission';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { ErrorAlert, Spinner } from './components/Feedback';
+import { AuthShell } from './components/Brand';
+import { Button } from './components/Button';
+import { Alert, ErrorAlert, Spinner } from './components/Feedback';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { env } from './config/env';
@@ -64,10 +66,9 @@ function BooksGate() {
   if (status === 'loading') return <Spinner label="Loading the books…" />;
   if (status === 'error') {
     return (
-      <main className="content narrow">
-        <h1>The books could not be loaded</h1>
+      <AuthShell title="The books could not be loaded">
         <ErrorAlert error={error} onRetry={refresh} />
-      </main>
+      </AuthShell>
     );
   }
   if (status === 'needs-setup') {
@@ -76,10 +77,11 @@ function BooksGate() {
         <SetupBooksPage />
       </Suspense>
     ) : (
-      <main className="content narrow">
-        <h1>The books are not set up yet</h1>
-        <p>An administrator with the {P.BooksSetup} permission has to open the books first.</p>
-      </main>
+      <AuthShell title="The books are not set up yet">
+        <p>
+          An administrator with the <code>{P.BooksSetup}</code> permission has to open the books first.
+        </p>
+      </AuthShell>
     );
   }
   return <AppRoutes />;
@@ -92,13 +94,10 @@ function AuthGate() {
       return <Spinner label="Checking your session…" />;
     case 'unavailable':
       return (
-        <main className="content narrow">
-          <h1>Sign-in is not available</h1>
-          <p className="alert alert-error">{state.message}</p>
-          <button type="button" className="btn" onClick={retry}>
-            Try again
-          </button>
-        </main>
+        <AuthShell title="Sign-in is not available">
+          <Alert tone="error">{state.message}</Alert>
+          <Button onClick={retry}>Try again</Button>
+        </AuthShell>
       );
     case 'anonymous':
       return <LoginPage />;
