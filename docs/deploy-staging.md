@@ -38,14 +38,7 @@ This creates three logins: `migrator` (owns the schema, runs migrations), `app_l
 
 ## 3. Keycloak staging realm
 
-1. Client `cfp-web`: OpenID Connect, client authentication on (confidential), standard flow on, everything else off.
-   - Valid redirect URI: `<PUBLIC_ORIGIN>/bff/callback`
-   - Web origin: `<PUBLIC_ORIGIN>`
-   - Copy the secret from the Credentials tab into `AUTH_CLIENT_SECRET`.
-2. Audience mapper on `cfp-web` (dedicated client scope, Add mapper, Audience): included audience `cfp-api`.
-3. Realm roles named exactly like the permissions (the list is in `frontend/scripts/dev-token.mjs`), and composite business roles (Accountant, Viewer and so on) that hold them. Access comes **only** from these roles in the token.
-4. Users: add them, set a password, assign a business role. After a user signs in once, an admin gives them a role with a data scope under Administration, Role assignments in the app.
-5. Brute-force detection on; OTP required for admins.
+Follow [keycloak.md](keycloak.md): create the realm, generate and import the client and roles with `apps/api/scripts/keycloak-import.mjs <PUBLIC_ORIGIN>`, copy the client secret, then create the first admin and sign in once. Create at least two admins for staging, because nobody may approve their own journal.
 
 ## 4. Settings (`apps/api/.env` on the host)
 

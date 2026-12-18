@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Navigate, BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { IdleTimeout } from './auth/IdleTimeout';
 import { LoginPage } from './auth/LoginPage';
@@ -86,6 +86,8 @@ function AppRoutes() {
         <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
         <Route path="admin/roles" element={guard(P.UsersManage, <RolesPage />)} />
         <Route path="admin/role-assignments" element={guard(P.UsersManage, <RoleAssignmentsPage />)} />
+        {/* Where a failed sign-in lands; once signed in, go home. */}
+        <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
