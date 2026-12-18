@@ -10,11 +10,14 @@ The web app covers every endpoint the API (`apps/api`, `docs/api/ledger.openapi.
 
 ## Checks
 
-- `npm run check` (typecheck, lint, 13 unit tests) passes.
+- `npm run check` (typecheck, lint, 25 unit and component tests) passes.
+- `npm run e2e` (Playwright, `e2e/`) passes against the real API on a fresh PostgreSQL 17 database: journal drafted, issued and seen in the trial balance; every fixed-path screen at 1360px and phone size with no console error and no failed API call. Runs in CI (`.github/workflows/e2e.yml`).
 - `npm run build` passes: one chunk per screen, 288 kB vendor chunk (94 kB gzip).
 - Smoke test on 16 Dec 2026: every screen and the main flows (sign in, post a journal with a sub-ledger line, reverse, soft close, edit an account, map a role, number preview, all three reports, sign out) ran in headless Chromium against a mock of the ledger API. No console errors and no runtime errors. The requests matched the API contract (Idempotency-Key on every create, `rowVersion` plus only changed fields on PATCH, amounts as strings). - Run against the real API and a fresh database on 17 Dec 2026 (API under `npm run dev`, headless Chromium, 1360px and 390px): maker drafts a journal and submits it, checker approves it from Approvals and it posts; template saved from a journal and used to start another; company profile created and edited; a branch added and renamed, then offered in the journal form; every report, the dashboard, roles and permissions, role assignments, periods with year-end close, opening balances. No console errors, no failed requests.
 
 ## Done
+
+**17 Dec 2026, tests and cross-tab idle.** Playwright suite in `e2e/` seeded through the API, run in CI against a fresh database. Component tests (Vitest + Testing Library + jsdom) for the account form and journal form. Idle sign-out shares activity across tabs over a `BroadcastChannel`: work in one tab keeps every tab alive, and "Stay signed in" in one tab clears the warning in all.
 
 **17 Dec 2026, wired to the new API.** Journals are documents now: `/journals/new` saves a draft (`POST`/`PUT /v1/documents/journals`), and the draft's page submits, withdraws, discards or issues it; "Journal drafts" lists them, "Approvals" is the checker's queue (approve, or reject with a reason; the final approval posts). "Start from template" and "Save lines as template" on the journal form, plus a templates list. Opening balances (`/periods/opening-balances`) and "Close the year" on Periods. The dashboard shows cash, bank, receivables, payables, revenue, profit and tax due, with a branch filter and a note when account roles are not mapped. One page per report: profit and loss, balance sheet, cash flow, day book, cash book, bank book (CSV and print). Setup > Company and Setup > Masters (17 masters on one spec-driven list and form, `features/configuration/masterSpecs.ts`); Administration > Roles and permissions, Role assignments (with data scope), Approval rules. In bff mode the idle sign-out uses the server's idle window and keeps the server session alive while the user is active.
 
@@ -46,15 +49,13 @@ The web app covers every endpoint the API (`apps/api`, `docs/api/ledger.openapi.
 
 ## Next (frontend work that can start now)
 
-1. **End-to-end tests.** Turn the smoke script into a Playwright suite in `frontend/e2e/` that runs against the real API in CI.
-2. **Component tests** for the journal form and account form (Vitest + Testing Library + jsdom).
-3. **Number format setting** (menu: Setup > Company > Number format). `formatAmount` uses 1,234,567.89 grouping only; Nepal uses lakh grouping (12,34,567.89). Add when the setting exists in the API.
-4. **User preferences** (date display, language) from the user menu, once the API stores them.
-5. **Idle timeout across tabs.** Activity in one tab does not yet keep other tabs alive (use `BroadcastChannel`).
-6. **Error tracking.** `ErrorBoundary` logs to the console only; send to the tracker once one is chosen.
-7. **Virtualised grid** (PRD 9 names one). Lists are paged 100 rows at a time, which keeps the DOM small, so it is not needed yet. Add it when a screen must show thousands of rows at once (for example a full general ledger export view).
-8. **Bikram Sambat dates** with the Nepal pack (phase 3): display only, from `cfg.calendar_month`.
-9. **Translations** (Sinhala, Tamil, Nepali UI text) if the UI itself must be translated; the PRD names templates and output, not UI text. Ask product.
+1. **Number format setting** (menu: Setup > Company > Number format). `formatAmount` uses 1,234,567.89 grouping only; Nepal uses lakh grouping (12,34,567.89). Add when the setting exists in the API.
+2. **User preferences** (date display, language) from the user menu, once the API stores them.
+3. **Error tracking.** `ErrorBoundary` logs to the console only; send to the tracker once one is chosen.
+4. **Virtualised grid** (PRD 9 names one). Lists are paged 100 rows at a time, which keeps the DOM small, so it is not needed yet. Add it when a screen must show thousands of rows at once (for example a full general ledger export view).
+5. **More end-to-end flows**: maker-checker with two tokens (draft, submit, approve as a second user), reversal, period close. The suite has one posting flow plus the screen sweep today.
+6. **Bikram Sambat dates** with the Nepal pack (phase 3): display only, from `cfg.calendar_month`.
+7. **Translations** (Sinhala, Tamil, Nepali UI text) if the UI itself must be translated; the PRD names templates and output, not UI text. Ask product.
 
 ## Still blocked on the API
 

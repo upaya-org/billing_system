@@ -1,0 +1,30 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// End-to-end tests against the real API (see e2e/README section in frontend/README.md).
+// The API must already be running on E2E_API_URL with a fresh, migrated database and
+// AUTH_DEV_SHARED_SECRET / AUTH_ISSUER equal to E2E_DEV_SECRET / E2E_ISSUER.
+const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:3010';
+
+export default defineConfig({
+  testDir: 'e2e',
+  globalSetup: './e2e/global-setup.ts',
+  // One database, one book: tests post into the same ledger, so run them in order.
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /screens\.spec\.ts/ },
+  ],
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:5173',
+    reuseExistingServer: !process.env.CI,
+    env: { VITE_API_PROXY_TARGET: apiUrl, VITE_AUTH_MODE: 'dev-token' },
+  },
+});

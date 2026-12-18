@@ -1,0 +1,82 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: billing
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: billing
+      # Throwaway values for this job's database and dev-token auth; nothing here is a real secret.
+      E2E_DEV_SECRET: ci-only-dev-secret-0123456789abcdefghij
+      E2E_ISSUER: http://e2e.local/realms/ci
+      E2E_API_URL: http://localhost:3010
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix frontend
+
+      - name: Database (bootstrap, migrate, grant)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f apps/api/db/bootstrap.sql
+          # migrate.ts keeps public.schema_migration, which needs CREATE on public (bootstrap revokes it from PUBLIC).
+          psql -v ON_ERROR_STOP=1 -c "GRANT CREATE ON SCHEMA public TO migrator" \
+            -c "ALTER ROLE migrator PASSWORD 'migrator'" -c "ALTER ROLE app_login PASSWORD 'app'"
+          npm run build -w apps/api
+          MIGRATION_DATABASE_URL=postgres://migrator:migrator@localhost:5432/billing node apps/api/dist/db/migrate.js
+          psql -v ON_ERROR_STOP=1 -c "GRANT app_rw TO app_login"
+
+      - name: Start API
+        run: |
+          node apps/api/dist/src/main.js > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:3010/health/ready && exit 0; sleep 1; done
+          cat api.log; exit 1
+        env:
+          NODE_ENV: development
+          PORT: '3010'
+          TENANT_ID: 00000000-0000-7000-8000-000000000001
+          DATABASE_URL: postgres://app_login:app@localhost:5432/billing
+          AUTH_ISSUER: http://e2e.local/realms/ci
+          AUTH_AUDIENCE: cfp-api
+          AUTH_DEV_SHARED_SECRET: ci-only-dev-secret-0123456789abcdefghij
+
+      - name: Playwright
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            api.log

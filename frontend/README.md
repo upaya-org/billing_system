@@ -25,8 +25,22 @@ The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY
 | `npm run preview` | Serve the production build |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | ESLint, including the security rules below |
-| `npm test` | Vitest unit tests (money, dates, errors, journal lines) |
+| `npm test` | Vitest unit tests (money, dates, journal lines) and component tests in jsdom (account form, journal form, idle timeout) |
 | `npm run check` | typecheck + lint + test; run before every commit |
+| `npm run e2e` | Playwright end-to-end tests in `e2e/` against a running API (below) |
+
+### End-to-end tests
+
+`e2e/` drives the real app against the real API: one journal drafted, issued and found in the trial balance, and every screen opened at desktop and phone size with no console error and no failed API call. CI runs it on every pull request (`.github/workflows/e2e.yml`) on a fresh PostgreSQL.
+
+Locally, start the API against a **fresh, throwaway** database (never a shared one: the tests write to the ledger) with `AUTH_DEV_SHARED_SECRET` and `AUTH_ISSUER` set, then:
+
+```bash
+npx playwright install chromium   # once
+E2E_API_URL=http://localhost:3010 E2E_DEV_SECRET="$AUTH_DEV_SHARED_SECRET" E2E_ISSUER="$AUTH_ISSUER" npm run e2e
+```
+
+`e2e/global-setup.ts` mints a token with `scripts/dev-token.mjs` and, when the books do not exist yet, seeds them through the API: company, base chart, a segment, branch `KTM`, this year's fiscal year and journal and contra number series. `E2E_TENANT_ID` defaults to the `.env.example` tenant.
 
 ### Signing in during development
 
