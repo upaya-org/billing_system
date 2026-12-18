@@ -68,6 +68,14 @@ async function main(): Promise<void> {
       }
     }
 
+    // Login roles from bootstrap.sql get their group roles here, so no one has to run the
+    // grants by hand. migrator created the group roles, so it may grant them (PostgreSQL 16+).
+    await client.query(`
+      DO $$ BEGIN
+        IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_login') THEN GRANT app_rw TO app_login; END IF;
+        IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'report_login') THEN GRANT report_ro TO report_login; END IF;
+      END $$;`);
+
     // The app and the ledger functions enqueue jobs; the worker (app role) runs them.
     // Graphile Worker turns row-level security on for its own tables (so only their
     // owner can use them). The application is deliberately not that owner, so it gets

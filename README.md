@@ -14,7 +14,7 @@ This repository holds the design documents and the first code: the **core ledger
 | `frontend/` | The web app (React + TypeScript + Vite), a client of `apps/api`. See [frontend/README.md](frontend/README.md) and [frontend/PROGRESS.md](frontend/PROGRESS.md) |
 | `apps/api/src/worker.ts` | Background jobs (balance roll-up, partitions, integrity check, outbox) on Graphile Worker |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | OpenAPI spec for the ledger endpoints |
-| `apps/api/Dockerfile`, [`docker-compose.yml`](docker-compose.yml) | Backend image and Compose deployment (api, worker, on-demand migrate) |
+| `apps/api/Dockerfile`, [`docker-compose.yml`](docker-compose.yml), [`docs/deploy-staging.md`](docs/deploy-staging.md) | Backend image, Compose deployment (api, worker, on-demand migrate) and the staging runbook |
 
 To set up, run, check and deploy the backend and frontend, see [Setup and run](#setup-and-run) below.
 
@@ -124,7 +124,7 @@ nvm use 24          # or any Node 24 on PATH
 
 ### 1. Database (once per database)
 
-1. As a PostgreSQL superuser, run [`apps/api/db/bootstrap.sql`](apps/api/db/bootstrap.sql) on the new database. It creates the `migrator`, `app_login` and `report_login` roles and the extensions. Then give the logins passwords (`ALTER ROLE migrator PASSWORD '...'`) and run the `GRANT app_rw TO app_login` line at its end once the migrations have created `app_rw`.
+1. As a PostgreSQL superuser, run [`apps/api/db/bootstrap.sql`](apps/api/db/bootstrap.sql) on the new database. It creates the `migrator`, `app_login` and `report_login` roles and the extensions. Then give the logins passwords (`ALTER ROLE migrator PASSWORD '...'`). The migration runner grants `app_rw` to `app_login` and `report_ro` to `report_login` itself.
 2. Use two different logins: `MIGRATION_DATABASE_URL` is the schema owner (`migrator`); `DATABASE_URL` is the application (`app_login`). Running the API as the schema owner skips the grant model in [security 6.1](docs/security.md).
 
 ### 2. Backend (`apps/api`)
@@ -149,15 +149,15 @@ node -e "console.log(encodeURIComponent(process.argv[1]))" 'your-password'
 
 **Migrations are append-only.** The runner records each file's SHA-256 in `migration.schema_migration` (moved there from `public` automatically on older databases) and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
 
-```
-`
+**Local shortcut only, never on staging or production.** On a personal database where `bootstrap.sql` was not used, one login can be made superuser and owner so migrations run:
+
+```sql
 ALTER ROLE billing_user SUPERUSER;
 ALTER DATABASE billing_db OWNER TO billing_user;
 ALTER ROLE billing_user SET createrole_self_grant = 'set, inherit';
-`
-
-DO THIS BEFORE RUNNING MIGRATION
 ```
+
+An API running as a superuser bypasses the grants and row-level security, so servers use the `bootstrap.sql` roles ([deploy-staging.md](docs/deploy-staging.md), section 2).
 
 `npm run dev -w apps/api` builds with `tsc` and restarts the API when `dist/` changes. It does not use tsx: tsx (esbuild) does not emit the decorator metadata NestJS dependency injection needs.
 
@@ -172,13 +172,13 @@ npm ci
 npm run dev                       # http://localhost:5173, proxies /v1 and /health to the API
 ```
 
-Sign in for development (until the BFF login exists): set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`, restart the API, then make a token and paste it into the login screen:
+Sign in for development without Keycloak: set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`, restart the API, then make a token and paste it into the login screen:
 
 ```bash
 node scripts/dev-token.mjs --secret "<AUTH_DEV_SHARED_SECRET>" --issuer "<AUTH_ISSUER>" --audience cfp-api
 ```
 
-The API refuses dev tokens when `NODE_ENV=production`. Production build: `npm run build` (output in `frontend/dist`, any static host; see [frontend/README.md](frontend/README.md)).
+The API refuses dev tokens when `NODE_ENV=production`. Production build: `npm run build` (output in `frontend/dist`). Servers host it on S3 behind the same CloudFront distribution as the API ([deploy-staging.md](docs/deploy-staging.md), section 6).
 
 ### 4. Checks
 
@@ -200,6 +200,8 @@ Run these before every push or deploy.
 | Image builds | `docker compose build` | `billing-api:latest Built` |
 
 ### 5. Deploy with Docker Compose (backend)
+
+For a server, follow [docs/deploy-staging.md](docs/deploy-staging.md): checklist, database bootstrap, Keycloak client, settings, backend, frontend on S3 and CloudFront, checks and rollback. The summary below is the backend part.
 
 One image (`apps/api/Dockerfile`, Node 24 Alpine, runs as the non-root `node` user) serves the API, the worker and the migration runner. [`docker-compose.yml`](docker-compose.yml) reads `apps/api/.env` and does not include a database: point `DATABASE_URL` at your PostgreSQL server.
 

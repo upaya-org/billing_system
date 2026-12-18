@@ -382,6 +382,6 @@ These are known gaps. Close them when the screen is next worked on, or when the 
 | 4.1 | No "More" menu; the journal draft header can show up to five actions | Build the menu when a header needs it often |
 | 4.3, data table | No sortable columns or 25/50/100 page sizes; lists use keyset paging with "Load more" (100 rows), and the name column does not stay in view while scrolling sideways | The API pages with cursors and sorts on the server; sorting needs API support |
 | 4.3, KPI card | KPI cards on the dashboard do not open the list behind the number (rule 7.10) | Link each tile when the matching filtered list exists |
-| 5, long form | The journal form is one page, not a stepper; drafts are saved by "Save draft", not automatically, and leaving an unsaved form gives no warning (rule 7.8) | Needs a decision on auto-saved journal drafts |
+| 5, long form | The journal form is one page, not a stepper; drafts are saved by "Save draft", not automatically, and moving to another screen inside the app gives no warning; closing or reloading the tab does (rule 7.8) | Needs a decision on auto-saved journal drafts |
 | 6.1, KPI short form | Dashboard figures are in full, not "NPR 24.5 L" | Add with the number format setting |
 | 6.1, empty value | Debit and credit columns leave a zero side blank, which is the accounting convention; other empty values show "–" | Deliberate; confirm with the accountant |

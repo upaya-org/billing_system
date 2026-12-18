@@ -44,7 +44,7 @@ E2E_API_URL=http://localhost:3010 E2E_DEV_SECRET="$AUTH_DEV_SHARED_SECRET" E2E_I
 
 ### Signing in during development
 
-The target design is a backend-for-frontend session (see Auth below), which the API does not have yet. Until it does, use `VITE_AUTH_MODE=dev-token`:
+Servers use the backend-for-frontend session with Keycloak (see Auth below, and `docs/deploy-staging.md`). Locally, without Keycloak, use `VITE_AUTH_MODE=dev-token`:
 
 1. Set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`. The API then accepts HS256 tokens signed with it, outside production only.
 2. Make a token:
