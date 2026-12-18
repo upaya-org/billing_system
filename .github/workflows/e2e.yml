@@ -45,9 +45,7 @@ jobs:
       - name: Database (bootstrap, migrate, grant)
         run: |
           psql -v ON_ERROR_STOP=1 -f apps/api/db/bootstrap.sql
-          # migrate.ts keeps public.schema_migration, which needs CREATE on public (bootstrap revokes it from PUBLIC).
-          psql -v ON_ERROR_STOP=1 -c "GRANT CREATE ON SCHEMA public TO migrator" \
-            -c "ALTER ROLE migrator PASSWORD 'migrator'" -c "ALTER ROLE app_login PASSWORD 'app'"
+          psql -v ON_ERROR_STOP=1 -c "ALTER ROLE migrator PASSWORD 'migrator'" -c "ALTER ROLE app_login PASSWORD 'app'"
           npm run build -w apps/api
           MIGRATION_DATABASE_URL=postgres://migrator:migrator@localhost:5432/billing node apps/api/dist/db/migrate.js
           psql -v ON_ERROR_STOP=1 -c "GRANT app_rw TO app_login"

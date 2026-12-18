@@ -94,7 +94,7 @@ Rules that keep it fast as data grows:
 
 | Rule | Detail |
 |---|---|
-| Runner | Plain numbered SQL files, run in order by the Kysely migrator (PRD 9.1) as role `owner` in the release pipeline. Applied files are recorded with a checksum; an edited applied file fails the pipeline |
+| Runner | Plain numbered SQL files, run in order by the Kysely migrator (PRD 9.1) as role `owner` in the release pipeline. Applied files are recorded with a checksum in `migration.schema_migration` (a schema the migrator owns, so `public` stays closed); an edited applied file fails the pipeline |
 | Naming | `NNNN_short_name.sql`, four digits, never renumbered |
 | Transactions | Each file runs in one transaction, except files whose name ends in `_concurrently.sql`, which run statement by statement (`CREATE INDEX CONCURRENTLY` cannot run inside a transaction) |
 | Lock safety | Every file starts with `SET lock_timeout = '5s'; SET statement_timeout = '15min';`. A migration that cannot get its lock fails fast instead of queuing behind a long report and blocking every posting behind it. **Edge 49** |

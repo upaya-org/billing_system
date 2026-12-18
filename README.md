@@ -147,7 +147,7 @@ node -e "console.log(encodeURIComponent(process.argv[1]))" 'your-password'
 # DATABASE_URL='postgres://app_login:p%40ss%23word%241@db-host:5432/billing'
 ```
 
-**Migrations are append-only.** The runner records each file's SHA-256 in `public.schema_migration` and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
+**Migrations are append-only.** The runner records each file's SHA-256 in `migration.schema_migration` (moved there from `public` automatically on older databases) and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
 
 ```
 `
@@ -194,7 +194,7 @@ Run these before every push or deploy.
 | API reaches the database | `curl localhost:3010/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
 | Database URL parses | `cd apps/api && node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);console.log(u.username,u.host,u.pathname)"` | the right user, host and database print |
 | Database login works | `psql "<DATABASE_URL>" -c "select current_user"` | the expected login prints |
-| Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
+| Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from migration.schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
 | Ledger is consistent | as the app, with `app.tenant_id` set: `select * from ledger.invariant_violations()` | no rows |
 | Compose file is valid | `docker compose config --services` | `api` and `worker` |
 | Image builds | `docker compose build` | `billing-api:latest Built` |
