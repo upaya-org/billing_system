@@ -7,7 +7,7 @@ import { defineConfig, loadEnv } from 'vite';
 // exactly as it will be behind the load balancer in production.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
-  const target = env.VITE_API_PROXY_TARGET || 'http://localhost:3000';
+  const target = env.VITE_API_PROXY_TARGET || 'http://localhost:3010';
   const proxy = { target, changeOrigin: false, secure: false };
   return {
     plugins: [react()],
@@ -27,6 +27,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    test: { environment: 'node', include: ['src/**/*.test.ts'] },
+    test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
   };
 });

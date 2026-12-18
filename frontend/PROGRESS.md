@@ -2,31 +2,38 @@
 
 What the web app does today, what is left, and what is blocked on someone else. Update this file in the same change as the code.
 
-Last updated: 16 Dec 2026.
+Last updated: 17 Dec 2026.
 
 ## Status in one paragraph
 
-The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.openapi.yaml`) offers today: books set-up, chart of accounts, sub-ledgers, account roles, fiscal years and period close, numbering series, manual journals and contras, voucher list, detail and reversal, trial balance, account statement, sub-ledger report and the integrity check. Sales, Purchases, Cash and bank, Tax and Administration have no API yet, so they have no screens. Sign-in works in development with a signed test token; the production sign-in (backend-for-frontend) needs API work first.
+The web app covers every endpoint the API (`apps/api`, `docs/api/ledger.openapi.yaml`, `docs/api/README.md`) offers today: books set-up, chart of accounts, sub-ledgers, account roles, fiscal years, period close, opening balances and year-end close, numbering series, journals as documents with maker-checker approval and templates, posted vouchers and reversal, the dashboard, all ledger reports (profit and loss, balance sheet, cash flow, day book, cash and bank books, trial balance, account statement, sub-ledger report, integrity), and Setup and Administration on the Configuration API (company, masters, approval rules, roles, role assignments). Sales, Purchases, Cash and bank and Tax have no API yet, so they have no screens. Sign-in works in development with a signed test token and in production through the backend-for-frontend.
 
 ## Checks
 
-- `npm run check` (typecheck, lint, 8 unit tests) passes.
+- `npm run check` (typecheck, lint, 25 unit and component tests) passes.
+- `npm run e2e` (Playwright, `e2e/`) passes against the real API on a fresh PostgreSQL 17 database: journal drafted, issued and seen in the trial balance; every fixed-path screen at 1360px and phone size with no console error and no failed API call. Runs in CI (`.github/workflows/e2e.yml`).
 - `npm run build` passes: one chunk per screen, 288 kB vendor chunk (94 kB gzip).
-- Smoke test on 16 Dec 2026: every screen and the main flows (sign in, post a journal with a sub-ledger line, reverse, soft close, edit an account, map a role, number preview, all three reports, sign out) ran in headless Chromium against a mock of the ledger API. No console errors and no runtime errors. The requests matched the API contract (Idempotency-Key on every create, `rowVersion` plus only changed fields on PATCH, amounts as strings). It has **not** been run against the real API and database yet; see "Next".
+- Smoke test on 16 Dec 2026: every screen and the main flows (sign in, post a journal with a sub-ledger line, reverse, soft close, edit an account, map a role, number preview, all three reports, sign out) ran in headless Chromium against a mock of the ledger API. No console errors and no runtime errors. The requests matched the API contract (Idempotency-Key on every create, `rowVersion` plus only changed fields on PATCH, amounts as strings). - Run against the real API and a fresh database on 17 Dec 2026 (API under `npm run dev`, headless Chromium, 1360px and 390px): maker drafts a journal and submits it, checker approves it from Approvals and it posts; template saved from a journal and used to start another; company profile created and edited; a branch added and renamed, then offered in the journal form; every report, the dashboard, roles and permissions, role assignments, periods with year-end close, opening balances. No console errors, no failed requests.
 
 ## Done
+
+**17 Dec 2026, tests and cross-tab idle.** Playwright suite in `e2e/` seeded through the API, run in CI against a fresh database. Component tests (Vitest + Testing Library + jsdom) for the account form and journal form. Idle sign-out shares activity across tabs over a `BroadcastChannel`: work in one tab keeps every tab alive, and "Stay signed in" in one tab clears the warning in all.
+
+**17 Dec 2026, wired to the new API.** Journals are documents now: `/journals/new` saves a draft (`POST`/`PUT /v1/documents/journals`), and the draft's page submits, withdraws, discards or issues it; "Journal drafts" lists them, "Approvals" is the checker's queue (approve, or reject with a reason; the final approval posts). "Start from template" and "Save lines as template" on the journal form, plus a templates list. Opening balances (`/periods/opening-balances`) and "Close the year" on Periods. The dashboard shows cash, bank, receivables, payables, revenue, profit and tax due, with a branch filter and a note when account roles are not mapped. One page per report: profit and loss, balance sheet, cash flow, day book, cash book, bank book (CSV and print). Setup > Company and Setup > Masters (17 masters on one spec-driven list and form, `features/configuration/masterSpecs.ts`); Administration > Roles and permissions, Role assignments (with data scope), Approval rules. In bff mode the idle sign-out uses the server's idle window and keeps the server session alive while the user is active.
+
+**17 Dec 2026, Upaya branding.** The whole UI follows the Upaya Brand & Visual Style Guide, written up in [docs/ui_guidelines.md](../docs/ui_guidelines.md): brand tokens in `styles.css`, Montserrat (self-hosted), the vector logo traced from the guide (`components/Brand.tsx`), brand-blue sidebar, orange heading bars, sign-in and set-up screens on a branded split layout, print letterhead, favicon and tab title "Upaya Billing". New shared components (`Button`, `ButtonLink`, `Card`, `StatTile`, `Table`, `Alert`, `LoadMore`, `Logo`, `BrandPattern`, `AuthShell`) replace hand-written markup in every screen. Checked with screenshots of each main screen against a mocked API, desktop and mobile.
 
 | Area | Screen | API | Notes |
 |---|---|---|---|
 | Platform | App shell, menu, lazy routes, error boundaries | - | Menu groups follow `docs/menu-structure.md`; items hidden without the view permission |
 | Platform | API client | all | Timeout 30 s, abort, correlation id per request, problem+json mapped to `ApiError`, 401 ends the session |
-| Platform | Auth | API guard | dev-token mode working; `none` mode (dev only, needs API `AUTH_DISABLED=true`) skips sign-in; bff mode written against a proposed contract (below) |
-| Platform | Idle sign-out | - | 30 min default, warning 60 s before |
+| Platform | Auth | API guard | dev-token mode working; `none` mode (dev only, needs API `AUTH_DISABLED=true`) skips sign-in; bff mode on `/bff/*` |
+| Platform | Idle sign-out | `/bff/session` | 30 min default (bff: the server's idle window), warning 60 s before, keep-alive while active |
 | Platform | Shared masters cache | book, reference, groups, accounts, sub-ledger types | `ReferenceProvider` |
 | Setup | Open the books | `POST /setup`, `GET /book` | Shown automatically when the book does not exist (404) |
-| Home | Dashboard | `GET /periods` | Book, current period state, active accounts, quick actions |
+| Home | Dashboard | `GET /dashboard`, `GET /periods` | Cash, bank, receivables, payables, revenue, profit, tax due, cash and bank accounts, current period; branch filter |
 | Accounting | Journal vouchers list | `GET /vouchers` | Date range, type, branch, segment; keyset "Load more" |
-| Accounting | New journal / contra | `POST /journals` | Debit and credit columns, live totals with decimal.js, sub-ledger search, dimensions (segment-tied values filtered), client checks matching the API, server field errors mapped to rows, unsaved-work warning |
+| Accounting | New journal / contra | `POST`/`PUT /v1/documents/journals` | Saved as a draft; templates; Debit and credit columns, live totals with decimal.js, sub-ledger search, dimensions (segment-tied values filtered), client checks matching the API, server field errors mapped to rows, unsaved-work warning |
 | Accounting | Voucher detail | `GET /vouchers/{id}` | Lines, dimensions, reversal links, print |
 | Accounting | Reverse | `POST /vouchers/{id}/reverse` | Ledger-owned types only, reason required |
 | Accounting | Periods and close | fiscal years, periods, state, history | Any start and end date; periods split monthly from the start day, each end editable (Bikram Sambat boundaries), sent as explicit periods. Soft close, reopen, hard close, reopen with reason; buttons per permission |
@@ -38,36 +45,26 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 | Setup | Account roles | `GET/PUT /account-roles` | Control roles only offer accounts of the matching sub-ledger type |
 | Setup | Sub-ledgers and types | list, create, edit | Keyset paged, search |
 | Setup | Numbering series | list, create, edit, preview | Pattern checked like the API |
-| Setup | Branches, segments, dimensions | `GET /reference` | Read-only (owned by Configuration) |
+| Setup | Ledger reference data | `GET /reference` | Read-only view of the ledger's copies; edited under Setup > Masters |
 
 ## Next (frontend work that can start now)
 
-1. **Run against the real API.** Start `apps/api` with a database and `AUTH_DEV_SHARED_SECRET`, open the books, and go through every screen. Fix any gap between the mock and the API.
-2. **End-to-end tests.** Turn the smoke script into a Playwright suite in `frontend/e2e/` that runs against the real API in CI.
-3. **Component tests** for the journal form and account form (Vitest + Testing Library + jsdom).
-4. **Number format setting** (menu: Setup > Company > Number format). `formatAmount` uses 1,234,567.89 grouping only; Nepal uses lakh grouping (12,34,567.89). Add when the setting exists in the API.
-5. **User preferences** (date display, language) from the user menu, once the API stores them.
-6. **Idle timeout across tabs.** Activity in one tab does not yet keep other tabs alive (use `BroadcastChannel`).
-7. **Error tracking.** `ErrorBoundary` logs to the console only; send to the tracker once one is chosen.
-8. **Virtualised grid** (PRD 9 names one). Lists are paged 100 rows at a time, which keeps the DOM small, so it is not needed yet. Add it when a screen must show thousands of rows at once (for example a full general ledger export view).
-9. **Bikram Sambat dates** with the Nepal pack (phase 3): display only, from `cfg.calendar_month`.
-10. **Translations** (Sinhala, Tamil, Nepali UI text) if the UI itself must be translated; the PRD names templates and output, not UI text. Ask product.
+1. **Number format setting** (menu: Setup > Company > Number format). `formatAmount` uses 1,234,567.89 grouping only; Nepal uses lakh grouping (12,34,567.89). Add when the setting exists in the API.
+2. **User preferences** (date display, language) from the user menu, once the API stores them.
+3. **Error tracking.** `ErrorBoundary` logs to the console only; send to the tracker once one is chosen.
+4. **Virtualised grid** (PRD 9 names one). Lists are paged 100 rows at a time, which keeps the DOM small, so it is not needed yet. Add it when a screen must show thousands of rows at once (for example a full general ledger export view).
+5. **More end-to-end flows**: maker-checker with two tokens (draft, submit, approve as a second user), reversal, period close. The suite has one posting flow plus the screen sweep today.
+6. **Bikram Sambat dates** with the Nepal pack (phase 3): display only, from `cfg.calendar_month`.
+7. **Translations** (Sinhala, Tamil, Nepali UI text) if the UI itself must be translated; the PRD names templates and output, not UI text. Ask product.
 
-## Blocked on the API
+## Still blocked on the API
 
-| Needed | For | Proposed contract |
-|---|---|---|
-| BFF session endpoints (security 2.3) | Production sign-in | `GET /bff/session` returns `{ user: { id, name }, permissions: string[], csrfToken, expiresAt? }` or 401; `GET /bff/login?returnTo=` redirects to Keycloak (Authorization Code + PKCE); `POST /bff/logout` returns 204. Writes send `X-CSRF-Token`. Implemented in `src/auth/session.ts`; change it there if the API picks another shape |
-| Current user's display name and scope | Header, data scope filters | Part of `/bff/session` |
-| Draft, submit and approve for journals (Documents module) | Maker-checker, "My tasks: approvals" | The form posts directly today, as the API does |
-| Journal templates | FR-JV-1 | No endpoint |
-| Year-end close, opening balances | FR-PC, onboarding | Voucher types exist; no user-facing endpoint |
-| Balances by account role (cash, receivables, payables, revenue, tax due) | Dashboard tiles (FR-DB-1, G3) | A dashboard summary endpoint |
-| Profit and loss, balance sheet, cash flow, day book, cash and bank books | Reports menu | Trial balance exists; the others do not |
-| Configuration module (company, branches, hierarchy, dimensions, services, tax codes, bill terms, payment modes, reason codes, templates, approval rules) | Setup menu | Branches, segments and dimensions are read-only until then |
-| Parties (customers, vendors) | Sales > Customers, Purchases > Vendors | Customer and vendor sub-ledgers can be created on the Sub-ledgers screen meanwhile |
-| Sales, Purchases, Treasury, Tax, Recon modules | Their menus | - |
-| IAM (users, roles, sessions) and audit log | Administration menu | - |
+| Needed | For |
+|---|---|
+| Parties (customers, vendors) | Sales > Customers, Purchases > Vendors. Customer and vendor sub-ledgers can be created on the Sub-ledgers screen meanwhile |
+| Sales, Purchases, Treasury, Tax, Recon modules | Their menus |
+| Sessions list, audit log, step-up MFA | Administration menu |
+| Principal display names before first sign-in | Role assignments lists people only after they have signed in once |
 
 ## Hosting notes for whoever deploys `dist/`
 
@@ -81,7 +78,8 @@ The web app covers every endpoint the ledger API (`apps/api`, `docs/api/ledger.o
 | Decision | Why |
 |---|---|
 | No data-fetching or state library | Three small hooks (`useAsync`, `useCursorList`, `useMutation`) and one context cover every screen; fewer dependencies to patch |
-| No UI component library | Native `<dialog>`, `<select>` and `<input type="date">` give accessibility for free; one stylesheet |
+| No UI component library | Native `<dialog>`, `<select>` and `<input type="date">` give accessibility for free; one stylesheet. Our own thin components (`components/`) carry the brand |
+| Montserrat from `@fontsource-variable/montserrat` | Brand typeface, self-hosted so the CSP (`default-src 'self'`) holds; one variable file per script subset |
 | No client-side form schema library | The API validates and returns field paths; the UI repeats only the checks users hit most (amounts, balance, dates, patterns) |
 | Pages lazy-loaded, vendor in one chunk | First load stays small; vendor rarely changes, so it caches well |
 | Frontend is its own npm project, not in the root workspaces | Keeps the API's dependency tree untouched. Add `"frontend"` to the root `workspaces` later if one lockfile is wanted |

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Button } from './Button';
 
 interface Props {
   children: ReactNode;
@@ -43,12 +44,12 @@ export class ErrorBoundary extends Component<Props, State> {
         <p className="muted">Your data is safe: nothing is saved unless the server confirmed it.</p>
         {import.meta.env.DEV && <pre className="error-detail">{error.message}</pre>}
         <div className="actions">
-          <button type="button" className="btn" onClick={this.reset}>
+          <Button variant="primary" onClick={this.reset}>
             Try again
-          </button>
-          <button type="button" className="btn btn-link" onClick={() => window.location.reload()}>
+          </Button>
+          <Button variant="ghost" onClick={() => window.location.reload()}>
             Reload the page
-          </button>
+          </Button>
         </div>
       </div>
     );

@@ -45,7 +45,7 @@ export function SegmentSelect({ value, onChange, placeholder, ...rest }: SelectP
         .filter((s) => s.active || s.id === value)
         .map((s) => (
           <option key={s.id} value={s.id}>
-            {s.code} · {s.name} ({s.path})
+            {s.code} · {s.name}
           </option>
         ))}
     </select>

@@ -1,4 +1,8 @@
 import { useState, type FormEvent } from 'react';
+import { AuthShell } from '../components/Brand';
+import { Button } from '../components/Button';
+import { Alert } from '../components/Feedback';
+import { Field } from '../components/Field';
 import { env } from '../config/env';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useAuth } from './AuthProvider';
@@ -15,42 +19,26 @@ export function LoginPage() {
   };
 
   return (
-    <main className="login">
-      <div className="card login-card">
-        <h1>Core Finance</h1>
-        {reason && (
-          <p className="alert alert-warning" role="alert">
-            {reason}
-          </p>
-        )}
-        {env.authMode === 'bff' ? (
-          <button type="button" className="btn btn-primary btn-block" onClick={() => signIn()}>
+    <AuthShell title="Sign in" intro="Upaya billing and accounting.">
+      {reason && <Alert tone="warning">{reason}</Alert>}
+      {env.authMode === 'bff' ? (
+        <Button variant="primary" block onClick={() => signIn()}>
+          Sign in
+        </Button>
+      ) : (
+        <form className="form" onSubmit={submit}>
+          <Alert tone="info">
+            Development sign-in. Paste an HS256 token signed with the API&apos;s <code>AUTH_DEV_SHARED_SECRET</code>, with{' '}
+            <code>iss</code> and <code>aud</code> matching the API and the permissions as realm roles. See frontend/README.md.
+          </Alert>
+          <Field label="Access token">
+            <textarea value={token} onChange={(e) => setToken(e.target.value)} rows={6} spellCheck={false} autoComplete="off" required />
+          </Field>
+          <Button type="submit" variant="primary" block>
             Sign in
-          </button>
-        ) : (
-          <form onSubmit={submit}>
-            <p className="muted">
-              Development sign-in. Paste an HS256 token signed with the API&apos;s <code>AUTH_DEV_SHARED_SECRET</code>,
-              with <code>iss</code> and <code>aud</code> matching the API and the permissions as realm roles. See
-              frontend/README.md.
-            </p>
-            <label className="field">
-              <span>Access token</span>
-              <textarea
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                rows={6}
-                spellCheck={false}
-                autoComplete="off"
-                required
-              />
-            </label>
-            <button type="submit" className="btn btn-primary btn-block">
-              Sign in
-            </button>
-          </form>
-        )}
-      </div>
-    </main>
+          </Button>
+        </form>
+      )}
+    </AuthShell>
   );
 }

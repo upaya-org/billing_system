@@ -16,7 +16,7 @@ cp .env.example .env.local
 npm run dev             # http://localhost:5173
 ```
 
-The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY_TARGET` (default `http://localhost:3000`). Start the API as the root README says (`npm run start -w apps/api` after build and migrate).
+The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY_TARGET` (default `http://localhost:3010`). Start the API as the root README says (`npm run start -w apps/api` after build and migrate).
 
 | Script | What it does |
 |---|---|
@@ -25,8 +25,22 @@ The dev server proxies `/v1`, `/health` and `/bff` to the API at `VITE_API_PROXY
 | `npm run preview` | Serve the production build |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | ESLint, including the security rules below |
-| `npm test` | Vitest unit tests (money, dates, errors, journal lines) |
+| `npm test` | Vitest unit tests (money, dates, journal lines) and component tests in jsdom (account form, journal form, idle timeout) |
 | `npm run check` | typecheck + lint + test; run before every commit |
+| `npm run e2e` | Playwright end-to-end tests in `e2e/` against a running API (below) |
+
+### End-to-end tests
+
+`e2e/` drives the real app against the real API: one journal drafted, issued and found in the trial balance, and every screen opened at desktop and phone size with no console error and no failed API call. CI runs it on every pull request (`.github/workflows/e2e.yml`) on a fresh PostgreSQL.
+
+Locally, start the API against a **fresh, throwaway** database (never a shared one: the tests write to the ledger) with `AUTH_DEV_SHARED_SECRET` and `AUTH_ISSUER` set, then:
+
+```bash
+npx playwright install chromium   # once
+E2E_API_URL=http://localhost:3010 E2E_DEV_SECRET="$AUTH_DEV_SHARED_SECRET" E2E_ISSUER="$AUTH_ISSUER" npm run e2e
+```
+
+`e2e/global-setup.ts` mints a token with `scripts/dev-token.mjs` and, when the books do not exist yet, seeds them through the API: company, base chart, a segment, branch `KTM`, this year's fiscal year and journal and contra number series. `E2E_TENANT_ID` defaults to the `.env.example` tenant.
 
 ### Signing in during development
 
@@ -47,7 +61,7 @@ Production builds ignore `VITE_AUTH_MODE` and always use `bff`.
 ```
 src/
   main.tsx, App.tsx      Providers, auth gate, books gate, lazy routes
-  styles.css             One stylesheet, CSS variables, print styles
+  styles.css             One stylesheet: Upaya brand tokens (CSS variables), all classes, print styles
   config/env.ts          VITE_* settings, read once
   api/
     client.ts            ApiClient class: fetch, timeout, abort, auth headers, idempotency, error mapping
@@ -57,7 +71,8 @@ src/
   auth/                  AuthProvider, session (bff and dev token), permissions, IdleTimeout, guards, login
   hooks/                 useAsync, useMutation, useCursorList, useDebouncedValue, useDocumentTitle
   lib/                   money (decimal.js), dates, csv
-  components/            Layout, ErrorBoundary, Modal, Field, Feedback, Toast, Pickers
+  components/            Brand (Logo, BrandPattern, AuthShell), Button, Surfaces (Card, StatTile, Table), Feedback (PageHeader,
+                         Alert, ErrorAlert, Badge, EmptyState, Spinner, LoadMore), Field, Modal, Toast, Pickers, Layout
   features/<area>/       One folder per menu area; each page is a default export loaded with React.lazy
 ```
 
@@ -81,6 +96,8 @@ Masters that most screens need (book, branches, segments, dimensions, groups, ac
 **Writes.** Creates send an `Idempotency-Key`; edits send only changed fields plus `rowVersion`, and a stale one comes back as `STALE_ROW_VERSION` ("someone else changed this record"). Posted vouchers are read-only; the only action is Reverse (PRD 4.1).
 
 **Permissions.** `useAuth().can(P.X)` hides menu items, buttons and routes the user cannot use. This is convenience only; the API denies by default. Permission names in `auth/permissions.ts` mirror `apps/api/src/modules/ledger/domain/ledger-permissions.ts`.
+
+**Look and feel.** Every screen follows [docs/ui_guidelines.md](../docs/ui_guidelines.md): the Upaya brand (blue `#003D87` for structure, orange `#FF5527` as accent only, Montserrat), built from the shared components, with no hex colours or inline styles in pages.
 
 **Adding a screen.**
 1. Add the endpoint types to `api/types.ts` and a function to `api/ledger.ts` (or a new `api/<module>.ts`).

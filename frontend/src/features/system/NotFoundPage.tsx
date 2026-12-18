@@ -1,14 +1,21 @@
-import { Link } from 'react-router-dom';
+import { ButtonLink } from '../../components/Button';
+import { EmptyState, PageHeader } from '../../components/Feedback';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 
 export default function NotFoundPage() {
   useDocumentTitle('Not found');
   return (
-    <div className="card">
-      <h1>Page not found</h1>
-      <p>
-        This address does not exist. <Link to="/">Go to the dashboard</Link>.
-      </p>
-    </div>
+    <>
+      <PageHeader title="Page not found" />
+      <EmptyState
+        action={
+          <ButtonLink variant="primary" to="/">
+            Go to the dashboard
+          </ButtonLink>
+        }
+      >
+        This address does not exist.
+      </EmptyState>
+    </>
   );
 }

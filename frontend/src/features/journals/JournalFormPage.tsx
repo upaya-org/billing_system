@@ -1,45 +1,86 @@
-import { memo, useCallback, useEffect, useMemo, useReducer, useState, type Dispatch, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ledgerApi } from '../../api/ledger';
-import type { Account, Dimension, PostJournalInput } from '../../api/types';
-import { Field } from '../../components/Field';
-import { ErrorAlert, PageHeader } from '../../components/Feedback';
-import { AccountSelect, BranchSelect, SegmentSelect, SubLedgerSelect } from '../../components/Pickers';
+import { useCallback, useEffect, useMemo, useReducer, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { documentsApi, type JournalDocument, type JournalDraftInput, type JournalTemplate } from '../../api/documents';
+import type { Account } from '../../api/types';
+import { useAuth } from '../../auth/AuthProvider';
+import { P } from '../../auth/permissions';
+import { Button } from '../../components/Button';
+import { Checkbox, Field } from '../../components/Field';
+import { Alert, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Modal } from '../../components/Modal';
+import { BranchSelect, SegmentSelect } from '../../components/Pickers';
+import { Card } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
+import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { isIsoDate, todayIso } from '../../lib/dates';
-import { formatAmount } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
-import { isBlank, linesReducer, newLine, toPostingLines, totals, validateLines, type LineAction, type LineDraft } from './journalLines';
+import { isBlank, linesReducer, newLine, toLineDrafts, toPostingLines, totals, validateLines, type LineDraft, type SavedLine } from './journalLines';
+import { LinesCard } from './LinesCard';
 
-type JournalType = PostJournalInput['type'];
+type JournalType = 'JOURNAL' | 'CONTRA';
 
 /**
- * Manual journal or contra (FR-JV-1, FR-JV-3), posted directly by POST /v1/ledger/journals.
- * Drafts and approval arrive with the Documents module (PROGRESS.md). One branch and one
- * business segment per voucher (FR-GL-4): every line inherits them.
+ * Manual journal or contra (FR-JV-1, FR-JV-3) as a document: saved as a draft
+ * (POST/PUT /v1/documents/journals), then submitted for approval or issued from its page.
+ * One branch and one business segment per voucher (FR-GL-4): every line inherits them.
+ * /journals/new starts a draft; /journals/drafts/:docId/edit changes a Draft or Rejected one.
  */
 export default function JournalFormPage() {
-  useDocumentTitle('New journal voucher');
+  const { docId } = useParams();
+  const existing = useAsync(useCallback((s: AbortSignal) => documentsApi.getJournal(docId!, s), [docId]), Boolean(docId));
+  if (docId && !existing.data) {
+    return existing.error ? <ErrorAlert error={existing.error} onRetry={existing.reload} /> : <Spinner label="Loading the draft…" />;
+  }
+  return <JournalForm key={docId ?? 'new'} doc={existing.data} />;
+}
+
+const editable = (d: JournalDocument) => d.status === 'Draft' || d.status === 'Rejected';
+const savedLines = (d: JournalDocument): SavedLine[] =>
+  d.lines.map((l) => ({ accountId: l.account.id, subLedger: l.subLedger, side: l.side, amount: l.amount, narration: l.narration, dimensionValueIds: l.dimensionValueIds }));
+
+function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
+  const title = doc ? 'Edit journal draft' : 'New journal voucher';
+  useDocumentTitle(title);
   const navigate = useNavigate();
   const notify = useToast();
+  const { can } = useAuth();
   const { accountById, branchById, reference, scale } = useReference();
+  const dimensionOf = useCallback(
+    (valueId: string) => reference.dimensions.find((d) => d.values.some((v) => v.id === valueId))?.id,
+    [reference.dimensions],
+  );
 
-  const [type, setType] = useState<JournalType>('JOURNAL');
-  const [postingDate, setPostingDate] = useState(todayIso());
-  const [branchId, setBranchId] = useState('');
-  const [segmentId, setSegmentId] = useState('');
-  const [narration, setNarration] = useState('');
-  const [externalReference, setExternalReference] = useState('');
-  const [lines, dispatch] = useReducer(linesReducer, undefined, () => [newLine(), newLine()]);
+  const [type, setType] = useState<JournalType>(doc?.type ?? 'JOURNAL');
+  const [documentDate, setDocumentDate] = useState(doc?.documentDate ?? todayIso());
+  const [branchId, setBranchId] = useState(doc?.branchId ?? '');
+  const [segmentId, setSegmentId] = useState(doc?.segmentId ?? '');
+  const [narration, setNarration] = useState(doc?.narration ?? '');
+  const [externalReference, setExternalReference] = useState(doc?.externalReference ?? '');
+  const [lines, dispatch] = useReducer(linesReducer, undefined, () =>
+    doc ? toLineDrafts(savedLines(doc), accountById, dimensionOf) : [newLine(), newLine()],
+  );
   const [showErrors, setShowErrors] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   // A branch's default segment pre-fills the segment (PR-2); the user can change it.
   const onBranch = (id: string) => {
     setBranchId(id);
     const fallback = branchById.get(id)?.defaultSegmentId;
     if (fallback && !segmentId) setSegmentId(fallback);
+  };
+
+  // Journal templates (FR-JV-1): the lines, and the segment when the template has one.
+  const templates = useAsync(useCallback((s: AbortSignal) => documentsApi.listTemplates(s), []), !doc && can(P.DocJournalsView));
+  const activeTemplates = (templates.data?.items ?? []).filter((t) => t.active);
+  const startFrom = (templateId: string) => {
+    const t = activeTemplates.find((x) => x.id === templateId);
+    if (!t) return;
+    dispatch({ type: 'load', lines: toLineDrafts(t.lines.map((l) => ({ ...l, subLedger: l.subLedgerId ? { id: l.subLedgerId, code: '', name: 'From template' } : null })), accountById, dimensionOf) });
+    if (t.segmentId) setSegmentId(t.segmentId);
+    if (!narration) setNarration(t.name);
+    setShowErrors(false);
   };
 
   const accountFilter = useCallback(
@@ -61,14 +102,12 @@ export default function JournalFormPage() {
   }, [lines, accountById, scale, dimensions, segmentId]);
   const filled = lines.filter((l) => !isBlank(l));
   const headerErrors = {
-    postingDate: isIsoDate(postingDate) ? undefined : 'Pick a date',
+    documentDate: isIsoDate(documentDate) ? undefined : 'Pick a date',
     branchId: branchId ? undefined : 'Pick a branch',
     segmentId: segmentId ? undefined : 'Pick a business segment',
   };
-  const formErrors = [
-    ...(filled.length < 2 ? ['A voucher needs at least two lines.'] : []),
-    ...(!sum.balanced ? ['Debits and credits must be equal and more than zero.'] : []),
-  ];
+  // A draft may be unbalanced; submitting or issuing it is refused until it balances.
+  const formErrors = filled.length < 2 ? ['A voucher needs at least two lines.'] : [];
   const valid = Object.values(headerErrors).every((e) => !e) && Object.keys(lineErrors).length === 0 && formErrors.length === 0;
   const dirty = filled.length > 0 || narration.trim() !== '';
 
@@ -80,7 +119,13 @@ export default function JournalFormPage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const post = useMutation(useCallback((body: PostJournalInput, key: string) => ledgerApi.postJournal(body, key), []));
+  const save = useMutation(
+    useCallback(
+      (body: JournalDraftInput, key: string) =>
+        doc ? documentsApi.updateJournal(doc.id, { ...body, type: undefined, rowVersion: doc.rowVersion }) : documentsApi.createJournal(body, key),
+      [doc],
+    ),
+  );
   const [sentKeys, setSentKeys] = useState<string[]>([]);
 
   const submit = async (e: FormEvent) => {
@@ -89,48 +134,59 @@ export default function JournalFormPage() {
     if (!valid) return;
     const { keys, lines: postingLines } = toPostingLines(lines, accountById);
     setSentKeys(keys);
-    const posted = await post.run({
+    const saved = await save.run({
       type,
-      postingDate,
+      documentDate,
       branchId,
       segmentId,
       narration: narration.trim() || null,
       externalReference: externalReference.trim() || null,
       lines: postingLines,
     });
-    if (posted) {
-      notify(`Voucher ${posted.number} posted.`);
-      navigate(`/journals/${posted.voucherId}`, { replace: true });
+    if (saved) {
+      notify('Draft saved.');
+      navigate(`/journals/drafts/${saved.id}`, { replace: true });
     }
   };
 
   // Server field errors such as "lines.2.amount" mapped back to the row that was sent as line 2.
   const serverLineErrors = useMemo(() => {
     const out: Record<string, string> = {};
-    for (const [path, message] of Object.entries(post.error?.fieldErrors ?? {})) {
+    for (const [path, message] of Object.entries(save.error?.fieldErrors ?? {})) {
       const m = /^lines\.(\d+)/.exec(path);
       const key = m ? sentKeys[Number(m[1])] : undefined;
       if (key && !out[key]) out[key] = message;
     }
     return out;
-  }, [post.error, sentKeys]);
+  }, [save.error, sentKeys]);
+
+  if (doc && !editable(doc)) {
+    return (
+      <>
+        <PageHeader title={title} />
+        <Alert tone="warning">
+          This journal is {doc.status} and can no longer be edited. <Link to={`/journals/drafts/${doc.id}`}>Open it</Link>.
+        </Alert>
+      </>
+    );
+  }
 
   return (
     <>
-      <PageHeader title="New journal voucher" actions={<Link to="/journals">Back to vouchers</Link>}>
-        Posts immediately and takes the next number of the branch&apos;s series. A posted voucher cannot be edited; it can only be reversed.
+      <PageHeader title={title} actions={<Link to={doc ? `/journals/drafts/${doc.id}` : '/journals/drafts'}>Back to journal drafts</Link>}>
+        Saves a draft. From the draft you submit it for approval, or issue it when no approval rule applies; issuing posts the voucher.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
-        <section className="card">
+        <Card>
           <div className="grid-3">
             <Field label="Type">
-              <select value={type} onChange={(e) => setType(e.target.value as JournalType)}>
+              <select value={type} disabled={Boolean(doc)} onChange={(e) => setType(e.target.value as JournalType)}>
                 <option value="JOURNAL">Journal</option>
                 <option value="CONTRA">Contra (cash and bank transfer)</option>
               </select>
             </Field>
-            <Field label="Posting date" error={showErrors ? headerErrors.postingDate : undefined}>
-              <input type="date" value={postingDate} required onChange={(e) => setPostingDate(e.target.value)} />
+            <Field label="Document date" error={showErrors ? headerErrors.documentDate : undefined}>
+              <input type="date" value={documentDate} required onChange={(e) => setDocumentDate(e.target.value)} />
             </Field>
             <Field label="External reference">
               <input value={externalReference} maxLength={100} onChange={(e) => setExternalReference(e.target.value)} />
@@ -144,195 +200,113 @@ export default function JournalFormPage() {
             <Field label="Narration">
               <input value={narration} maxLength={1000} onChange={(e) => setNarration(e.target.value)} />
             </Field>
+            {!doc && activeTemplates.length > 0 && (
+              <Field label="Start from template" hint="Replaces the lines below.">
+                <select value="" onChange={(e) => startFrom(e.target.value)}>
+                  <option value="">Choose a template</option>
+                  {activeTemplates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </div>
-        </section>
+        </Card>
 
-        <section className="card">
-          <h2>Lines</h2>
-          <div className="table-wrap">
-            <table className="lines-table">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Account</th>
-                  <th scope="col">Sub-ledger</th>
-                  <th scope="col" className="num">
-                    Debit
-                  </th>
-                  <th scope="col" className="num">
-                    Credit
-                  </th>
-                  <th scope="col">Narration</th>
-                  <th scope="col">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((line, i) => (
-                  <LineRow
-                    key={line.key}
-                    index={i}
-                    line={line}
-                    account={accountById.get(line.accountId)}
-                    accountFilter={accountFilter}
-                    dimensions={dimensions}
-                    segmentId={segmentId}
-                    error={serverLineErrors[line.key] ?? (showErrors ? lineErrors[line.key] : undefined)}
-                    dispatch={dispatch}
-                  />
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="row-total">
-                  <td colSpan={3}>
-                    <button type="button" className="btn btn-small" onClick={() => dispatch({ type: 'add' })}>
-                      Add line
-                    </button>
-                  </td>
-                  <td className="num">{formatAmount(sum.debit, scale)}</td>
-                  <td className="num">{formatAmount(sum.credit, scale)}</td>
-                  <td colSpan={2} className={sum.balanced ? 'good' : 'bad'} aria-live="polite">
-                    {sum.balanced ? 'Balanced' : `Difference ${formatAmount(sum.difference.abs(), scale)}`}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
+        <LinesCard
+          lines={lines}
+          dispatch={dispatch}
+          accountFilter={accountFilter}
+          dimensions={dimensions}
+          segmentId={segmentId}
+          errors={(key) => serverLineErrors[key] ?? (showErrors ? lineErrors[key] : undefined)}
+          sum={sum}
+        />
 
         {showErrors && formErrors.length > 0 && (
-          <div className="alert alert-error" role="alert">
+          <Alert tone="error">
             {formErrors.map((m) => (
               <p key={m}>{m}</p>
             ))}
-          </div>
+          </Alert>
         )}
-        <ErrorAlert error={post.error} />
+        <ErrorAlert error={save.error} />
         <div className="actions sticky-actions">
-          <button type="submit" className="btn btn-primary" disabled={post.pending}>
-            {post.pending ? 'Posting…' : 'Post voucher'}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={post.pending}
+          <Button type="submit" variant="primary" disabled={save.pending}>
+            {save.pending ? 'Saving…' : 'Save draft'}
+          </Button>
+          {can(P.TemplatesManage) && (
+            <Button disabled={filled.length === 0} onClick={() => setSavingTemplate(true)}>
+              Save lines as template
+            </Button>
+          )}
+          <Button
+            disabled={save.pending}
             onClick={() => {
               dispatch({ type: 'reset' });
               setShowErrors(false);
-              post.reset();
+              save.reset();
             }}
           >
             Clear lines
-          </button>
+          </Button>
         </div>
       </form>
+      <Modal open={savingTemplate} title="Save lines as template" onClose={() => setSavingTemplate(false)}>
+        <TemplateForm
+          lines={lines}
+          segmentId={segmentId}
+          onDone={(t) => {
+            setSavingTemplate(false);
+            if (t) notify(`Template ${t.name} saved.`);
+          }}
+        />
+      </Modal>
     </>
   );
 }
 
-interface LineRowProps {
-  index: number;
-  line: LineDraft;
-  account: Account | undefined;
-  accountFilter: (a: Account) => boolean;
-  dimensions: Dimension[];
-  segmentId: string;
-  error: string | undefined;
-  dispatch: Dispatch<LineAction>;
-}
-
-/** Memoised: typing in one line re-renders that line only, which keeps long vouchers fast. */
-const LineRow = memo(function LineRow({ index, line, account, accountFilter, dimensions, segmentId, error, dispatch }: LineRowProps) {
-  const update = (patch: Partial<Omit<LineDraft, 'key'>>) => dispatch({ type: 'update', key: line.key, patch });
-  const n = index + 1;
+/** Saves the current lines as a template. Amounts are kept; blank them to type them each time. */
+function TemplateForm({ lines, segmentId, onDone }: { lines: LineDraft[]; segmentId: string; onDone: (t?: JournalTemplate) => void }) {
+  const { accountById } = useReference();
+  const [name, setName] = useState('');
+  const [keepSegment, setKeepSegment] = useState(Boolean(segmentId));
+  const [keepAmounts, setKeepAmounts] = useState(false);
+  const create = useMutation(
+    useCallback((body: Parameters<typeof documentsApi.createTemplate>[0], key: string) => documentsApi.createTemplate(body, key), []),
+  );
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const posting = toPostingLines(lines.filter((l) => l.accountId), accountById).lines;
+    const t = await create.run({
+      name: name.trim(),
+      segmentId: keepSegment && segmentId ? segmentId : null,
+      lines: posting.map((l) => ({
+        accountId: l.accountId,
+        subLedgerId: l.subLedgerId ?? null,
+        side: l.side,
+        amount: keepAmounts && l.amount ? l.amount : null,
+        narration: l.narration ?? null,
+        dimensionValueIds: l.dimensionValueIds ?? [],
+      })),
+    });
+    if (t) onDone(t);
+  };
   return (
-    <>
-      <tr className={error ? 'row-invalid' : undefined}>
-        <td>{n}</td>
-        <td>
-          <AccountSelect
-            value={line.accountId}
-            filter={accountFilter}
-            aria-label={`Line ${n} account`}
-            onChange={(accountId) => update({ accountId, subLedger: null })}
-          />
-        </td>
-        <td>
-          {account?.subLedgerTypeId ? (
-            <SubLedgerSelect
-              typeId={account.subLedgerTypeId}
-              value={line.subLedger}
-              aria-label={`Line ${n} sub-ledger`}
-              onChange={(subLedger) => update({ subLedger })}
-            />
-          ) : (
-            <span className="muted small">None</span>
-          )}
-        </td>
-        <td className="num">
-          <input
-            inputMode="decimal"
-            className="amount"
-            value={line.debit}
-            aria-label={`Line ${n} debit`}
-            onChange={(e) => update({ debit: e.target.value, ...(e.target.value ? { credit: '' } : {}) })}
-          />
-        </td>
-        <td className="num">
-          <input
-            inputMode="decimal"
-            className="amount"
-            value={line.credit}
-            aria-label={`Line ${n} credit`}
-            onChange={(e) => update({ credit: e.target.value, ...(e.target.value ? { debit: '' } : {}) })}
-          />
-        </td>
-        <td>
-          <input value={line.narration} maxLength={500} aria-label={`Line ${n} narration`} onChange={(e) => update({ narration: e.target.value })} />
-        </td>
-        <td>
-          <button type="button" className="btn btn-icon" aria-label={`Remove line ${n}`} onClick={() => dispatch({ type: 'remove', key: line.key })}>
-            ×
-          </button>
-        </td>
-      </tr>
-      {dimensions.length > 0 && (
-        <tr className="row-dimensions">
-          <td />
-          <td colSpan={6}>
-            <div className="dimension-pickers">
-              {dimensions.map((d) => (
-                <label key={d.id} className="inline-field">
-                  <span>{d.name}</span>
-                  <select
-                    value={line.dimensions[d.id] ?? ''}
-                    onChange={(e) => update({ dimensions: { ...line.dimensions, [d.id]: e.target.value } })}
-                  >
-                    <option value="">None</option>
-                    {d.values
-                      // Segment-tied values only from this voucher's segment (FR-GL-7).
-                      .filter((v) => (v.active && (!d.tiedToSegment || v.segmentId === segmentId)) || v.id === line.dimensions[d.id])
-                      .map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.code} · {v.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-          </td>
-        </tr>
-      )}
-      {error && (
-        <tr className="row-error">
-          <td />
-          <td colSpan={6} role="alert">
-            {error}
-          </td>
-        </tr>
-      )}
-    </>
+    <form className="form" onSubmit={submit}>
+      <Field label="Template name" error={create.error?.fieldErrors?.name}>
+        <input value={name} maxLength={200} required autoFocus onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Checkbox label="Keep the amounts (otherwise they are typed each time)" checked={keepAmounts} onChange={setKeepAmounts} />
+      {segmentId && <Checkbox label="Keep the business segment" checked={keepSegment} onChange={setKeepSegment} />}
+      <ErrorAlert error={create.error} />
+      <div className="actions">
+        <Button type="submit" variant="primary" disabled={create.pending || !name.trim()}>
+          {create.pending ? 'Saving…' : 'Save template'}
+        </Button>
+      </div>
+    </form>
   );
-});
+}

@@ -3,8 +3,10 @@ import { ledgerApi } from '../../api/ledger';
 import { ACCOUNT_ROLES, type Account, type AccountRoleCode } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { Button } from '../../components/Button';
 import { ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { AccountSelect } from '../../components/Pickers';
+import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -56,65 +58,62 @@ export default function AccountRolesPage() {
       <ErrorAlert error={roles.error} onRetry={roles.reload} />
       <ErrorAlert error={save.error} />
       {roles.data && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Role</th>
-                <th scope="col">Account</th>
-                {can(P.ChartManage) && (
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {ACCOUNT_ROLES.map((role) => {
-                const typeId = typeIdFor(role);
-                const filter = typeId ? (a: Account) => a.subLedgerTypeId === typeId : undefined;
-                return (
-                  <tr key={role}>
-                    <td>{label(role)}</td>
-                    <td>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Role</th>
+              <th scope="col">Account</th>
+              {can(P.ChartManage) && (
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {ACCOUNT_ROLES.map((role) => {
+              const typeId = typeIdFor(role);
+              const filter = typeId ? (a: Account) => a.subLedgerTypeId === typeId : undefined;
+              return (
+                <tr key={role}>
+                  <td>{label(role)}</td>
+                  <td>
+                    {editing === role ? (
+                      <AccountSelect value={choice} onChange={setChoice} filter={filter} aria-label={`Account for ${label(role)}`} />
+                    ) : (
+                      labels.account(mapped.get(role)) || <span className="muted">Not mapped</span>
+                    )}
+                  </td>
+                  {can(P.ChartManage) && (
+                    <td className="row-actions">
                       {editing === role ? (
-                        <AccountSelect value={choice} onChange={setChoice} filter={filter} aria-label={`Account for ${label(role)}`} />
+                        <>
+                          <Button variant="primary" size="sm" disabled={!choice || save.pending} onClick={() => commit(role)}>
+                            Save
+                          </Button>
+                          <Button size="sm" onClick={() => setEditing(null)}>
+                            Cancel
+                          </Button>
+                        </>
                       ) : (
-                        labels.account(mapped.get(role)) || <span className="muted">Not mapped</span>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            save.reset();
+                            setChoice(mapped.get(role) ?? '');
+                            setEditing(role);
+                          }}
+                        >
+                          Change
+                        </Button>
                       )}
                     </td>
-                    {can(P.ChartManage) && (
-                      <td className="row-actions">
-                        {editing === role ? (
-                          <>
-                            <button type="button" className="btn btn-small btn-primary" disabled={!choice || save.pending} onClick={() => commit(role)}>
-                              Save
-                            </button>
-                            <button type="button" className="btn btn-small" onClick={() => setEditing(null)}>
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => {
-                              save.reset();
-                              setChoice(mapped.get(role) ?? '');
-                              setEditing(role);
-                            }}
-                          >
-                            Change
-                          </button>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
     </>
   );

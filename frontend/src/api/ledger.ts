@@ -3,7 +3,8 @@ import type {
   Account, AccountBalance, AccountGroup, AccountRoleCode, AccountRoleMapping, AccountStatement, AsOfQuery, Book,
   ChangePeriodStateInput, CreateAccountInput, CreateFiscalYearInput, CreateGroupInput, CreateNumberSeriesInput,
   CreateSubLedgerInput, EntriesQuery, FiscalYear, IntegrityReport, ListAccountsQuery, ListSubLedgersQuery,
-  ListVouchersQuery, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
+  ListVouchersQuery, Dashboard, ScopeQuery, RangeQuery, ProfitAndLoss, BalanceSheet, CashFlow, DayBookEntry, CashBook,
+  OpeningBalancesInput, YearEndResult, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
   ReferenceData, ReverseVoucherInput, SetupBooksInput, SetupBooksResult, SubLedger, SubLedgerBalances, SubLedgerType,
   TrialBalance, TrialBalanceQuery, UpdateAccountInput, UpdateGroupInput, UpdateNumberSeriesInput, UpdateSubLedgerInput,
   Uuid, Voucher, VoucherSummary,
@@ -100,4 +101,24 @@ export const ledgerApi = {
     api.get<AccountStatement>(`${BASE}/accounts/${id(accountId)}/entries`, { query: { ...query }, signal }),
   /** ledger.integrity.view */
   integrity: (signal?: Sig) => api.get<IntegrityReport>(`${BASE}/integrity`, { signal }),
+
+  // Statements (ledger.reports.view) -------------------------------------------------------------
+  dashboard: (query: ScopeQuery & { asOf?: string }, signal?: Sig) => api.get<Dashboard>(`${BASE}/dashboard`, { query: { ...query }, signal }),
+  profitAndLoss: (query: RangeQuery, signal?: Sig) =>
+    api.get<ProfitAndLoss>(`${BASE}/reports/profit-and-loss`, { query: { ...query }, signal }),
+  balanceSheet: (query: ScopeQuery & { asOf: string }, signal?: Sig) =>
+    api.get<BalanceSheet>(`${BASE}/reports/balance-sheet`, { query: { ...query }, signal }),
+  cashFlow: (query: RangeQuery, signal?: Sig) => api.get<CashFlow>(`${BASE}/reports/cash-flow`, { query: { ...query }, signal }),
+  dayBook: (query: RangeQuery & { voucherType?: string; cursor?: string; limit?: number }, signal?: Sig) =>
+    api.get<Page<DayBookEntry>>(`${BASE}/reports/day-book`, { query: { ...query }, signal }),
+  book: (kind: 'cash' | 'bank', query: RangeQuery, signal?: Sig) =>
+    api.get<CashBook>(`${BASE}/reports/${kind}-book`, { query: { ...query }, signal }),
+
+  // Year end ---------------------------------------------------------------------------------------
+  /** ledger.opening_balances.post */
+  postOpeningBalances: (body: OpeningBalancesInput, idempotencyKey: string) =>
+    api.post<PostedVoucher>(`${BASE}/opening-balances`, { body, idempotencyKey }),
+  /** ledger.year_end.close. Safe to repeat. */
+  closeFiscalYear: (fiscalYearId: Uuid, idempotencyKey: string) =>
+    api.post<YearEndResult>(`${BASE}/fiscal-years/${id(fiscalYearId)}/close`, { idempotencyKey }),
 };

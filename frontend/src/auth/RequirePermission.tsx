@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EmptyState, PageHeader } from '../components/Feedback';
 import { useAuth } from './AuthProvider';
 import type { Permission } from './permissions';
 
@@ -7,11 +8,11 @@ export function RequirePermission({ permission, children }: { permission: Permis
   const { can } = useAuth();
   if (can(permission)) return <>{children}</>;
   return (
-    <div className="card">
-      <h1>Not available</h1>
-      <p>
+    <>
+      <PageHeader title="Not available" />
+      <EmptyState>
         This screen needs the <code>{permission}</code> permission. Ask your administrator if you need it.
-      </p>
-    </div>
+      </EmptyState>
+    </>
   );
 }

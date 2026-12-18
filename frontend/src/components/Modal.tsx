@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Button } from './Button';
 
 interface Props {
   open: boolean;
@@ -36,9 +37,9 @@ export function Modal({ open, title, onClose, children, wide }: Props) {
         <>
           <header className="modal-header">
             <h2 id="modal-title">{title}</h2>
-            <button type="button" className="btn btn-icon" aria-label="Close" onClick={onClose}>
+            <Button variant="icon" aria-label="Close" onClick={onClose}>
               ×
-            </button>
+            </Button>
           </header>
           <div className="modal-body">{children}</div>
         </>

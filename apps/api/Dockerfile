@@ -30,5 +30,5 @@ COPY apps/api/db apps/api/db
 COPY --from=build /app/apps/api/dist apps/api/dist
 WORKDIR /app/apps/api
 USER node
-EXPOSE 3000
+EXPOSE 3010
 CMD ["node", "dist/src/main.js"]

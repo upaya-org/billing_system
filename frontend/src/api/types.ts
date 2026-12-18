@@ -456,3 +456,91 @@ export interface ProblemBody {
   details?: unknown;
   correlationId?: string | null;
 }
+
+// --- Statements, dashboard, year end (docs/api/README.md, 17 Dec 2026) ------------------------
+export interface ScopeQuery {
+  branchId?: Uuid;
+  segmentId?: Uuid;
+}
+export interface RangeQuery extends ScopeQuery {
+  from: IsoDate;
+  to: IsoDate;
+}
+export interface Dashboard {
+  asOf: IsoDate;
+  fiscalYear: { code: string; startDate: IsoDate; endDate: IsoDate } | null;
+  cash: Amount;
+  bank: Amount;
+  cashAccounts: { id: Uuid; code: string; name: string; kind: 'Cash' | 'Bank'; balance: Amount }[];
+  receivables: Amount;
+  payables: Amount;
+  revenueYearToDate: Amount;
+  expensesYearToDate: Amount;
+  profitYearToDate: Amount;
+  tax: { payable: Record<string, Amount>; recoverable: Record<string, Amount>; netDue: Amount };
+  unmappedRoles: string[];
+}
+export interface StatementSection {
+  groups: { group: { id: Uuid; code: string; name: string }; accounts: { id: Uuid; code: string; name: string; amount: Amount }[]; total: Amount }[];
+  total: Amount;
+}
+export interface ProfitAndLoss {
+  income: StatementSection;
+  expenses: StatementSection;
+  netProfit: Amount;
+}
+export interface BalanceSheet {
+  assets: StatementSection;
+  liabilities: StatementSection;
+  equity: StatementSection & { unclosedProfitAndLoss: Amount };
+  totalLiabilitiesAndEquity: Amount;
+  balanced: boolean;
+}
+export interface CashFlow {
+  openingCash: Amount;
+  lines: { voucherType: string; name: string; transfer: boolean; inflow: Amount; outflow: Amount; net: Amount }[];
+  totalInflow: Amount;
+  totalOutflow: Amount;
+  netChange: Amount;
+  closingCash: Amount;
+  reconciles: boolean;
+}
+export interface DayBookEntry {
+  id: Uuid;
+  postingDate: IsoDate;
+  number: string;
+  type: string;
+  kind: string;
+  narration: string | null;
+  externalReference: string | null;
+  branchId: Uuid;
+  segmentId: Uuid;
+  source: VoucherSource;
+  total: Amount;
+  lines: { lineNo: number; account: { id: Uuid; code: string; name: string }; subLedgerId: Uuid | null; debit: Amount; credit: Amount; narration: string | null }[];
+}
+export interface BookRow {
+  account: { id: Uuid; code: string; name: string };
+  opening: Amount;
+  receipts: Amount;
+  payments: Amount;
+  closing: Amount;
+}
+export interface CashBook {
+  kind: 'cash' | 'bank';
+  items: BookRow[];
+  totals: Omit<BookRow, 'account'>;
+}
+export interface OpeningBalancesInput {
+  postingDate: IsoDate;
+  branchId: Uuid;
+  segmentId: Uuid;
+  narration?: string | null;
+  lines: PostingLineInput[];
+  balanceToEquity: boolean;
+}
+export interface YearEndResult {
+  fiscalYearId: Uuid;
+  vouchers: { voucherId: Uuid; number: string; branchId: Uuid; segmentId: Uuid; result: Amount }[];
+  result: Amount;
+}

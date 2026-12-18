@@ -30,12 +30,14 @@ If you read only two things, read the [open questions](docs/open-questions.md) (
 |---|---|---|
 | [beta_prd_updated.md](beta_prd_updated.md) | Product requirements: configuration model, functional requirements (FR-n), roles, country packs, non-functional needs, release plan and open questions (OQ-n) | You need to know what the product does and why |
 | [docs/menu-structure.md](docs/menu-structure.md) | The web app's menu, derived from the PRD, with proposed roles, phases, MVP scope, deferred items and gaps (G-n) | You are designing screens, roles or scope |
+| [docs/ui_guidelines.md](docs/ui_guidelines.md) | The Upaya brand applied to the web app: colours, type, logo, layout, components and a checklist for new screens | You are building or changing any screen |
 | [docs/posting-rules.md](docs/posting-rules.md) | Debits and credits for every MVP document type, rounding, segments, ledger roles, withholding and deferral, with questions for the accountant (PR-n) | You need to know what hits the ledger and when |
 | [docs/data-model.md](docs/data-model.md) | Tables, keys and the ledger rules PostgreSQL enforces, the issue transaction, row-level security, conflicts between sources (C-n) and open questions (DM-n) | You are designing the schema or an API that writes documents |
 | [docs/migrations.md](docs/migrations.md) | Design record for the merged migrations (start with its Merge status section): DDL, triggers, issue and void functions, RLS, grants, partitions, the index choice for fast search and fetch, an edge-case register and open questions (MG-n) | You are writing or reviewing the schema, or adding a migration |
 | [docs/security.md](docs/security.md) | Application and infrastructure security: identity, authorization, API, database, encryption, operations, pilot must-haves, and decisions needed (S-n) | You are working on access, hosting, deployment or the TTA |
 | [docs/ledger-engine.md](docs/ledger-engine.md) | How the ledger engine is built: module boundary, posting flow, rules the database enforces, performance, security, decisions taken, extraction plan | You are working on or calling the ledger |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | Ledger REST API (journals, reversal, chart, periods, numbering, balances, trial balance) | You are building a client or another module |
+| [docs/api/README.md](docs/api/README.md) | Endpoints not yet in OpenAPI: browser sign-in (BFF), Configuration, journal documents with approvals, financial statements, books, dashboard, opening balances, year-end close | You are wiring a screen to them |
 | [docs/open-questions.md](docs/open-questions.md) | Every open question from all of the above in one register, grouped by who answers, with priority and recommendation | You want to know what is blocked and on whom |
 
 ### Outside this repository
@@ -132,7 +134,7 @@ cp apps/api/.env.example apps/api/.env     # then fill it in; git ignores .env
 npm ci                                     # from the repository root (npm workspaces)
 npm run build -w apps/api
 npm run migrate -w apps/api                # applies new files in apps/api/db/migrations
-npm run start -w apps/api                  # HTTP API on PORT (default 3000)
+npm run start -w apps/api                  # HTTP API on PORT (default 3010)
 npm run start:worker -w apps/api           # background jobs, in a second terminal
 ```
 
@@ -145,7 +147,7 @@ node -e "console.log(encodeURIComponent(process.argv[1]))" 'your-password'
 # DATABASE_URL='postgres://app_login:p%40ss%23word%241@db-host:5432/billing'
 ```
 
-**Migrations are append-only.** The runner records each file's SHA-256 in `public.schema_migration` and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
+**Migrations are append-only.** The runner records each file's SHA-256 in `migration.schema_migration` (moved there from `public` automatically on older databases) and stops if an applied file has changed. Never edit an applied file; add the next number (`0021_...sql`). Try new files on a scratch database first.
 
 ```
 `
@@ -157,7 +159,7 @@ ALTER ROLE billing_user SET createrole_self_grant = 'set, inherit';
 DO THIS BEFORE RUNNING MIGRATION
 ```
 
-`npm run dev -w apps/api` (tsx watch) does not start yet: tsx does not emit the decorator metadata NestJS dependency injection needs. Use build + start until that is fixed.
+`npm run dev -w apps/api` builds with `tsc` and restarts the API when `dist/` changes. It does not use tsx: tsx (esbuild) does not emit the decorator metadata NestJS dependency injection needs.
 
 ### 3. Frontend (`frontend/`)
 
@@ -165,7 +167,7 @@ The frontend has its own `package.json` (it is not an npm workspace).
 
 ```bash
 cd frontend
-cp .env.example .env.local        # VITE_API_PROXY_TARGET=http://localhost:3000
+cp .env.example .env.local        # VITE_API_PROXY_TARGET=http://localhost:3010
 npm ci
 npm run dev                       # http://localhost:5173, proxies /v1 and /health to the API
 ```
@@ -188,11 +190,11 @@ Run these before every push or deploy.
 | API build | `npm run build -w apps/api` | `apps/api/dist/src/main.js` and `dist/db/migrate.js` exist |
 | Frontend types, lint, unit tests | `cd frontend && npm run check` | exit 0, all tests pass |
 | Frontend build | `cd frontend && npm run build` | `frontend/dist/index.html` exists |
-| API is up | `curl localhost:3000/health/live` | `{"status":"ok"}` |
-| API reaches the database | `curl localhost:3000/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
+| API is up | `curl localhost:3010/health/live` | `{"status":"ok"}` |
+| API reaches the database | `curl localhost:3010/health/ready` | `{"status":"ok"}` (500 means the database settings are wrong) |
 | Database URL parses | `cd apps/api && node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);console.log(u.username,u.host,u.pathname)"` | the right user, host and database print |
 | Database login works | `psql "<DATABASE_URL>" -c "select current_user"` | the expected login prints |
-| Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
+| Migrations applied | `psql "<MIGRATION_DATABASE_URL>" -c "select name, applied_at from migration.schema_migration order by name"` | the last row is the newest file in `apps/api/db/migrations` |
 | Ledger is consistent | as the app, with `app.tenant_id` set: `select * from ledger.invariant_violations()` | no rows |
 | Compose file is valid | `docker compose config --services` | `api` and `worker` |
 | Image builds | `docker compose build` | `billing-api:latest Built` |
@@ -205,11 +207,11 @@ One image (`apps/api/Dockerfile`, Node 24 Alpine, runs as the non-root `node` us
 cp apps/api/.env.example apps/api/.env               # fill in; NODE_ENV=production on servers
 docker compose build
 docker compose --profile migrate run --rm migrate    # apply migrations: a deliberate step, never run by "up"
-docker compose up -d                                 # api on ${API_PORT:-3000}, plus worker
+docker compose up -d                                 # api on ${API_PORT:-3010}, plus worker
 docker compose ps                                    # api becomes "healthy" once /health/ready answers
 docker compose logs -f api worker
 ```
 
 Update a server: `git pull`, `docker compose build`, run the migrate step if there are new migration files, then `docker compose up -d`. Stop: `docker compose down`.
 
-Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3000; the API speaks plain HTTP.
+Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3010; the API speaks plain HTTP.

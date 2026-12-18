@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
-import type { CreateFiscalYearInput, Period, PeriodState } from '../../api/types';
+import type { CreateFiscalYearInput, Period, PeriodState, YearEndResult } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { Button, ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
+import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { addDaysIso, formatDate, formatDateTime, isIsoDate, monthlyPeriodEnds } from '../../lib/dates';
+import { formatAmount } from '../../lib/money';
+import { useReference } from '../reference/ReferenceProvider';
 import { periodTone, transitionsFrom, type Transition } from './periodState';
 
 /** Fiscal years and monthly periods; soft close, hard close and reopen (FR-PC-0..3). */
@@ -22,6 +27,7 @@ export default function PeriodsPage() {
   const [creating, setCreating] = useState(false);
   const [change, setChange] = useState<{ period: Period; transition: Transition } | null>(null);
   const [historyOf, setHistoryOf] = useState<Period | null>(null);
+  const [closingYear, setClosingYear] = useState(false);
 
   // Default to the latest year once years arrive.
   useEffect(() => {
@@ -43,9 +49,9 @@ export default function PeriodsPage() {
         title="Periods and close"
         actions={
           can(P.FiscalYearsManage) && (
-            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+            <Button variant="primary" onClick={() => setCreating(true)}>
               New fiscal year
-            </button>
+            </Button>
           )
         }
       >
@@ -67,53 +73,53 @@ export default function PeriodsPage() {
               ))}
             </select>
           </Field>
+          {can(P.YearEndClose) && yearId && <Button onClick={() => setClosingYear(true)}>Close the year</Button>}
+          {can(P.OpeningBalancesPost) && <ButtonLink to="/periods/opening-balances">Opening balances</ButtonLink>}
         </div>
       )}
 
       {periods.loading && <Spinner />}
       <ErrorAlert error={periods.error} onRetry={periods.reload} />
       {periods.data && periods.data.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">No.</th>
-                <th scope="col">From</th>
-                <th scope="col">To</th>
-                <th scope="col">State</th>
-                <th scope="col">Last change</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">No.</th>
+              <th scope="col">From</th>
+              <th scope="col">To</th>
+              <th scope="col">State</th>
+              <th scope="col">Last change</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.data.map((p) => (
+              <tr key={p.id}>
+                <td>{p.periodNo}</td>
+                <td>{formatDate(p.startDate)}</td>
+                <td>{formatDate(p.endDate)}</td>
+                <td>
+                  <Badge tone={periodTone(p.state)}>{p.state}</Badge>
+                </td>
+                <td className="muted small">{formatDateTime(p.stateChangedAt)}</td>
+                <td className="row-actions">
+                  {transitionsFrom(p.state)
+                    .filter((t) => can(t.permission))
+                    .map((t) => (
+                      <Button key={t.to} size="sm" onClick={() => setChange({ period: p, transition: t })}>
+                        {t.label}
+                      </Button>
+                    ))}
+                  <Button variant="ghost" size="sm" onClick={() => setHistoryOf(p)}>
+                    History
+                  </Button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {periods.data.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.periodNo}</td>
-                  <td>{formatDate(p.startDate)}</td>
-                  <td>{formatDate(p.endDate)}</td>
-                  <td>
-                    <Badge tone={periodTone(p.state)}>{p.state}</Badge>
-                  </td>
-                  <td className="muted small">{formatDateTime(p.stateChangedAt)}</td>
-                  <td className="row-actions">
-                    {transitionsFrom(p.state)
-                      .filter((t) => can(t.permission))
-                      .map((t) => (
-                        <button key={t.to} type="button" className="btn btn-small" onClick={() => setChange({ period: p, transition: t })}>
-                          {t.label}
-                        </button>
-                      ))}
-                    <button type="button" className="btn btn-small btn-link" onClick={() => setHistoryOf(p)}>
-                      History
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       <Modal open={creating} title="New fiscal year" onClose={() => setCreating(false)}>
@@ -128,9 +134,64 @@ export default function PeriodsPage() {
       <Modal open={change !== null} title={change ? `${change.transition.label}: period ${change.period.periodNo}` : ''} onClose={() => setChange(null)}>
         {change && <ChangeStateForm period={change.period} transition={change.transition} onDone={onStateChanged} />}
       </Modal>
+      <Modal open={closingYear} title="Close the fiscal year" onClose={() => setClosingYear(false)}>
+        {closingYear && <CloseYearForm fiscalYearId={yearId} />}
+      </Modal>
       <Modal open={historyOf !== null} title={historyOf ? `History: period ${historyOf.periodNo}` : ''} onClose={() => setHistoryOf(null)}>
         {historyOf && <PeriodHistory periodId={historyOf.id} />}
       </Modal>
+    </>
+  );
+}
+
+/**
+ * Year-end close (FR-PC-5): posts one YEAR_END_CLOSE voucher per branch and segment that
+ * moves the year's income and expense to retained earnings. Safe to repeat: a second run
+ * posts only what changed since.
+ */
+function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
+  const notify = useToast();
+  const { scale } = useReference();
+  const close = useMutation(useCallback((id: string, key: string) => ledgerApi.closeFiscalYear(id, key), []));
+  const [result, setResult] = useState<YearEndResult | null>(null);
+  const run = async () => {
+    const r = await close.run(fiscalYearId);
+    if (r) {
+      setResult(r);
+      notify(r.vouchers.length ? `Year closed with ${r.vouchers.length} vouchers.` : 'Nothing left to close.');
+    }
+  };
+  if (result) {
+    return result.vouchers.length === 0 ? (
+      <p>Nothing to close: income and expense for this year are already in retained earnings.</p>
+    ) : (
+      <>
+        <p>Result moved to retained earnings: {formatAmount(result.result, scale)}.</p>
+        <ul>
+          {result.vouchers.map((v) => (
+            <li key={v.voucherId}>
+              <Link to={`/journals/${v.voucherId}`} className="mono">
+                {v.number}
+              </Link>{' '}
+              {formatAmount(v.result, scale)}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        Moves this year&apos;s income and expense to the account mapped to RETAINED_EARNINGS, one voucher per branch and business segment.
+        Close the last period first. Running it again posts only what changed since.
+      </p>
+      <ErrorAlert error={close.error} />
+      <div className="actions">
+        <Button variant="danger" disabled={close.pending} onClick={() => void run()}>
+          {close.pending ? 'Closing…' : 'Close the year'}
+        </Button>
+      </div>
     </>
   );
 }
@@ -191,47 +252,45 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
             Periods are split monthly from the start date, all Open. Change an end date to move a boundary (for example to
             Bikram Sambat months); the next period starts the day after.
           </p>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Start</th>
-                  <th>End</th>
+          <Table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Start</th>
+                <th>End</th>
+              </tr>
+            </thead>
+            <tbody>
+              {periods.map((p, i) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td>{formatDate(p.startDate)}</td>
+                  <td>
+                    {i === periods.length - 1 ? (
+                      formatDate(p.endDate)
+                    ) : (
+                      <input
+                        type="date"
+                        aria-label={`End of period ${i + 1}`}
+                        value={p.endDate}
+                        min={p.startDate}
+                        max={form.endDate}
+                        onChange={(e) => setEnd(i, e.target.value)}
+                      />
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {periods.map((p, i) => (
-                  <tr key={i}>
-                    <td>{i + 1}</td>
-                    <td>{formatDate(p.startDate)}</td>
-                    <td>
-                      {i === periods.length - 1 ? (
-                        formatDate(p.endDate)
-                      ) : (
-                        <input
-                          type="date"
-                          aria-label={`End of period ${i + 1}`}
-                          value={p.endDate}
-                          min={p.startDate}
-                          max={form.endDate}
-                          onChange={(e) => setEnd(i, e.target.value)}
-                        />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {periodError && <p className="alert alert-error">{periodError}</p>}
+              ))}
+            </tbody>
+          </Table>
+          {periodError && <Alert tone="error">{periodError}</Alert>}
         </>
       )}
       <ErrorAlert error={create.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={create.pending || !datesOk || Boolean(periodError)}>
+        <Button type="submit" variant="primary" disabled={create.pending || !datesOk || Boolean(periodError)}>
           {create.pending ? 'Creating…' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -263,15 +322,15 @@ function ChangeStateForm({ period, transition, onDone }: { period: Period; trans
         Move period {period.periodNo} ({formatDate(period.startDate)} to {formatDate(period.endDate)}) from <strong>{period.state}</strong> to{' '}
         <strong>{transition.to}</strong>.
       </p>
-      {transition.to === 'Closed' && <p className="alert alert-warning">A Closed period accepts no postings. Every earlier period must already be Closed.</p>}
+      {transition.to === 'Closed' && <Alert tone="warning">A Closed period accepts no postings. Every earlier period must already be Closed.</Alert>}
       <Field label={transition.needsReason ? 'Reason (required)' : 'Reason (optional)'}>
         <textarea value={reason} maxLength={500} required={transition.needsReason} rows={3} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={change.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={change.pending}>
+        <Button type="submit" variant="primary" disabled={change.pending}>
           {change.pending ? 'Saving…' : transition.label}
-        </button>
+        </Button>
       </div>
     </form>
   );

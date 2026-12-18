@@ -7,20 +7,24 @@ export interface SessionUser {
   permissions: ReadonlySet<string>;
   /** Epoch ms when the credentials stop working, if known. */
   expiresAt: number | null;
+  /** The server's idle window in ms (bff mode), so the browser signs out no later than the server. */
+  idleMs: number | null;
 }
 
 // --- BFF (target design, docs/security.md 2.3) ------------------------------------------------
 /**
- * Proposed contract, not built in apps/api yet (see frontend/PROGRESS.md):
- *   GET  /bff/session -> 200 { user: { id, name }, permissions: string[], csrfToken, expiresAt? } | 401
+ * apps/api/src/platform/auth/bff.controller.ts (docs/api/README.md):
+ *   GET  /bff/session -> 200 { user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt } | 401
  *   GET  /bff/login?returnTo=/path -> redirect to Keycloak (Authorization Code + PKCE)
  *   POST /bff/logout  -> 204, session revoked
+ * Any API call slides the server's idle timeout; GET /bff/session is the keep-alive.
  */
 interface BffSession {
   user: { id: string; name: string };
   permissions: string[];
   csrfToken: string;
   expiresAt?: string | null;
+  idleExpiresAt?: string | null;
 }
 
 export async function loadBffSession(signal?: AbortSignal): Promise<SessionUser> {
@@ -31,6 +35,7 @@ export async function loadBffSession(signal?: AbortSignal): Promise<SessionUser>
     name: s.user.name,
     permissions: new Set(s.permissions.filter((p) => PERMISSION_NAME.test(p))),
     expiresAt: s.expiresAt ? Date.parse(s.expiresAt) : null,
+    idleMs: s.idleExpiresAt ? Math.max(Date.parse(s.idleExpiresAt) - Date.now(), 60_000) : null,
   };
 }
 
@@ -90,6 +95,7 @@ export function decodeDevToken(token: string): SessionUser {
     name: claims.name ?? claims.preferred_username ?? claims.sub,
     permissions: new Set(roles.filter((r) => PERMISSION_NAME.test(r))),
     expiresAt,
+    idleMs: null,
   };
 }
 

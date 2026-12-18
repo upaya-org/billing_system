@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import type { AccountGroup, CreateGroupInput, UpdateGroupInput } from '../../api/types';
+import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { ErrorAlert } from '../../components/Feedback';
 import { useToast } from '../../components/Toast';
@@ -75,9 +76,9 @@ export function GroupForm({ group, onDone }: { group: AccountGroup | null; onDon
       {group && <Checkbox label="Active" checked={active} disabled={group.isSystem} onChange={setActive} />}
       <ErrorAlert error={save.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : group ? 'Save' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );

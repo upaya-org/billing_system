@@ -3,10 +3,12 @@ import { ledgerApi } from '../../api/ledger';
 import { VOUCHER_TYPES, type CreateNumberSeriesInput, type NumberSeries, type RestartCycle, type UpdateNumberSeriesInput } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
+import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { BranchSelect } from '../../components/Pickers';
+import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -49,9 +51,9 @@ export default function NumberSeriesPage() {
         title="Numbering series"
         actions={
           canManage && (
-            <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+            <Button variant="primary" onClick={() => setEditing('new')}>
               New series
-            </button>
+            </Button>
           )
         }
       >
@@ -61,50 +63,48 @@ export default function NumberSeriesPage() {
       <ErrorAlert error={series.error} onRetry={series.reload} />
       {series.data && series.data.length === 0 && <EmptyState>No series yet. Posting needs one per voucher type and branch.</EmptyState>}
       {sorted.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Voucher type</th>
-                <th scope="col">Branch</th>
-                <th scope="col">Fiscal year</th>
-                <th scope="col">Name</th>
-                <th scope="col">Pattern</th>
-                <th scope="col">Restart</th>
-                <th scope="col">Status</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
+        <Table>
+          <thead>
+            <tr>
+              <th scope="col">Voucher type</th>
+              <th scope="col">Branch</th>
+              <th scope="col">Fiscal year</th>
+              <th scope="col">Name</th>
+              <th scope="col">Pattern</th>
+              <th scope="col">Restart</th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((s) => (
+              <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
+                <td>{s.voucherType}</td>
+                <td>{labels.branch(s.branchId)}</td>
+                <td>{s.fiscalYearId ? yearCode.get(s.fiscalYearId) ?? '' : 'All years'}</td>
+                <td>{s.name}</td>
+                <td>
+                  <code>{s.pattern}</code>
+                  {s.seqPadding > 0 && <span className="muted small"> · pad {s.seqPadding}</span>}
+                </td>
+                <td>{s.restartCycle}</td>
+                <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                <td className="row-actions">
+                  <Button size="sm" onClick={() => setPreviewOf(s)}>
+                    Next number
+                  </Button>
+                  {canManage && (
+                    <Button size="sm" onClick={() => setEditing(s)}>
+                      Edit
+                    </Button>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {sorted.map((s) => (
-                <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
-                  <td>{s.voucherType}</td>
-                  <td>{labels.branch(s.branchId)}</td>
-                  <td>{s.fiscalYearId ? yearCode.get(s.fiscalYearId) ?? '' : 'All years'}</td>
-                  <td>{s.name}</td>
-                  <td>
-                    <code>{s.pattern}</code>
-                    {s.seqPadding > 0 && <span className="muted small"> · pad {s.seqPadding}</span>}
-                  </td>
-                  <td>{s.restartCycle}</td>
-                  <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
-                  <td className="row-actions">
-                    <button type="button" className="btn btn-small" onClick={() => setPreviewOf(s)}>
-                      Next number
-                    </button>
-                    {canManage && (
-                      <button type="button" className="btn btn-small" onClick={() => setEditing(s)}>
-                        Edit
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       <Modal open={editing !== null} title={editing === 'new' ? 'New number series' : `Edit ${editing?.name ?? ''}`} onClose={() => setEditing(null)} wide>
@@ -218,9 +218,9 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
       </div>
       <ErrorAlert error={create.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={create.pending || Boolean(pError)}>
+        <Button type="submit" variant="primary" disabled={create.pending || Boolean(pError)}>
           {create.pending ? 'Creating…' : 'Create'}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -260,9 +260,9 @@ function EditSeriesForm({ series, onDone }: { series: NumberSeries; onDone: (s: 
       <Checkbox label="Active" checked={active} onChange={setActive} />
       <ErrorAlert error={save.error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : 'Save'}
-        </button>
+        </Button>
       </div>
     </form>
   );

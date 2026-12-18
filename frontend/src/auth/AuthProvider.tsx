@@ -25,7 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const NO_AUTH_STATE: AuthState = {
   status: 'authenticated',
-  user: { id: 'dev-user', name: 'Dev User', permissions: new Set(Object.values(P)), expiresAt: null },
+  user: { id: 'dev-user', name: 'Dev User', permissions: new Set(Object.values(P)), expiresAt: null, idleMs: null },
 };
 
 function initialDevState(): AuthState {

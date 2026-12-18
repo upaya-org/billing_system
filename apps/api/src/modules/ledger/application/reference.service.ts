@@ -43,62 +43,74 @@ export class ReferenceService {
   }
 
   putSegment(ctx: RequestContext, id: string, input: z.infer<typeof PutSegment>) {
-    return this.database.tx(ctx, async (trx) => {
-      const before = await trx.selectFrom('ledger.segment').selectAll().where('id', '=', id).executeTakeFirst();
-      const after = await trx
-        .insertInto('ledger.segment')
-        .values({ tenant_id: ctx.tenantId, id, code: input.code, name: input.name, path: input.path, active: input.active, created_by: ctx.principalId })
-        .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet({ code: input.code, name: input.name, path: input.path, active: input.active }))
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await this.record(trx, 'segment', id, before, after);
-      return { id, code: after.code, name: after.name, path: after.path, active: after.active, hasPostings: after.has_postings };
-    });
+    return this.database.tx(ctx, (trx) => this.putSegmentIn(trx, ctx, id, input));
+  }
+
+  /** Same, inside the caller's transaction (Configuration registers in the same commit as its own change). */
+  async putSegmentIn(trx: Tx, ctx: RequestContext, id: string, input: z.infer<typeof PutSegment>) {
+    const before = await trx.selectFrom('ledger.segment').selectAll().where('id', '=', id).executeTakeFirst();
+    const after = await trx
+      .insertInto('ledger.segment')
+      .values({ tenant_id: ctx.tenantId, id, code: input.code, name: input.name, path: input.path, active: input.active, created_by: ctx.principalId })
+      .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet({ code: input.code, name: input.name, path: input.path, active: input.active }))
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.record(trx, 'segment', id, before, after);
+    return { id, code: after.code, name: after.name, path: after.path, active: after.active, hasPostings: after.has_postings };
   }
 
   putBranch(ctx: RequestContext, id: string, input: z.infer<typeof PutBranch>) {
-    return this.database.tx(ctx, async (trx) => {
-      const before = await trx.selectFrom('ledger.branch').selectAll().where('id', '=', id).executeTakeFirst();
-      const values = { code: input.code, name: input.name, default_segment_id: input.defaultSegmentId, active: input.active };
-      const after = await trx
-        .insertInto('ledger.branch')
-        .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
-        .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await this.record(trx, 'branch', id, before, after);
-      return { id, code: after.code, name: after.name, defaultSegmentId: after.default_segment_id, active: after.active };
-    });
+    return this.database.tx(ctx, (trx) => this.putBranchIn(trx, ctx, id, input));
+  }
+
+  /** Same, inside the caller's transaction (Configuration registers in the same commit as its own change). */
+  async putBranchIn(trx: Tx, ctx: RequestContext, id: string, input: z.infer<typeof PutBranch>) {
+    const before = await trx.selectFrom('ledger.branch').selectAll().where('id', '=', id).executeTakeFirst();
+    const values = { code: input.code, name: input.name, default_segment_id: input.defaultSegmentId, active: input.active };
+    const after = await trx
+      .insertInto('ledger.branch')
+      .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
+      .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.record(trx, 'branch', id, before, after);
+    return { id, code: after.code, name: after.name, defaultSegmentId: after.default_segment_id, active: after.active };
   }
 
   putDimension(ctx: RequestContext, id: string, input: z.infer<typeof PutDimension>) {
-    return this.database.tx(ctx, async (trx) => {
-      const before = await trx.selectFrom('ledger.dimension').selectAll().where('id', '=', id).executeTakeFirst();
-      const values = { code: input.code, name: input.name, tied_to_segment: input.tiedToSegment, active: input.active };
-      const after = await trx
-        .insertInto('ledger.dimension')
-        .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
-        .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await this.record(trx, 'dimension', id, before, after);
-      return { id, code: after.code, name: after.name, tiedToSegment: after.tied_to_segment, active: after.active };
-    });
+    return this.database.tx(ctx, (trx) => this.putDimensionIn(trx, ctx, id, input));
+  }
+
+  /** Same, inside the caller's transaction (Configuration registers in the same commit as its own change). */
+  async putDimensionIn(trx: Tx, ctx: RequestContext, id: string, input: z.infer<typeof PutDimension>) {
+    const before = await trx.selectFrom('ledger.dimension').selectAll().where('id', '=', id).executeTakeFirst();
+    const values = { code: input.code, name: input.name, tied_to_segment: input.tiedToSegment, active: input.active };
+    const after = await trx
+      .insertInto('ledger.dimension')
+      .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
+      .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.record(trx, 'dimension', id, before, after);
+    return { id, code: after.code, name: after.name, tiedToSegment: after.tied_to_segment, active: after.active };
   }
 
   putDimensionValue(ctx: RequestContext, dimensionId: string, id: string, input: z.infer<typeof PutDimensionValue>) {
-    return this.database.tx(ctx, async (trx) => {
-      const before = await trx.selectFrom('ledger.dimension_value').selectAll().where('id', '=', id).executeTakeFirst();
-      const values = { dimension_id: dimensionId, code: input.code, name: input.name, segment_id: input.segmentId, active: input.active };
-      const after = await trx
-        .insertInto('ledger.dimension_value')
-        .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
-        .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await this.record(trx, 'dimension_value', id, before, after);
-      return { id, dimensionId, code: after.code, name: after.name, segmentId: after.segment_id, active: after.active };
-    });
+    return this.database.tx(ctx, (trx) => this.putDimensionValueIn(trx, ctx, dimensionId, id, input));
+  }
+
+  /** Same, inside the caller's transaction (Configuration registers in the same commit as its own change). */
+  async putDimensionValueIn(trx: Tx, ctx: RequestContext, dimensionId: string, id: string, input: z.infer<typeof PutDimensionValue>) {
+    const before = await trx.selectFrom('ledger.dimension_value').selectAll().where('id', '=', id).executeTakeFirst();
+    const values = { dimension_id: dimensionId, code: input.code, name: input.name, segment_id: input.segmentId, active: input.active };
+    const after = await trx
+      .insertInto('ledger.dimension_value')
+      .values({ tenant_id: ctx.tenantId, id, ...values, created_by: ctx.principalId })
+      .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet(values))
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.record(trx, 'dimension_value', id, before, after);
+    return { id, dimensionId, code: after.code, name: after.name, segmentId: after.segment_id, active: after.active };
   }
 
   private async record(trx: Tx, type: string, id: string, before: unknown, after: unknown) {

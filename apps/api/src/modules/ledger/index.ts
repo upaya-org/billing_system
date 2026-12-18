@@ -5,6 +5,7 @@
 export { LedgerModule } from './ledger.module';
 export { LedgerPostingService } from './application/posting.service';
 export { ReportService as LedgerReportService } from './application/report.service';
+export { ReferenceService as LedgerReferenceService } from './application/reference.service';
 export { LedgerPermission } from './domain/ledger-permissions';
 export { LedgerTasks } from './worker/ledger.tasks';
 export type {
