@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { BranchSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
@@ -59,7 +59,7 @@ export default function NumberSeriesPage() {
       >
         Numbers are taken when a voucher posts, so there are no gaps. Pattern, padding, cycle and scope freeze after the first number.
       </PageHeader>
-      {series.loading && <Spinner />}
+      {series.loading && <Loading />}
       <ErrorAlert error={series.error} onRetry={series.reload} />
       {series.data && series.data.length === 0 && <EmptyState>No series yet. Posting needs one per voucher type and branch.</EmptyState>}
       {sorted.length > 0 && (
@@ -90,7 +90,7 @@ export default function NumberSeriesPage() {
                   {s.seqPadding > 0 && <span className="muted small"> · pad {s.seqPadding}</span>}
                 </td>
                 <td>{s.restartCycle}</td>
-                <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                <td><StatusBadge status={s.active ? "Active" : "Inactive"} /></td>
                 <td className="row-actions">
                   <Button size="sm" onClick={() => setPreviewOf(s)}>
                     Next number
@@ -278,11 +278,11 @@ function Preview({ seriesId }: { seriesId: string }) {
       <Field label="Posting date">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
-      {loading && <Spinner />}
+      {loading && <Loading />}
       <ErrorAlert error={error} />
       {data && !loading && (
         <p>
-          Next number: <strong className="mono">{data.nextNumber}</strong> <span className="muted small">(not reserved)</span>
+          Next number: <strong className="id">{data.nextNumber}</strong> <span className="muted small">(not reserved)</span>
         </p>
       )}
     </div>

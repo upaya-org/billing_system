@@ -66,7 +66,7 @@ export default function DayBookPage() {
                 <tr className="row-subtotal">
                   <td>{formatDate(v.postingDate)}</td>
                   <td>
-                    <Link to={`/journals/${v.id}`} className="mono">
+                    <Link to={`/journals/${v.id}`} className="id">
                       {v.number}
                     </Link>{' '}
                     <span className="muted small">{v.type}</span>

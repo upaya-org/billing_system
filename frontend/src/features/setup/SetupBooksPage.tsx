@@ -9,6 +9,7 @@ import { useToast } from '../../components/Toast';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
+import { count } from '../../lib/text';
 
 /** Open the books, once per tenant (POST /v1/ledger/setup). Currency and precision lock at the first posting. */
 export default function SetupBooksPage() {
@@ -22,7 +23,7 @@ export default function SetupBooksPage() {
     e.preventDefault();
     const result = await setup.run({ ...form, name: form.name.trim() });
     if (result) {
-      notify(`Books opened in ${result.baseCurrency} with ${result.accounts} accounts.`);
+      notify(`Books opened in ${result.baseCurrency} with ${count(result.accounts, 'account')}.`);
       refresh();
     }
   };

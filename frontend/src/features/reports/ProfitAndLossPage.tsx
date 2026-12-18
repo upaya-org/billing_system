@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import { Button } from '../../components/Button';
-import { EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -43,7 +43,7 @@ export default function ProfitAndLossPage() {
         {query && `${formatDate(query.from)} to ${formatDate(query.to)}`}
       </PageHeader>
       <ReportToolbar onRun={setQuery} busy={loading} />
-      {loading && <Spinner label="Running the profit and loss…" />}
+      {loading && <Loading label="Running the profit and loss…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && empty && <EmptyState>No income or expense in this range.</EmptyState>}
       {data && !loading && !empty && (

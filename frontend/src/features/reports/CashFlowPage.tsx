@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import { Button } from '../../components/Button';
-import { Alert, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -43,7 +43,7 @@ export default function CashFlowPage() {
         {query ? `${formatDate(query.from)} to ${formatDate(query.to)}` : 'Transfers between cash and bank accounts are shown apart; they net to zero.'}
       </PageHeader>
       <ReportToolbar onRun={setQuery} busy={loading} />
-      {loading && <Spinner label="Running the cash flow…" />}
+      {loading && <Loading label="Running the cash flow…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
         <>

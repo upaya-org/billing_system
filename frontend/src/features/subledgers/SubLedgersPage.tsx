@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, LoadMore, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -101,7 +101,7 @@ export default function SubLedgersPage() {
                 <td>{s.name}</td>
                 <td>{subLedgerTypeById.get(s.typeId)?.name ?? ''}</td>
                 <td className="muted">{s.externalRef}</td>
-                <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                <td><StatusBadge status={s.active ? "Active" : "Inactive"} /></td>
                 {can(P.SubLedgersManage) && (
                   <td className="row-actions">
                     <Button size="sm" onClick={() => setEditing(s)}>

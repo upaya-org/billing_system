@@ -3,7 +3,7 @@ import { ledgerApi } from '../../api/ledger';
 import type { Account, AsOfQuery } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Badge, EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { AccountSelect, BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
@@ -79,7 +79,7 @@ export default function SubLedgerReportPage() {
         </Button>
       </form>
 
-      {loading && <Spinner />}
+      {loading && <Loading />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
         <>

@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, Loading, LoadMore, PageHeader, StatusBadge } from '../../components/Feedback';
 import { SubLedgerSelect } from '../../components/Pickers';
 import { Card, StatTile, Table, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
@@ -34,13 +34,13 @@ export default function AccountDetailPage() {
 
   return (
     <>
-      <PageHeader title={`${account.code} · ${account.name}`}>
+      <PageHeader title={`${account.code} · ${account.name}`} back={{ to: '/accounts', label: 'Chart of accounts' }}>
         {account.nature}
         {account.subLedgerTypeId && ` · sub-ledger type ${subLedgerTypeById.get(account.subLedgerTypeId)?.name ?? ''}`}
         {!account.active && (
           <>
             {' '}
-            <Badge tone="bad">Inactive</Badge>
+            <StatusBadge status="Inactive" />
           </>
         )}
       </PageHeader>
@@ -66,7 +66,7 @@ function BalanceToday({ accountId, scale }: { accountId: string; scale: number }
         value={data && formatBalance(data.balance, scale)}
         meta={data && `Debits ${formatNonZero(data.debit, scale) || '0'} · Credits ${formatNonZero(data.credit, scale) || '0'}`}
       >
-        {loading && <Spinner />}
+        {loading && <Loading />}
         <ErrorAlert error={error} onRetry={reload} />
       </StatTile>
     </Tiles>

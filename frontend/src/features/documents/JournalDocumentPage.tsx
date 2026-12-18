@@ -4,7 +4,7 @@ import { documentsApi, type JournalDocument } from '../../api/documents';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button, ButtonLink } from '../../components/Button';
-import { Alert, Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, Badge, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Card, Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -14,7 +14,6 @@ import { useMutation } from '../../hooks/useMutation';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { formatAmount, toDecimal } from '../../lib/money';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
-import { journalStatusTone } from './journalStatus';
 
 type Action = 'submit' | 'withdraw' | 'discard' | 'issue';
 const DONE: Record<Action, string> = {
@@ -29,11 +28,11 @@ export default function JournalDocumentPage() {
   const { docId = '' } = useParams();
   const { data, error, loading, reload, setData } = useAsync(useCallback((s: AbortSignal) => documentsApi.getJournal(docId, s), [docId]));
   useDocumentTitle(data?.number ?? 'Journal draft');
-  if (loading && !data) return <Spinner />;
+  if (loading && !data) return <Loading />;
   if (error && !data) {
     return (
       <>
-        <PageHeader title="Journal draft" actions={<Link to="/journals/drafts">Back to journal drafts</Link>} />
+        <PageHeader title="Journal draft" back={{ to: '/journals/drafts', label: 'Journal drafts' }} />
         <ErrorAlert error={error} onRetry={error.status === 404 ? undefined : reload} />
       </>
     );
@@ -78,18 +77,12 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
     <>
       <PageHeader
         title={doc.number ?? (doc.type === 'CONTRA' ? 'Contra draft' : 'Journal draft')}
+        back={{ to: '/journals/drafts', label: 'Journal drafts' }}
         actions={
           <>
-            <Link to="/journals/drafts">Back to journal drafts</Link>
-            {canEdit && <ButtonLink to={`/journals/drafts/${doc.id}/edit`}>Edit</ButtonLink>}
             {canSubmit && (
-              <Button variant="primary" disabled={pending || !balanced} onClick={() => void run('submit')}>
-                {pending ? 'Working…' : 'Submit for approval'}
-              </Button>
-            )}
-            {canIssue && (
-              <Button variant={canSubmit ? 'secondary' : 'primary'} disabled={pending || !balanced} onClick={() => void run('issue')}>
-                Issue and post
+              <Button disabled={pending} onClick={() => setDiscarding(true)}>
+                Discard
               </Button>
             )}
             {canWithdraw && (
@@ -97,15 +90,21 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
                 Withdraw to draft
               </Button>
             )}
+            {canEdit && <ButtonLink to={`/journals/drafts/${doc.id}/edit`}>Edit</ButtonLink>}
+            {canIssue && (
+              <Button variant={canSubmit ? 'secondary' : 'primary'} disabled={pending || !balanced} onClick={() => void run('issue')}>
+                Issue and post
+              </Button>
+            )}
             {canSubmit && (
-              <Button disabled={pending} onClick={() => setDiscarding(true)}>
-                Discard
+              <Button variant="primary" disabled={pending || !balanced} onClick={() => void run('submit')}>
+                {pending ? 'Working…' : 'Submit for approval'}
               </Button>
             )}
           </>
         }
       >
-        <Badge tone={journalStatusTone(doc.status)}>{doc.status}</Badge> {doc.type === 'CONTRA' ? 'Contra' : 'Journal'} · total{' '}
+        <StatusBadge status={doc.status} /> {doc.type === 'CONTRA' ? 'Contra' : 'Journal'} · total{' '}
         {formatAmount(doc.total, scale)}
       </PageHeader>
 
@@ -203,7 +202,7 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
       {doc.approval && (
         <Card title="Approval">
           <p>
-            <Badge tone={doc.approval.status === 'Approved' ? 'good' : doc.approval.status === 'Rejected' ? 'bad' : 'info'}>{doc.approval.status}</Badge>{' '}
+            <StatusBadge status={doc.approval.status} />{' '}
             Level {doc.approval.level} of {doc.approval.levels} · requested {formatDateTime(doc.approval.requestedAt)}
           </p>
           {doc.approval.actions.length > 0 && (
@@ -237,10 +236,10 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
         <p>A discarded draft stays on record but can no longer be edited, submitted or issued.</p>
         <ErrorAlert error={change.error} />
         <div className="actions">
+          <Button onClick={() => setDiscarding(false)}>Keep it</Button>
           <Button variant="danger" disabled={pending} onClick={() => void run('discard')}>
             {pending ? 'Discarding…' : 'Discard draft'}
           </Button>
-          <Button onClick={() => setDiscarding(false)}>Keep it</Button>
         </div>
       </Modal>
     </>

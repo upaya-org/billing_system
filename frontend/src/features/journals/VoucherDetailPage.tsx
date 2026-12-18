@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Alert, Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, Badge, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Card, Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -27,11 +27,11 @@ export default function VoucherDetailPage() {
   const { data: voucher, error, loading, reload } = useAsync(loader);
   useDocumentTitle(voucher ? voucher.number : 'Voucher');
 
-  if (loading) return <Spinner />;
+  if (loading) return <Loading />;
   if (error) {
     return (
       <>
-        <PageHeader title="Voucher" actions={<Link to="/journals">Back to vouchers</Link>} />
+        <PageHeader title="Voucher" back={{ to: '/journals', label: 'Posted vouchers' }} />
         <ErrorAlert error={error} onRetry={error.status === 404 ? undefined : reload} />
       </>
     );
@@ -62,9 +62,9 @@ function VoucherView({ voucher }: { voucher: Voucher }) {
     <>
       <PageHeader
         title={voucher.number}
+        back={{ to: '/journals', label: 'Posted vouchers' }}
         actions={
           <>
-            <Link to="/journals">Back to vouchers</Link>
             {canReverse && (
               <Button onClick={() => setReversing(true)}>
                 Reverse

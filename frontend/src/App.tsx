@@ -9,7 +9,7 @@ import { loadBffSession } from './auth/session';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthShell } from './components/Brand';
 import { Button } from './components/Button';
-import { Alert, ErrorAlert, Spinner } from './components/Feedback';
+import { Alert, ErrorAlert, Loading } from './components/Feedback';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { env } from './config/env';
@@ -97,7 +97,7 @@ function BooksGate() {
   const { status, error, refresh } = useReference();
   const { can } = useAuth();
 
-  if (status === 'loading') return <Spinner label="Loading the books…" />;
+  if (status === 'loading') return <Loading label="Loading the books…" />;
   if (status === 'error') {
     return (
       <AuthShell title="The books could not be loaded">
@@ -107,7 +107,7 @@ function BooksGate() {
   }
   if (status === 'needs-setup') {
     return can(P.BooksSetup) ? (
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<Loading />}>
         <SetupBooksPage />
       </Suspense>
     ) : (
@@ -128,7 +128,7 @@ function AuthGate() {
   const { state, signOut, retry } = useAuth();
   switch (state.status) {
     case 'loading':
-      return <Spinner label="Checking your session…" />;
+      return <Loading label="Checking your session…" />;
     case 'unavailable':
       return (
         <AuthShell title="Sign-in is not available">

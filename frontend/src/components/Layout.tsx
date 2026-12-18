@@ -1,12 +1,12 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { P, type Permission } from '../auth/permissions';
 import { useReference } from '../features/reference/ReferenceProvider';
-import { Logo } from './Brand';
+import { Logo, PRODUCT_NAME } from './Brand';
 import { Button } from './Button';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Spinner } from './Feedback';
+import { Loading } from './Feedback';
 
 interface NavItem {
   to: string;
@@ -81,22 +81,31 @@ export function Layout() {
   const { user, can, signOut } = useAuth();
   const { book } = useReference();
   const location = useLocation();
+  // Below 900px the sidebar is a drawer (UI rules 3.3); choosing a page closes it.
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
 
   return (
-    <div className="shell">
+    <div className={navOpen ? 'shell nav-open' : 'shell'}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar">
+      <aside className="sidebar" id="sidebar">
         <div className="brand">
-          {/* Reverse colourway on brand blue: white word, orange marks (guide page 20). */}
-          <Logo variant="reverse" height={30} />
-          {book && (
-            <span className="muted brand-book">
-              {book.name} · {book.baseCurrency}
-            </span>
-          )}
+          {/* White logo on brand blue, product name beside it after a thin line (UI rules 2.4). */}
+          <Logo variant="white" height={28} />
+          <span className="product-name">{PRODUCT_NAME}</span>
         </div>
+        {book && (
+          <span className="muted brand-book">
+            {book.name} · {book.baseCurrency}
+          </span>
+        )}
         <nav aria-label="Main">
           {NAV.map(({ group, items }) => {
             const visible = items.filter((i) => can(i.permission));
@@ -107,7 +116,7 @@ export function Layout() {
                 <ul>
                   {visible.map((i) => (
                     <li key={i.to}>
-                      <NavLink to={i.to} end={i.to === '/' || i.to === '/journals' || i.to === '/setup'}>
+                      <NavLink to={i.to} end={i.to === '/' || i.to === '/journals' || i.to === '/setup'} onClick={() => setNavOpen(false)}>
                         {i.label}
                       </NavLink>
                     </li>
@@ -118,8 +127,19 @@ export function Layout() {
           })}
         </nav>
       </aside>
+      <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
       <div className="main-column">
         <header className="topbar">
+          <Button
+            variant="icon"
+            className="menu-button"
+            aria-label="Menu"
+            aria-controls="sidebar"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((o) => !o)}
+          >
+            ☰
+          </Button>
           <span className="user-chip">
             <span className="user-avatar" aria-hidden="true">
               {initials(user?.name)}
@@ -138,7 +158,7 @@ export function Layout() {
             <Logo height={32} />
           </div>
           <ErrorBoundary resetKey={location.pathname}>
-            <Suspense fallback={<Spinner />}>
+            <Suspense fallback={<Loading />}>
               <Outlet />
             </Suspense>
           </ErrorBoundary>

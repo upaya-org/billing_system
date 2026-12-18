@@ -16,7 +16,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((message: string, tone: Toast['tone'] = 'good') => {
     const id = nextId.current++;
     setToasts((t) => [...t.slice(-3), { id, message, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000); // UI rules 4.4: 4 seconds, bottom right
   }, []);
 
   return (

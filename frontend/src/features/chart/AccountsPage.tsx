@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, PageHeader } from '../../components/Feedback';
+import { Badge, EmptyState, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -120,8 +120,8 @@ export default function AccountsPage() {
                   {a.isCash && <Badge>Cash</Badge>}
                   {a.isBank && <Badge>Bank</Badge>}
                   {a.isSystem && <Badge>System</Badge>}
-                  {!a.manualPostingAllowed && <Badge tone="warn">No manual JV</Badge>}
-                  {!a.active && <Badge tone="bad">Inactive</Badge>}
+                  {!a.manualPostingAllowed && <Badge>No manual JV</Badge>}
+                  {!a.active && <StatusBadge status="Inactive" />}
                 </td>
                 {canManage && (
                   <td className="row-actions">

@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button, ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Alert, Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -16,7 +16,8 @@ import { useMutation } from '../../hooks/useMutation';
 import { addDaysIso, formatDate, formatDateTime, isIsoDate, monthlyPeriodEnds } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
-import { periodTone, transitionsFrom, type Transition } from './periodState';
+import { transitionsFrom, type Transition } from './periodState';
+import { count } from '../../lib/text';
 
 /** Fiscal years and monthly periods; soft close, hard close and reopen (FR-PC-0..3). */
 export default function PeriodsPage() {
@@ -58,7 +59,7 @@ export default function PeriodsPage() {
         A Soft-closed period takes postings only from roles allowed to; a Closed period takes none.
       </PageHeader>
 
-      {years.loading && <Spinner />}
+      {years.loading && <Loading />}
       <ErrorAlert error={years.error} onRetry={years.reload} />
       {years.data && years.data.length === 0 && <EmptyState>No fiscal years yet. Create one to start posting.</EmptyState>}
 
@@ -78,7 +79,7 @@ export default function PeriodsPage() {
         </div>
       )}
 
-      {periods.loading && <Spinner />}
+      {periods.loading && <Loading />}
       <ErrorAlert error={periods.error} onRetry={periods.reload} />
       {periods.data && periods.data.length > 0 && (
         <Table>
@@ -101,7 +102,7 @@ export default function PeriodsPage() {
                 <td>{formatDate(p.startDate)}</td>
                 <td>{formatDate(p.endDate)}</td>
                 <td>
-                  <Badge tone={periodTone(p.state)}>{p.state}</Badge>
+                  <StatusBadge status={p.state} />
                 </td>
                 <td className="muted small">{formatDateTime(p.stateChangedAt)}</td>
                 <td className="row-actions">
@@ -158,7 +159,7 @@ function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
     const r = await close.run(fiscalYearId);
     if (r) {
       setResult(r);
-      notify(r.vouchers.length ? `Year closed with ${r.vouchers.length} vouchers.` : 'Nothing left to close.');
+      notify(r.vouchers.length ? `Year closed with ${count(r.vouchers.length, 'voucher')}.` : 'Nothing left to close.');
     }
   };
   if (result) {
@@ -170,7 +171,7 @@ function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
         <ul>
           {result.vouchers.map((v) => (
             <li key={v.voucherId}>
-              <Link to={`/journals/${v.voucherId}`} className="mono">
+              <Link to={`/journals/${v.voucherId}`} className="id">
                 {v.number}
               </Link>{' '}
               {formatAmount(v.result, scale)}
@@ -228,7 +229,7 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
     if (!datesOk || periodError) return;
     const year = await create.run({ ...form, code: form.code.trim(), periods });
     if (year) {
-      notify(`Fiscal year ${year.code} created with ${year.periods.length} periods.`);
+      notify(`Fiscal year ${year.code} created with ${count(year.periods.length, 'period')}.`);
       onCreated(year.id);
     }
   };
@@ -255,9 +256,9 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
           <Table>
             <thead>
               <tr>
-                <th>#</th>
-                <th>Start</th>
-                <th>End</th>
+                <th scope="col">#</th>
+                <th scope="col">Start</th>
+                <th scope="col">End</th>
               </tr>
             </thead>
             <tbody>
@@ -339,7 +340,7 @@ function ChangeStateForm({ period, transition, onDone }: { period: Period; trans
 function PeriodHistory({ periodId }: { periodId: string }) {
   const loader = useCallback((s: AbortSignal) => ledgerApi.getPeriod(periodId, s), [periodId]);
   const { data, error, loading, reload } = useAsync(loader);
-  if (loading) return <Spinner />;
+  if (loading) return <Loading />;
   if (error) return <ErrorAlert error={error} onRetry={reload} />;
   if (!data || data.history.length === 0) return <EmptyState>No state changes yet.</EmptyState>;
   return (

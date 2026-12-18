@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Alert, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Card } from '../../components/Surfaces';
@@ -31,7 +31,7 @@ export default function JournalFormPage() {
   const { docId } = useParams();
   const existing = useAsync(useCallback((s: AbortSignal) => documentsApi.getJournal(docId!, s), [docId]), Boolean(docId));
   if (docId && !existing.data) {
-    return existing.error ? <ErrorAlert error={existing.error} onRetry={existing.reload} /> : <Spinner label="Loading the draft…" />;
+    return existing.error ? <ErrorAlert error={existing.error} onRetry={existing.reload} /> : <Loading label="Loading the draft…" />;
   }
   return <JournalForm key={docId ?? 'new'} doc={existing.data} />;
 }
@@ -173,7 +173,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
 
   return (
     <>
-      <PageHeader title={title} actions={<Link to={doc ? `/journals/drafts/${doc.id}` : '/journals/drafts'}>Back to journal drafts</Link>}>
+      <PageHeader title={title} back={doc ? { to: `/journals/drafts/${doc.id}`, label: doc.number ?? 'Journal draft' } : { to: '/journals/drafts', label: 'Journal drafts' }}>
         Saves a draft. From the draft you submit it for approval, or issue it when no approval rule applies; issuing posts the voucher.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
@@ -234,14 +234,6 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
         )}
         <ErrorAlert error={save.error} />
         <div className="actions sticky-actions">
-          <Button type="submit" variant="primary" disabled={save.pending}>
-            {save.pending ? 'Saving…' : 'Save draft'}
-          </Button>
-          {can(P.TemplatesManage) && (
-            <Button disabled={filled.length === 0} onClick={() => setSavingTemplate(true)}>
-              Save lines as template
-            </Button>
-          )}
           <Button
             disabled={save.pending}
             onClick={() => {
@@ -251,6 +243,14 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
             }}
           >
             Clear lines
+          </Button>
+          {can(P.TemplatesManage) && (
+            <Button disabled={filled.length === 0} onClick={() => setSavingTemplate(true)}>
+              Save lines as template
+            </Button>
+          )}
+          <Button type="submit" variant="primary" disabled={save.pending}>
+            {save.pending ? 'Saving…' : 'Save draft'}
           </Button>
         </div>
       </form>

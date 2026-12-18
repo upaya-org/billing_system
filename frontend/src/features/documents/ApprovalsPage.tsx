@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { documentsApi, type ApprovalTask } from '../../api/documents';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -35,7 +35,7 @@ export default function ApprovalsPage() {
   return (
     <>
       <PageHeader title="Approvals">Journals waiting for your decision. The final approval also posts the journal when you may issue it.</PageHeader>
-      {tasks.loading && <Spinner />}
+      {tasks.loading && <Loading />}
       <ErrorAlert error={tasks.error} onRetry={tasks.reload} />
       {tasks.data && tasks.data.items.length === 0 && <EmptyState>Nothing is waiting for you.</EmptyState>}
       {tasks.data && tasks.data.items.length > 0 && (

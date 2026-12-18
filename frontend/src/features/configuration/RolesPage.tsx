@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { configurationApi, type MasterRow, type PermissionEntry } from '../../api/configuration';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
-import { ErrorAlert, Spinner } from '../../components/Feedback';
+import { ErrorAlert, Loading } from '../../components/Feedback';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -41,7 +41,7 @@ function RolePermissions({ roleId, onDone }: { roleId: string; onDone: () => voi
       [roleId],
     ),
   );
-  if (loaded.loading) return <Spinner />;
+  if (loaded.loading) return <Loading />;
   if (!loaded.data) return <ErrorAlert error={loaded.error} onRetry={loaded.reload} />;
   const saved = () => {
     notify('Permissions saved.');
