@@ -13,6 +13,7 @@ import { useReference } from '../reference/ReferenceProvider';
 import { AccountForm } from './AccountForm';
 import { GroupForm } from './GroupForm';
 import { descendantIds, flattenGroups } from './groupTree';
+import { EMPTY } from '../../lib/dates';
 
 type Editing = { kind: 'account'; account: Account | null } | { kind: 'group'; group: AccountGroup | null } | null;
 
@@ -112,9 +113,9 @@ export default function AccountsPage() {
                   <Link to={`/accounts/${a.id}`}>{a.code}</Link>
                 </td>
                 <td>{a.name}</td>
-                <td className="muted">{groupById.get(a.groupId)?.name ?? ''}</td>
+                <td className="muted">{groupById.get(a.groupId)?.name ?? EMPTY}</td>
                 <td>{a.nature}</td>
-                <td>{a.subLedgerTypeId ? subLedgerTypeById.get(a.subLedgerTypeId)?.name ?? '' : ''}</td>
+                <td>{(a.subLedgerTypeId && subLedgerTypeById.get(a.subLedgerTypeId)?.name) || EMPTY}</td>
                 <td className="flags">
                   {a.isControl && <Badge>Control</Badge>}
                   {a.isCash && <Badge>Cash</Badge>}

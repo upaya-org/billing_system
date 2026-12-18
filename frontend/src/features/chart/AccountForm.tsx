@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toast';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
 import { flattenGroups } from './groupTree';
+import { ModalActions } from '../../components/Modal';
 
 interface FormState {
   code: string;
@@ -120,11 +121,11 @@ export function AccountForm({ account, onDone }: { account: Account | null; onDo
       </fieldset>
       {cashAndBank && <Alert tone="error">An account is cash or bank, not both.</Alert>}
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending || cashAndBank}>
           {save.pending ? 'Saving…' : account ? 'Save' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

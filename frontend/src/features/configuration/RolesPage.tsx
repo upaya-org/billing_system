@@ -3,7 +3,7 @@ import { configurationApi, type MasterRow, type PermissionEntry } from '../../ap
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
 import { ErrorAlert, Loading } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useMutation } from '../../hooks/useMutation';
@@ -88,11 +88,11 @@ function PermissionForm({ roleId, catalogue, current, onSaved }: { roleId: strin
         ))}
       </div>
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : 'Save permissions'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

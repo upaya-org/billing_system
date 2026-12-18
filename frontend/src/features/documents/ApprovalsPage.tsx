@@ -4,7 +4,7 @@ import { documentsApi, type ApprovalTask } from '../../api/documents';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -113,11 +113,11 @@ function DecisionForm({ task, decision, onDone }: { task: ApprovalTask; decision
         <textarea value={reason} maxLength={2000} rows={3} required={needsReason} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={decide.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant={needsReason ? 'danger' : 'primary'} disabled={decide.pending || (needsReason && !reason.trim())}>
           {decide.pending ? 'Saving…' : decision === 'Reject' ? 'Reject journal' : 'Approve journal'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

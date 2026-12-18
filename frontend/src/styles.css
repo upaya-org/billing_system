@@ -28,6 +28,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s12: 48px;
   --r: 8px; --pill: 999px; --ctl: 40px; --ctl-sm: 32px; --touch: 44px; --card-pad: 20px; --side: 248px; --top: 64px;
   --content-max: 1440px; --drawer: 480px; --marker: 3px; --icon: 20px;
+  --w-filter: 160px; --w-amount: 144px; --w-picker: 200px; --modal-wide: 860px;
 
   color-scheme: light;
   font-family: var(--font);
@@ -151,10 +152,10 @@ fieldset.checks legend { font-weight: 500; font-size: var(--fs-label); padding: 
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; margin-bottom: var(--s4); padding: var(--s3) var(--s4); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
-.toolbar .field { min-width: 160px; }
+.toolbar .field { min-width: var(--w-filter); }
 .inline-field { display: inline-flex; gap: var(--s2); align-items: center; font-size: var(--fs-label); }
 .sub-ledger-select { display: flex; flex-direction: column; gap: var(--s1); min-width: 180px; }
-input.amount { text-align: right; width: 9rem; font-variant-numeric: tabular-nums; }
+input.amount { text-align: right; width: var(--w-amount); font-variant-numeric: tabular-nums; }
 
 /* Tables -------------------------------------------------------------------------------- */
 .table-wrap { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--s4); }
@@ -179,7 +180,7 @@ tbody th[scope='row'] { font-weight: inherit; }
 .truncate { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 div.flags { display: flex; flex-wrap: wrap; gap: var(--s1); }
 td.flags .badge { margin: 0 var(--s1) var(--s1) 0; }  /* a td must stay a table cell */
-.lines-table select { width: 100%; min-width: 200px; }
+.lines-table select { width: 100%; min-width: var(--w-picker); }
 
 /* Status badges, banners, loading ------------------------------------------------------- */
 .badge { display: inline-block; padding: 2px var(--s2); border-radius: var(--pill); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 500; white-space: nowrap; background: var(--neutral-tint); color: var(--neutral-ink); }
@@ -213,7 +214,7 @@ td.flags .badge { margin: 0 var(--s1) var(--s1) 0; }  /* a td must stay a table 
 
 /* Modal (native dialog) ----------------------------------------------------------------- */
 .modal { border: none; border-radius: var(--r); padding: 0; width: min(560px, 94vw); box-shadow: var(--shadow); color: var(--ink); }
-.modal-wide { width: min(860px, 96vw); }
+.modal-wide { width: min(var(--modal-wide), 96vw); }
 .modal::backdrop { background: var(--scrim); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: var(--s4) var(--card-pad) var(--s2); }
 .modal-header h2 { margin: 0; }

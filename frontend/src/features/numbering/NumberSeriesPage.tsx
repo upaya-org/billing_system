@@ -6,14 +6,14 @@ import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { BranchSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
-import { isIsoDate, todayIso } from '../../lib/dates';
+import { EMPTY, isIsoDate, todayIso } from '../../lib/dates';
 import { useLabels } from '../reference/ReferenceProvider';
 
 const RESTART_CYCLES: RestartCycle[] = ['Never', 'Monthly', 'Yearly', 'FiscalYear'];
@@ -83,7 +83,7 @@ export default function NumberSeriesPage() {
               <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
                 <td>{s.voucherType}</td>
                 <td>{labels.branch(s.branchId)}</td>
-                <td>{s.fiscalYearId ? yearCode.get(s.fiscalYearId) ?? '' : 'All years'}</td>
+                <td>{s.fiscalYearId ? yearCode.get(s.fiscalYearId) ?? EMPTY : 'All years'}</td>
                 <td>{s.name}</td>
                 <td>
                   <code>{s.pattern}</code>
@@ -217,11 +217,11 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
         </Field>
       </div>
       <ErrorAlert error={create.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={create.pending || Boolean(pError)}>
           {create.pending ? 'Creating…' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }
@@ -259,11 +259,11 @@ function EditSeriesForm({ series, onDone }: { series: NumberSeries; onDone: (s: 
       </Field>
       <Checkbox label="Active" checked={active} onChange={setActive} />
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : 'Save'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

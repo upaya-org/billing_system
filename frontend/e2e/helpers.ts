@@ -1,9 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Signs in through the dev-token form. The token lives in sessionStorage, so every new page signs in. */
-export async function signIn(page: Page) {
-  const token = process.env.E2E_TOKEN;
-  if (!token) throw new Error('E2E_TOKEN is not set; global setup did not run');
+export async function signIn(page: Page, token = process.env.E2E_TOKEN) {
+  if (!token) throw new Error('No e2e token is set; global setup did not run');
   await page.goto('/');
   await page.getByLabel('Access token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();

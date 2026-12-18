@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
 import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -167,11 +167,11 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
         ))}
       </div>
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : row ? 'Save' : 'Add'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

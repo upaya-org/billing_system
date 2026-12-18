@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
+
+const CloseContext = createContext<(() => void) | null>(null);
 
 interface Props {
   open: boolean;
@@ -55,9 +57,25 @@ export function Modal({ open, title, onClose, children, wide }: Props) {
               ×
             </Button>
           </header>
-          <div className="modal-body">{children}</div>
+          <div className="modal-body">
+            <CloseContext.Provider value={onClose}>{children}</CloseContext.Provider>
+          </div>
         </>
       )}
     </dialog>
+  );
+}
+
+/**
+ * The button row of a form. Inside a Modal it starts with Cancel, so Cancel is on the left
+ * and the main action, written last, is on the right (UI rules 4.4). Elsewhere it is a plain row.
+ */
+export function ModalActions({ children }: { children: ReactNode }) {
+  const close = useContext(CloseContext);
+  return (
+    <div className="actions">
+      {close && <Button onClick={close}>Cancel</Button>}
+      {children}
+    </div>
   );
 }

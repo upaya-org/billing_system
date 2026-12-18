@@ -7,7 +7,7 @@ import { P } from '../../auth/permissions';
 import { Button, ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Alert, EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -188,11 +188,11 @@ function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
         Close the last period first. Running it again posts only what changed since.
       </p>
       <ErrorAlert error={close.error} />
-      <div className="actions">
+      <ModalActions>
         <Button variant="danger" disabled={close.pending} onClick={() => void run()}>
           {close.pending ? 'Closing…' : 'Close the year'}
         </Button>
-      </div>
+      </ModalActions>
     </>
   );
 }
@@ -288,11 +288,11 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
         </>
       )}
       <ErrorAlert error={create.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={create.pending || !datesOk || Boolean(periodError)}>
           {create.pending ? 'Creating…' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }
@@ -328,11 +328,11 @@ function ChangeStateForm({ period, transition, onDone }: { period: Period; trans
         <textarea value={reason} maxLength={500} required={transition.needsReason} rows={3} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={change.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={change.pending}>
           {change.pending ? 'Saving…' : transition.label}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

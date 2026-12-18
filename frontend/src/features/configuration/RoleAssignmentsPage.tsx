@@ -3,7 +3,7 @@ import { configurationApi, type RoleAssignment, type ScopeKind } from '../../api
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { Badge, EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -208,11 +208,11 @@ function AssignForm({ principals, roles, nodes, onDone }: { principals: Option[]
         </fieldset>
       )}
       <ErrorAlert error={assign.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={!valid || assign.pending}>
           {assign.pending ? 'Assigning…' : 'Assign role'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

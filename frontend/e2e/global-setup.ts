@@ -6,8 +6,13 @@ import { fileURLToPath } from 'node:url';
  * Mints a dev token (scripts/dev-token.mjs) and seeds a fresh database through the API:
  * company, one business segment, one branch, this year's fiscal year and number series.
  * Skipped when the books already exist, so a local re-run against the same database works.
- * The token goes to the tests in E2E_TOKEN.
+ * The tokens go to the tests in E2E_TOKEN (every permission) and E2E_VIEWER_TOKEN (view only).
  */
+export const VIEWER = [
+  'ledger.chart.view', 'ledger.periods.view', 'ledger.vouchers.view', 'ledger.reports.view',
+  'configuration.masters.view', 'documents.journals.view',
+];
+
 export default async function globalSetup() {
   const api = process.env.E2E_API_URL ?? 'http://localhost:3010';
   const secret = process.env.E2E_DEV_SECRET;
@@ -16,10 +21,14 @@ export default async function globalSetup() {
   const tenant = process.env.E2E_TENANT_ID ?? '00000000-0000-7000-8000-000000000001';
 
   const script = fileURLToPath(new URL('../scripts/dev-token.mjs', import.meta.url));
-  const token = execFileSync(process.execPath, [script, '--secret', secret, '--issuer', issuer, '--tenant', tenant, '--name', 'E2E User'], {
-    encoding: 'utf8',
-  }).trim();
+  const mint = (name: string, roles?: string) =>
+    execFileSync(process.execPath, [script, '--secret', secret, '--issuer', issuer, '--tenant', tenant, '--name', name, ...(roles ? ['--roles', roles] : [])], {
+      encoding: 'utf8',
+    }).trim();
+  const token = mint('E2E User');
   process.env.E2E_TOKEN = token;
+  // A read-only user (the Viewer role in docs/ui_guidelines.md section 1): view permissions only.
+  process.env.E2E_VIEWER_TOKEN = mint('E2E Viewer', VIEWER.join(','));
 
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const res = await fetch(`${api}${path}`, {

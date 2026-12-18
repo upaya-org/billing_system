@@ -7,7 +7,7 @@ import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Alert, Badge, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Card, Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -206,11 +206,11 @@ function ReverseForm({ voucher }: { voucher: Voucher }) {
         <textarea value={reason} maxLength={500} rows={3} required onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={reverse.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="danger" disabled={!valid || reverse.pending}>
           {reverse.pending ? 'Reversing…' : 'Reverse voucher'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

@@ -7,7 +7,7 @@ import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { Alert, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Modal, ModalActions } from '../../components/Modal';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Card } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -302,11 +302,11 @@ function TemplateForm({ lines, segmentId, onDone }: { lines: LineDraft[]; segmen
       <Checkbox label="Keep the amounts (otherwise they are typed each time)" checked={keepAmounts} onChange={setKeepAmounts} />
       {segmentId && <Checkbox label="Keep the business segment" checked={keepSegment} onChange={setKeepSegment} />}
       <ErrorAlert error={create.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={create.pending || !name.trim()}>
           {create.pending ? 'Saving…' : 'Save template'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

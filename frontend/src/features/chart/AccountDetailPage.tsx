@@ -12,7 +12,7 @@ import { Card, StatTile, Table, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { formatDate, isIsoDate, startOfMonthIso, todayIso } from '../../lib/dates';
+import { EMPTY, formatDate, isIsoDate, startOfMonthIso, todayIso } from '../../lib/dates';
 import { formatBalance, formatNonZero } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
 
@@ -36,7 +36,7 @@ export default function AccountDetailPage() {
     <>
       <PageHeader title={`${account.code} · ${account.name}`} back={{ to: '/accounts', label: 'Chart of accounts' }}>
         {account.nature}
-        {account.subLedgerTypeId && ` · sub-ledger type ${subLedgerTypeById.get(account.subLedgerTypeId)?.name ?? ''}`}
+        {account.subLedgerTypeId && ` · sub-ledger type ${subLedgerTypeById.get(account.subLedgerTypeId)?.name ?? EMPTY}`}
         {!account.active && (
           <>
             {' '}

@@ -352,7 +352,7 @@ Map every project status to one of these five and keep it the same on every scre
 | Card, KPI card, data table (4.3) | `frontend/src/components/Surfaces.tsx`: `Card`, `Tiles`, `StatTile`, `Table` |
 | Page header, banner, status badge, empty state, loading (3.2, 4.3, 4.4) | `frontend/src/components/Feedback.tsx`: `PageHeader` (with `back`), `Alert`, `ErrorAlert`, `StatusBadge`, `Badge`, `EmptyState`, `Loading` (skeleton), `LoadMore` |
 | Inputs (4.2) | `frontend/src/components/Field.tsx` (`Field`, `Checkbox`); pickers over master lists in `Pickers.tsx`. A control with `required` gets the "*" from CSS |
-| Modal, toast (4.4) | `Modal.tsx` (native `<dialog>`; Esc and backdrop close it unless something was typed), `Toast.tsx` (4 seconds, bottom right) |
+| Modal, toast (4.4) | `Modal.tsx` (native `<dialog>`; Esc and backdrop close it unless something was typed; `ModalActions` is a form's button row and adds Cancel on the left inside a modal), `Toast.tsx` (4 seconds, bottom right) |
 | App shell and drawer (3.1, 3.3) | `frontend/src/components/Layout.tsx`. Below 900 px the sidebar is a drawer opened from the menu button |
 | Money, dates, empty value, counts (6.1) | `frontend/src/lib/money.ts` (`formatAmount`, lakh grouping by currency), `lib/dates.ts` (`formatDate` "17 Dec 2026", `formatDateTime` 24-hour, `EMPTY` "–"), `lib/text.ts` (`count`) |
 
@@ -364,7 +364,9 @@ How to use them:
 - Use `<span className="id">` (or `className="id"` on a link or cell) for voucher numbers and codes. `<code>` is only for technical tokens.
 - Amounts go in `num` cells through `formatAmount`, `formatBalance` or `formatNonZero`. Never format money by hand.
 - Use the `Badge` with a tone only for results that are not record statuses, such as "Reconciles" or "3 problems found".
-- `npm run check`, `npm run build` and `npm run e2e` pass before a screen is done.
+- A form's button row is `<ModalActions>`, with the main action written last. Inside a modal it adds Cancel on the left.
+- A new size goes into `:root` in `styles.css` as a token first; rules below `:root` use only `var(--…)`. Media query widths are the one exception, because CSS cannot read a variable there.
+- `npm run check`, `npm run build` and `npm run e2e` pass before a screen is done. The e2e suite (`frontend/e2e/screens.spec.ts`) checks part of the "Before a screen is done" list on every screen: no console errors or failed API calls, no sideways scroll at 360, 768, 1280 and 1440 px, a focus ring on the first Tab stops, and, signed in as a Viewer, no menu item or action button the role cannot use. Add each new screen to its lists.
 
 ## Appendix B. Rules not met yet
 
@@ -380,7 +382,6 @@ These are known gaps. Close them when the screen is next worked on, or when the 
 | 4.1 | No "More" menu; the journal draft header can show up to five actions | Build the menu when a header needs it often |
 | 4.3, data table | No sortable columns or 25/50/100 page sizes; lists use keyset paging with "Load more" (100 rows), and the name column does not stay in view while scrolling sideways | The API pages with cursors and sorts on the server; sorting needs API support |
 | 4.3, KPI card | KPI cards on the dashboard do not open the list behind the number (rule 7.10) | Link each tile when the matching filtered list exists |
-| 4.4, modal | Forms in modals have the close cross but no separate Cancel button | Add Cancel to the shared form actions |
 | 5, long form | The journal form is one page, not a stepper; drafts are saved by "Save draft", not automatically, and leaving an unsaved form gives no warning (rule 7.8) | Needs a decision on auto-saved journal drafts |
 | 6.1, KPI short form | Dashboard figures are in full, not "NPR 24.5 L" | Add with the number format setting |
 | 6.1, empty value | Debit and credit columns leave a zero side blank, which is the accounting convention; other empty values show "–" | Deliberate; confirm with the accountant |
