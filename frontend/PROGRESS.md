@@ -10,7 +10,7 @@ The web app covers every endpoint the API (`apps/api`, `docs/api/ledger.openapi.
 
 ## Checks
 
-- `npm run check` (typecheck, lint, 27 unit and component tests) passes.
+- `npm run check` (typecheck, lint, 29 unit and component tests) passes.
 - `npm run e2e` (Playwright, `e2e/`) passes against the real API on a fresh PostgreSQL 17 database: journal drafted, issued and seen in the trial balance; every fixed-path screen at 1360px and phone size with no console error and no failed API call, no sideways scroll at 360, 768, 1280 and 1440 px and a visible focus ring; a view-only user sees no action it cannot use; modal Cancel closes the form. Runs in CI (`.github/workflows/e2e.yml`).
 - `npm run build` passes: one chunk per screen, 288 kB vendor chunk (94 kB gzip).
 - Smoke test on 16 Dec 2026: every screen and the main flows (sign in, post a journal with a sub-ledger line, reverse, soft close, edit an account, map a role, number preview, all three reports, sign out) ran in headless Chromium against a mock of the ledger API. No console errors and no runtime errors. The requests matched the API contract (Idempotency-Key on every create, `rowVersion` plus only changed fields on PATCH, amounts as strings). - Run against the real API and a fresh database on 17 Dec 2026 (API under `npm run dev`, headless Chromium, 1360px and 390px): maker drafts a journal and submits it, checker approves it from Approvals and it posts; template saved from a journal and used to start another; company profile created and edited; a branch added and renamed, then offered in the journal form; every report, the dashboard, roles and permissions, role assignments, periods with year-end close, opening balances. No console errors, no failed requests.
@@ -53,6 +53,10 @@ Checked on 18 Dec 2026 against [beta_prd_updated.md](../beta_prd_updated.md). "W
 | 11 | Onboarding | Open the books (set-up with the base chart), opening balances | Guided set-up wizard (country, industry, hierarchy, taxes, numbering, users); import templates with row-level errors; history import | API |
 
 ## Done
+
+**18 Dec 2026, Nepal fixes.** A Nepal (NPR) book loads no SSCL ledgers and the dashboard no longer warns about them; the company screen accepts `Asia/Kathmandu`; the number series hint shows the Nepal pattern `UCC-SI/{SEQ}/{FY}`. Nepal invoice plan: [docs/nepal_mandate.md](../docs/nepal_mandate.md).
+
+**18 Dec 2026, number series for Sri Lanka invoices.** Number series screen: Code (the QQQQ part, printed by `{CODE}`), Variant (separate counters such as TAX and NON_TAX) and a calendar-month restart, with readable restart names (API migration 0022). Plan for the tax and non-tax invoice templates: [docs/srilanka_mandate.md](../docs/srilanka_mandate.md) section 9.
 
 **18 Dec 2026, UI rules section 9 (build rules and screen checklist).** Raw widths left in `styles.css` became tokens (`--w-filter`, `--w-amount`, `--w-picker`, `--modal-wide`). Table cells that showed nothing for a missing group, sub-ledger type or fiscal year now show "–". Modal forms get Cancel on the left through the shared `ModalActions` row. The e2e screens test now also fails on sideways scroll at 360, 768, 1280 and 1440 px and on a missing focus ring, and a new Viewer run (view permissions only) checks that the menu and every screen it can open show no action it cannot use. Audited with no change needed: no browser `alert`/`confirm`/`prompt`, no inline styles or colours in components, web addresses carry only IDs, one orange button.
 

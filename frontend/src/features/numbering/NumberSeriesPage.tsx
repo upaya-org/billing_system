@@ -16,8 +16,15 @@ import { useMutation } from '../../hooks/useMutation';
 import { EMPTY, isIsoDate, todayIso } from '../../lib/dates';
 import { useLabels } from '../reference/ReferenceProvider';
 
-const RESTART_CYCLES: RestartCycle[] = ['Never', 'Monthly', 'Yearly', 'FiscalYear'];
-const TOKENS = /\{(YYYY|YY|MMM|MM|FY|BRANCH|SEQ)\}/g;
+const RESTART_CYCLES: RestartCycle[] = ['Never', 'CalendarMonth', 'Monthly', 'Yearly', 'FiscalYear'];
+const CYCLE_LABEL: Record<RestartCycle, string> = {
+  Never: 'Never (continues every month)',
+  CalendarMonth: 'Each calendar month',
+  Monthly: 'Each fiscal period',
+  Yearly: 'Each calendar year',
+  FiscalYear: 'Each fiscal year',
+};
+const TOKENS = /\{(YYYY|YY|MMM|MM|FY|BRANCH|CODE|SEQ)\}/g;
 
 /** Same checks as the API's CreateNumberSeries.pattern. Returns an error message or undefined. */
 export function patternError(pattern: string): string | undefined {
@@ -25,6 +32,18 @@ export function patternError(pattern: string): string | undefined {
   if (/\s/.test(pattern)) return 'No spaces';
   if (!pattern.includes('{SEQ}')) return 'The pattern must contain {SEQ}';
   if (/[{}]/.test(pattern.replace(TOKENS, ''))) return 'Unknown token in the pattern';
+  return undefined;
+}
+
+/** Same rule as the API's restartCycleError: after a restart the pattern must print what changed, or numbers repeat. */
+export function restartError(pattern: string, cycle: RestartCycle): string | undefined {
+  const year = /\{(YYYY|YY)\}/.test(pattern);
+  const month = /\{(MMM|MM)\}/.test(pattern);
+  const fy = pattern.includes('{FY}');
+  if (cycle === 'Yearly' && !year) return 'A yearly restart needs {YY} or {YYYY} in the pattern';
+  if (cycle === 'CalendarMonth' && !(year && month)) return 'A calendar-month restart needs a year ({YY} or {YYYY}) and a month ({MM} or {MMM}) in the pattern';
+  if (cycle === 'Monthly' && !((year || fy) && month)) return 'A monthly restart needs a year ({YY}, {YYYY} or {FY}) and a month ({MM} or {MMM}) in the pattern';
+  if (cycle === 'FiscalYear' && !fy) return 'A fiscal-year restart needs {FY} in the pattern';
   return undefined;
 }
 
@@ -87,9 +106,11 @@ export default function NumberSeriesPage() {
                 <td>{s.name}</td>
                 <td>
                   <code>{s.pattern}</code>
+                  {s.code && <span className="muted small"> · code {s.code}</span>}
+                  {s.variant && <span className="muted small"> · {s.variant}</span>}
                   {s.seqPadding > 0 && <span className="muted small"> · pad {s.seqPadding}</span>}
                 </td>
-                <td>{s.restartCycle}</td>
+                <td>{CYCLE_LABEL[s.restartCycle]}</td>
                 <td><StatusBadge status={s.active ? "Active" : "Inactive"} /></td>
                 <td className="row-actions">
                   <Button size="sm" onClick={() => setPreviewOf(s)}>
@@ -142,18 +163,21 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
     fiscalYearId: null,
     name: '',
     pattern: 'JV_{YY}{MMM}_{BRANCH}_{SEQ}',
+    code: null,
+    variant: '',
     seqPadding: 0,
     restartCycle: 'Monthly',
     maxLength: 40,
   });
   const set = <K extends keyof CreateNumberSeriesInput>(k: K, v: CreateNumberSeriesInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const create = useMutation(useCallback((body: CreateNumberSeriesInput, key: string) => ledgerApi.createNumberSeries(body, key), []));
-  const pError = patternError(form.pattern);
+  const pError = patternError(form.pattern) ?? restartError(form.pattern, form.restartCycle);
+  const codeError = form.pattern.includes('{CODE}') && !form.code ? 'A pattern with {CODE} needs a code' : undefined;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (pError) return;
-    const saved = await create.run({ ...form, name: form.name.trim() });
+    if (pError || codeError) return;
+    const saved = await create.run({ ...form, name: form.name.trim(), code: form.code?.trim() || null });
     if (saved) {
       notify(`Series ${saved.name} created.`);
       onDone(saved);
@@ -194,17 +218,30 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
           error={pError ?? fe.pattern}
           hint={
             <>
-              Tokens: <code>{'{YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {SEQ}'}</code>. Sri Lanka: <code>{'{YY}{MMM}_{BRANCH}_{SEQ}'}</code> gives 26OCT_BR03_1.
+              Tokens: <code>{'{YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {CODE} {SEQ}'}</code>. Sri Lanka: <code>{'{YY}{MMM}_{CODE}_{SEQ}'}</code> with
+              code ADET gives 26JUN_ADET_1. Nepal: <code>{'UCC-SI/{SEQ}/{FY}'}</code>, padding 7 and fiscal year 83-84 gives UCC-SI/0187821/83-84.
             </>
           }
         >
           <input value={form.pattern} maxLength={100} required onChange={(e) => set('pattern', e.target.value)} />
         </Field>
+        <Field label="Code" hint="The QQQQ part printed by {CODE}: 1 to 15 letters or digits, such as a branch, unit or project" error={codeError ?? fe.code}>
+          <input
+            value={form.code ?? ''}
+            maxLength={15}
+            pattern="[A-Za-z0-9]{1,15}"
+            required={form.pattern.includes('{CODE}')}
+            onChange={(e) => set('code', e.target.value || null)}
+          />
+        </Field>
+        <Field label="Variant" hint="Leave empty for the ordinary series. TAX and NON_TAX keep separate counters for one voucher type" error={fe.variant}>
+          <input value={form.variant} maxLength={30} pattern="[A-Z_]{0,30}" onChange={(e) => set('variant', e.target.value.toUpperCase())} />
+        </Field>
         <Field label="Restart cycle" error={fe.restartCycle}>
           <select value={form.restartCycle} onChange={(e) => set('restartCycle', e.target.value as RestartCycle)}>
             {RESTART_CYCLES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {CYCLE_LABEL[c]}
               </option>
             ))}
           </select>
@@ -212,13 +249,13 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
         <Field label="Running number padding" hint="0 for none; 5 gives 00001" error={fe.seqPadding}>
           <input type="number" min={0} max={12} value={form.seqPadding} onChange={(e) => set('seqPadding', clampInt(e.target.value, 0, 12))} />
         </Field>
-        <Field label="Maximum length" hint="40 for Sri Lanka" error={fe.maxLength}>
+        <Field label="Maximum length" hint="40 for Sri Lanka tax invoices" error={fe.maxLength}>
           <input type="number" min={8} max={100} value={form.maxLength} onChange={(e) => set('maxLength', clampInt(e.target.value, 8, 100))} />
         </Field>
       </div>
       <ErrorAlert error={create.error} />
       <ModalActions>
-        <Button type="submit" variant="primary" disabled={create.pending || Boolean(pError)}>
+        <Button type="submit" variant="primary" disabled={create.pending || Boolean(pError) || Boolean(codeError)}>
           {create.pending ? 'Creating…' : 'Create'}
         </Button>
       </ModalActions>
@@ -249,7 +286,8 @@ function EditSeriesForm({ series, onDone }: { series: NumberSeries; onDone: (s: 
   return (
     <form className="form" onSubmit={submit}>
       <p className="muted">
-        Pattern <code>{series.pattern}</code>, padding {series.seqPadding} and restart cycle {series.restartCycle} cannot change once a number is issued.
+        Pattern <code>{series.pattern}</code>, code, variant, padding {series.seqPadding} and restart cycle ({CYCLE_LABEL[series.restartCycle]}) cannot change
+        once a number is issued.
       </p>
       <Field label="Name">
         <input value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />

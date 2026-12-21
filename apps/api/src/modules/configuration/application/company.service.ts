@@ -32,7 +32,7 @@ export const PutCompany = z.strictObject({
   billPrefix: z.string().regex(/^[^\s]{1,40}$/),
   country: z.string().regex(/^[A-Z]{2}$/),
   baseCurrency: z.string().regex(/^[A-Z]{3}$/),
-  timezone: z.string().refine((tz) => Intl.supportedValuesOf('timeZone').includes(tz) || tz === 'UTC', 'unknown IANA time zone'),
+  timezone: z.string().max(60).refine(isTimeZone, 'unknown IANA time zone'),
   calendar: z.enum(['GREGORIAN', 'BIKRAM_SAMBAT']).optional(),
   qtyDecimals: z.number().int().min(0).max(8).optional(),
   rateDecimals: z.number().int().min(0).max(8).optional(),
@@ -86,4 +86,18 @@ export class CompanyService {
 async function load(trx: Tx, lock: boolean) {
   const { rows } = await sql<Record<string, unknown>>`SELECT * FROM cfg.company ${lock ? sql`FOR UPDATE` : sql``}`.execute(trx);
   return rows[0];
+}
+
+/**
+ * Any IANA name the runtime knows, aliases included. Intl.supportedValuesOf lists only
+ * canonical CLDR names, which still say Asia/Katmandu and Asia/Calcutta, so it refused
+ * Asia/Kathmandu and Asia/Kolkata.
+ */
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
