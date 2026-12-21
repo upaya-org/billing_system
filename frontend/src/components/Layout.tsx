@@ -28,6 +28,20 @@ const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
+    group: 'Sales',
+    items: [
+      { to: '/sales-invoices', label: 'Sales invoices', permission: P.SalesView },
+      { to: '/credit-notes', label: 'Credit notes', permission: P.SalesView },
+    ],
+  },
+  {
+    group: 'Purchases',
+    items: [
+      { to: '/purchase-invoices', label: 'Purchase invoices', permission: P.PurchasesView },
+      { to: '/debit-notes', label: 'Debit notes', permission: P.PurchasesView },
+    ],
+  },
+  {
     group: 'Accounting',
     items: [
       { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },

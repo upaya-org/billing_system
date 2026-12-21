@@ -1,6 +1,9 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { documentsApi, type ApprovalTask } from '../../api/documents';
+import { documentPath, KINDS } from '../trade/kinds';
+
+const TYPE_LABEL: Record<string, string> = { CONTRA: 'Contra', JOURNAL: 'Journal', ...Object.fromEntries(Object.values(KINDS).map((k) => [k.type, k.singular])) };
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
@@ -60,7 +63,7 @@ export default function ApprovalsPage() {
               <tr key={t.id}>
                 <td>{formatDate(t.document.documentDate)}</td>
                 <td>
-                  <Link to={`/journals/drafts/${t.document.id}`}>{t.document.narration || (t.document.type === 'CONTRA' ? 'Contra' : 'Journal')}</Link>
+                  <Link to={documentPath(t.document.type, t.document.id)}>{t.document.narration || TYPE_LABEL[t.document.type] || 'Journal'}</Link>
                 </td>
                 <td>{labels.branch(t.document.branchId)}</td>
                 <td className="num">{formatAmount(t.document.total, scale)}</td>
@@ -103,7 +106,7 @@ function DecisionForm({ task, decision, onDone }: { task: ApprovalTask; decision
     const result = await decide.run({ decision, reason: reason.trim() || null });
     if (result) {
       const posted = result.document.status === 'Issued' && result.document.number;
-      notify(decision === 'Reject' ? 'Journal rejected.' : posted ? `Approved and posted as ${result.document.number}.` : 'Approved.');
+      notify(decision === 'Reject' ? 'Rejected.' : posted ? `Approved and posted as ${result.document.number}.` : 'Approved.');
       onDone();
     }
   };
@@ -115,7 +118,7 @@ function DecisionForm({ task, decision, onDone }: { task: ApprovalTask; decision
       <ErrorAlert error={decide.error} />
       <ModalActions>
         <Button type="submit" variant={needsReason ? 'danger' : 'primary'} disabled={decide.pending || (needsReason && !reason.trim())}>
-          {decide.pending ? 'Saving…' : decision === 'Reject' ? 'Reject journal' : 'Approve journal'}
+          {decide.pending ? 'Saving…' : decision}
         </Button>
       </ModalActions>
     </form>

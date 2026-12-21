@@ -287,3 +287,6 @@ details.dimension summary { cursor: pointer; font-weight: 600; }
   .print-only { display: block; }
   .print-brand { padding-bottom: var(--s4); margin-bottom: var(--s4); border-bottom: 2px solid var(--brand); }
 }
+.trade-line-item { display: grid; gap: var(--s2); }
+.trade-lines input.amount { width: 96px; }
+.trade-lines select { min-width: 160px; }

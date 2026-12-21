@@ -37,6 +37,12 @@ export const P = {
   DocJournalsIssue: 'documents.journals.issue',
   ApprovalsDecide: 'documents.approvals.decide',
   TemplatesManage: 'documents.journal_templates.manage',
+  SalesView: 'documents.sales.view',
+  SalesDraft: 'documents.sales.draft',
+  SalesIssue: 'documents.sales.issue',
+  PurchasesView: 'documents.purchases.view',
+  PurchasesDraft: 'documents.purchases.draft',
+  PurchasesIssue: 'documents.purchases.issue',
 } as const;
 
 export type Permission = (typeof P)[keyof typeof P];
