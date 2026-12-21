@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!--
+  Sri Lanka non-tax invoice (supplies not subject to VAT). Must not look like a Tax Invoice (T-11).
+  Layout follows the tax invoice so both print alike. Labels: lk/<lang>.json. Data contract: templates/README.md.
+-->
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <title>{{doc.title}} {{doc.number}}</title>
+  <link rel="stylesheet" href="print.css">
+</head>
+<body>
+  <header class="doc-head">
+    <div>{{#supplier.logoUrl}}<img class="logo" src="{{supplier.logoUrl}}" alt="">{{/supplier.logoUrl}}</div>
+    <div>
+      <h1 class="title">{{doc.title}}</h1>
+      {{#doc.copyLabel}}<div class="copy-mark">{{doc.copyLabel}}</div>{{/doc.copyLabel}}
+    </div>
+  </header>
+
+  <section class="meta">
+    <div><span class="label">{{t.dateOfInvoice}}</span><span class="value">{{doc.date}}</span></div>
+    <div><span class="label">{{doc.numberLabel}}</span><span class="value">{{doc.number}}</span></div>
+  </section>
+
+  <section class="parties">
+    <div class="party">
+      <h2>{{t.supplier}}</h2>
+      <div><span class="label">{{supplier.taxIdLabel}}</span> <span class="value">{{supplier.taxId}}</span></div>
+      <div class="name">{{supplier.name}}</div>
+      <div class="address">{{supplier.address}}</div>
+      {{#supplier.phone}}<div><span class="label">{{t.telephone}}</span> {{supplier.phone}}</div>{{/supplier.phone}}
+    </div>
+    <div class="party">
+      <h2>{{t.purchaser}}</h2>
+      <div><span class="label">{{purchaser.taxIdLabel}}</span> <span class="value">{{purchaser.taxId}}</span></div>
+      <div class="name">{{purchaser.name}}</div>
+      <div class="address">{{purchaser.address}}</div>
+      {{#purchaser.phone}}<div><span class="label">{{t.telephone}}</span> {{purchaser.phone}}</div>{{/purchaser.phone}}
+    </div>
+  </section>
+
+  <section class="meta">
+    <div><span class="label">{{t.dateOfSupply}}</span><span class="value">{{doc.dateOfSupply}}</span></div>
+    {{#doc.placeOfSupply}}<div><span class="label">{{t.placeOfSupply}}</span><span class="value">{{doc.placeOfSupply}}</span></div>{{/doc.placeOfSupply}}
+  </section>
+  {{#doc.additionalInfo}}<div class="note"><span class="label">{{t.additionalInfo}}</span> {{doc.additionalInfo}}</div>{{/doc.additionalInfo}}
+
+  <table class="lines">
+    <thead>
+      <tr>
+        <th>{{t.reference}}</th>
+        <th>{{t.description}}</th>
+        <th class="num">{{t.quantity}}</th>
+        <th class="num">{{t.unitPrice}}</th>
+        <th class="num">{{t.amount}} ({{doc.currency}})</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#lines}}
+      <tr>
+        <td>{{reference}}</td>
+        <td>{{description}}</td>
+        <td class="num">{{quantity}}</td>
+        <td class="num">{{unitPrice}}</td>
+        <td class="num">{{amount}}</td>
+      </tr>
+      {{/lines}}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    {{#totals}}
+    <tr{{#grand}} class="grand"{{/grand}}><td>{{label}}</td><td class="num">{{amount}}</td></tr>
+    {{/totals}}
+  </table>
+
+  {{#doc.amountInWords}}<div class="words"><span class="label">{{t.amountInWords}}</span> {{doc.amountInWords}}</div>{{/doc.amountInWords}}
+  {{#doc.paymentModes}}<div class="note"><span class="label">{{t.paymentMode}}</span> {{doc.paymentModes}}</div>{{/doc.paymentModes}}
+
+  {{#doc.footerText}}<div class="note">{{doc.footerText}}</div>{{/doc.footerText}}
+  <footer class="doc-foot">
+    <span>{{print.note}}</span>
+    <span>{{#print.printedBy}}{{t.printedBy}}: {{print.printedBy}}, {{print.printedAt}}{{/print.printedBy}}</span>
+  </footer>
+</body>
+</html>

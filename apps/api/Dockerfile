@@ -29,6 +29,7 @@ COPY --from=deps /app/node_modules node_modules
 COPY --from=deps /app/apps/api/node_modules apps/api/node_modules
 COPY apps/api/package.json apps/api/
 COPY apps/api/db apps/api/db
+COPY apps/api/templates apps/api/templates
 COPY --from=build /app/apps/api/dist apps/api/dist
 WORKDIR /app/apps/api
 USER node
