@@ -9,7 +9,9 @@
  *     after it was applied stops the run: migrations are append-only, like the ledger.
  *  3. Grants the application role what it needs on the worker schema.
  *
- * Usage: MIGRATION_DATABASE_URL=postgres://... node dist/db/migrate.js
+ * Usage: MIGRATION_DATABASE_URL=postgres://... node dist/db/migrate.js [--status]
+ *   --status  read-only: list applied, pending and changed migrations; exit 1 if any are
+ *             pending or changed. Changes nothing, so it is safe against any database.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -20,9 +22,46 @@ import { Client, Pool } from 'pg';
 // Works from source (db/migrate.ts) and from the build (dist/db/migrate.js).
 const MIGRATIONS_DIR = [join(__dirname, 'migrations'), join(__dirname, '..', '..', 'db', 'migrations')].find((d) => existsSync(d))!;
 
+function migrationFiles(): { file: string; text: string; sha: string }[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f))
+    .sort()
+    .map((file) => {
+      const text = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
+      return { file, text, sha: createHash('sha256').update(text).digest('hex') };
+    });
+}
+
+async function status(connectionString: string): Promise<void> {
+  const client = new Client({ connectionString, application_name: 'cfp-migrate-status' });
+  await client.connect();
+  try {
+    // Older databases keep the table in public until the next migrate run moves it.
+    const t = (await client.query<{ t: string | null }>(
+      "SELECT coalesce(to_regclass('migration.schema_migration'), to_regclass('public.schema_migration'))::text AS t")).rows[0]!.t;
+    const applied = new Map(
+      t ? (await client.query<{ name: string; sha256: string }>(`SELECT name, sha256 FROM ${t}`)).rows.map((r) => [r.name, r.sha256]) : [],
+    );
+    let behind = 0;
+    for (const { file, sha } of migrationFiles()) {
+      const previous = applied.get(file);
+      const state = !previous ? 'PENDING' : previous !== sha ? 'CHANGED' : 'applied';
+      if (state !== 'applied') behind++;
+      console.log(`${state.padEnd(8)} ${file}`);
+      applied.delete(file);
+    }
+    for (const name of applied.keys()) console.log(`UNKNOWN  ${name} (applied, no file in this checkout)`);
+    console.log(behind ? `\n${behind} migration(s) not applied cleanly; run: npm run migrate` : '\nup to date');
+    if (behind) process.exitCode = 1;
+  } finally {
+    await client.end();
+  }
+}
+
 async function main(): Promise<void> {
   const connectionString = process.env.MIGRATION_DATABASE_URL;
   if (!connectionString) throw new Error('MIGRATION_DATABASE_URL is not set');
+  if (process.argv.includes('--status')) return status(connectionString);
 
   const pool = new Pool({ connectionString, max: 2 });
   pool.on('error', (error) => console.error('idle client error', error));
@@ -46,10 +85,7 @@ async function main(): Promise<void> {
       (await client.query<{ name: string; sha256: string }>('SELECT name, sha256 FROM migration.schema_migration')).rows.map((r) => [r.name, r.sha256]),
     );
 
-    const files = readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{4}_[a-z0-9_]+\.sql$/.test(f)).sort();
-    for (const file of files) {
-      const text = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
-      const sha = createHash('sha256').update(text).digest('hex');
+    for (const { file, text, sha } of migrationFiles()) {
       const previous = applied.get(file);
       if (previous) {
         if (previous !== sha) throw new Error(`${file} changed after it was applied; add a new migration instead`);

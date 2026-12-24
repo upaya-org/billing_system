@@ -1,7 +1,7 @@
 API = apps/api
 WEB = frontend
 
-.PHONY: install build dev start migrate typecheck test
+.PHONY: install build dev start migrate migrate-status typecheck test
 
 install:
 	npm install
@@ -27,6 +27,10 @@ start:
 
 migrate:
 	npm run migrate --workspace $(API)
+
+# Read-only: which migrations the database is missing. Exit 1 if behind.
+migrate-status:
+	npm run migrate:status --workspace $(API)
 
 typecheck:
 	npm run typecheck --workspace $(API)
