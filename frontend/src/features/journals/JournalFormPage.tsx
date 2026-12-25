@@ -1,3 +1,4 @@
+import { env } from '../../config/env';
 import { useCallback, useEffect, useMemo, useReducer, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { documentsApi, type JournalDocument, type JournalDraftInput, type JournalTemplate } from '../../api/documents';
@@ -72,7 +73,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
   };
 
   // Journal templates (FR-JV-1): the lines, and the segment when the template has one.
-  const templates = useAsync(useCallback((s: AbortSignal) => documentsApi.listTemplates(s), []), !doc && can(P.DocJournalsView));
+  const templates = useAsync(useCallback((s: AbortSignal) => documentsApi.listTemplates(s), []), env.journalTemplates && !doc && can(P.DocJournalsView));
   const activeTemplates = (templates.data?.items ?? []).filter((t) => t.active);
   const startFrom = (templateId: string) => {
     const t = activeTemplates.find((x) => x.id === templateId);
@@ -244,7 +245,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
           >
             Clear lines
           </Button>
-          {can(P.TemplatesManage) && (
+          {env.journalTemplates && can(P.TemplatesManage) && (
             <Button disabled={filled.length === 0} onClick={() => setSavingTemplate(true)}>
               Save lines as template
             </Button>

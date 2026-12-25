@@ -5,7 +5,7 @@ import { signIn, watchForErrors } from './helpers';
 // Every screen with a fixed path (App.tsx). Each must render its heading with no console
 // error, no uncaught error and no failed API call (UI rules 9, "Before a screen is done").
 const SCREENS = [
-  '/', '/journals', '/journals/new', '/journals/drafts', '/journals/templates', '/approvals', '/periods',
+  '/', '/journals', '/journals/new', '/journals/drafts', '/approvals', '/periods',
   '/periods/opening-balances', '/accounts', '/account-roles', '/sub-ledgers', '/numbering', '/reference',
   '/reports/trial-balance', '/reports/sub-ledger', '/reports/integrity', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
@@ -14,7 +14,7 @@ const SCREENS = [
 
 // The screens a Viewer may open (the view permissions in global-setup.ts).
 const VIEWER_SCREENS = [
-  '/', '/journals', '/journals/drafts', '/journals/templates', '/periods', '/accounts', '/account-roles', '/sub-ledgers',
+  '/', '/journals', '/journals/drafts', '/periods', '/accounts', '/account-roles', '/sub-ledgers',
   '/numbering', '/reference', '/reports/trial-balance', '/reports/sub-ledger', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
   '/setup', '/setup/company', '/setup/branches',

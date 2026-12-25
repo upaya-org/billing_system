@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
@@ -46,7 +47,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },
       { to: '/journals', label: 'Posted vouchers', permission: P.VouchersView },
-      { to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView },
+      ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView }] : []),
       { to: '/periods', label: 'Periods and close', permission: P.PeriodsView },
     ],
   },

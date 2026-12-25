@@ -23,4 +23,9 @@ export const env = {
   idleTimeoutMs: readIdleMinutes() * 60_000,
   /** API paths are same-origin; the dev server or load balancer routes them. */
   apiBase: '',
+  /**
+   * Journal templates (FR-JV-1) are hidden from the UI for now. The page, API client and
+   * backend stay; set true to bring back the menu entry, route and journal form controls.
+   */
+  journalTemplates: false,
 } as const;

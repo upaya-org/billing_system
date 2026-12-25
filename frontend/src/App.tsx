@@ -64,7 +64,7 @@ function AppRoutes() {
         <Route path="journals/drafts" element={guard(P.DocJournalsView, <JournalDraftsPage />)} />
         <Route path="journals/drafts/:docId" element={guard(P.DocJournalsView, <JournalDocumentPage />)} />
         <Route path="journals/drafts/:docId/edit" element={guard(P.DocJournalsDraft, <JournalFormPage />)} />
-        <Route path="journals/templates" element={guard(P.DocJournalsView, <JournalTemplatesPage />)} />
+        {env.journalTemplates && <Route path="journals/templates" element={guard(P.DocJournalsView, <JournalTemplatesPage />)} />}
         <Route path="approvals" element={guard(P.ApprovalsDecide, <ApprovalsPage />)} />
         {Object.values(KINDS).map((k) => [
           <Route key={k.kind} path={k.kind} element={guard(k.view, <TradeListPage kind={k.kind} />)} />,

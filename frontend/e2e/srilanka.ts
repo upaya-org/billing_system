@@ -1,10 +1,10 @@
 /**
  * Sri Lanka seed values for the e2e books (docs/srilanka_mandate.md): LKR, Asia/Colombo,
- * fiscal year 1 April to 31 March, 9-digit TIN, VAT 18%. Test data only, not a real taxpayer.
+ * fiscal year 1 April to 31 March, 9-digit TIN, VAT 18%. Registration no., TIN, address and phones are placeholders, not the company's real details.
  */
 export const LK = {
   company: {
-    name: 'E2E Company (Pvt) Ltd',
+    name: 'Alliance Finance Private Limited',
     registrationNo: 'PV 00123456',
     address: 'No. 25, Galle Road, Colombo 03',
     taxRegistrationNo: '123456789', // TIN, 9 digits
