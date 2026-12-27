@@ -9,4 +9,10 @@ export const DocumentPermission = {
   JournalsIssue: 'documents.journals.issue', // post an approved (or rule-free) journal
   ApprovalsDecide: 'documents.approvals.decide', // see the approvals queue and approve or reject
   TemplatesManage: 'documents.journal_templates.manage',
+  SalesView: 'documents.sales.view', // sales invoices and credit notes
+  SalesDraft: 'documents.sales.draft',
+  SalesIssue: 'documents.sales.issue',
+  PurchasesView: 'documents.purchases.view', // purchase invoices and debit notes
+  PurchasesDraft: 'documents.purchases.draft',
+  PurchasesIssue: 'documents.purchases.issue',
 } as const;

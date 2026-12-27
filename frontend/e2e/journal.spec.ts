@@ -7,7 +7,7 @@ test('draft a journal, issue it, and see it in the ledger', async ({ page }) => 
   const narration = `E2E capital ${Date.now()}`;
 
   await page.goto('/journals/new');
-  await page.getByLabel('Branch').selectOption({ label: 'KTM · Kathmandu' });
+  await page.getByLabel('Branch').selectOption({ label: 'CMB · Colombo' });
   await expect(page.getByLabel('Business segment')).toHaveValue(/.+/); // filled from the branch default
   await page.getByLabel('Narration', { exact: true }).fill(narration);
   await page.getByLabel('Line 1 account').selectOption({ label: '1101 · Cash in Hand' });

@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/errors';
 import { Button } from './Button';
 
-export function Spinner({ label = 'Loading…' }: { label?: string }) {
+/** Skeleton lines while a page, table or card loads (UI rules 4.4: no spinners outside buttons). */
+export function Loading({ label = 'Loading…', lines = 3 }: { label?: string; lines?: number }) {
   return (
-    <div className="spinner" role="status" aria-live="polite">
-      <span className="spinner-dot" aria-hidden="true" />
-      <span>{label}</span>
+    <div className="skeleton" role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="skeleton-line" aria-hidden="true" />
+      ))}
     </div>
   );
 }
@@ -62,12 +66,30 @@ export function EmptyState({ children, action }: { children: ReactNode; action?:
   );
 }
 
-/** Screen title (h1 with the brand's orange bar), a line of context, and the screen's actions. */
-export function PageHeader({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
+/**
+ * Every screen starts with this: optional back link ("← Journal drafts"), a one-line title,
+ * a one-line subtitle, and actions on the right with the main action last.
+ */
+export function PageHeader({
+  title,
+  back,
+  actions,
+  children,
+}: {
+  title: string;
+  back?: { to: string; label: string };
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="page-header">
       <div>
-        <h1 className="heading-bar">{title}</h1>
+        {back && (
+          <Link className="back-link" to={back.to}>
+            ← {back.label}
+          </Link>
+        )}
+        <h1>{title}</h1>
         {children && <div className="muted page-intro">{children}</div>}
       </div>
       {actions && <div className="actions">{actions}</div>}
@@ -77,14 +99,43 @@ export function PageHeader({ title, actions, children }: { title: string; action
 
 export type BadgeTone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
 
-/** A short status word. Colour is never the only signal: the word itself says the state. */
+/** A pill with words. Colour is never the only signal: the word itself says the state. */
 export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; children: ReactNode }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-/** Spinner while a page loads, then "Load more" while the keyset cursor has more rows. */
+/**
+ * Every record status mapped once to the five tones of UI rules 6.3, so a status looks the same
+ * on every screen. Green good or finished, blue moving, amber waiting, red needs fixing, grey ended.
+ * docs/ui_guidelines.md section 1 lists the same table.
+ */
+const STATUS: Record<string, { tone: BadgeTone; label?: string }> = {
+  Active: { tone: 'good' },
+  Inactive: { tone: 'neutral' },
+  Open: { tone: 'info' },
+  SoftClosed: { tone: 'warn', label: 'Soft closed' },
+  Closed: { tone: 'neutral' },
+  Draft: { tone: 'warn' },
+  Submitted: { tone: 'warn', label: 'Pending approval' },
+  Pending: { tone: 'warn', label: 'Pending approval' },
+  Approved: { tone: 'good' },
+  Rejected: { tone: 'bad' },
+  Issued: { tone: 'good' },
+  Discarded: { tone: 'neutral' },
+  Reversed: { tone: 'neutral' },
+};
+
+/** The words for a status, as every screen shows them (filters included). */
+export const statusLabel = (status: string): string => STATUS[status]?.label ?? status;
+
+export function StatusBadge({ status, children }: { status: string; children?: ReactNode }) {
+  const s = STATUS[status];
+  return <Badge tone={s?.tone ?? 'neutral'}>{children ?? s?.label ?? status}</Badge>;
+}
+
+/** Skeleton while a page loads, then "Load more" while the keyset cursor has more rows. */
 export function LoadMore({ loading, hasMore, onLoadMore }: { loading: boolean; hasMore: boolean; onLoadMore: () => void }) {
-  if (loading) return <Spinner />;
+  if (loading) return <Loading />;
   if (!hasMore) return null;
   return (
     <div className="load-more">

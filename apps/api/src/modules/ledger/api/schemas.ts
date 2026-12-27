@@ -154,17 +154,48 @@ export const CreateNumberSeries = z.strictObject({
   branchId: Uuid,
   fiscalYearId: Uuid.nullable().default(null),
   name: Name,
-  /** Tokens {YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {SEQ}; e.g. "{YY}{MMM}_{BRANCH}_{SEQ}" gives 26OCT_BR03_1. */
+  /**
+   * Tokens {YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {CODE} {SEQ}; e.g. "{YY}{MMM}_{BRANCH}_{SEQ}" gives 26OCT_BR03_1,
+   * "{YY}{MMM}_{CODE}_{SEQ}" with code ADET gives 26JUN_ADET_1 (Sri Lanka QQQQ, docs/srilanka_mandate.md), and
+   * "UCC-SI/{SEQ}/{FY}" with padding 7 in fiscal year 83-84 gives UCC-SI/0187821/83-84 (Nepal, docs/nepal_mandate.md).
+   */
   pattern: z
     .string()
     .max(100)
     .regex(/^[^\s]+$/, 'no spaces')
     .refine((p) => p.includes('{SEQ}'), 'pattern must contain {SEQ}')
-    .refine((p) => !/[{}]/.test(p.replace(/\{(YYYY|YY|MMM|MM|FY|BRANCH|SEQ)\}/g, '')), 'unknown token in pattern'),
+    .refine((p) => !/[{}]/.test(p.replace(/\{(YYYY|YY|MMM|MM|FY|BRANCH|CODE|SEQ)\}/g, '')), 'unknown token in pattern'),
+  /** The QQQQ code printed by {CODE}: 1 to 15 letters or digits. */
+  code: z.string().regex(/^[A-Za-z0-9]{1,15}$/, '1 to 15 letters or digits').nullable().default(null),
+  /** A separate counter within the voucher type, such as TAX or NON_TAX sales invoices. Empty: the ordinary series. */
+  variant: z.string().regex(/^[A-Z_]{0,30}$/, 'capital letters and _ only').default(''),
   seqPadding: z.number().int().min(0).max(12).default(0),
-  restartCycle: z.enum(['Never', 'Monthly', 'Yearly', 'FiscalYear']),
+  restartCycle: z.enum(['Never', 'Monthly', 'CalendarMonth', 'Yearly', 'FiscalYear']),
   maxLength: z.number().int().min(8).max(100).default(40),
-});
+})
+  .refine((s) => !s.pattern.includes('{CODE}') || s.code, { message: 'a pattern with {CODE} needs a code', path: ['code'] })
+  .superRefine((s, ctx) => {
+    const message = restartCycleError(s.pattern, s.restartCycle);
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['pattern'] });
+  });
+
+/**
+ * After a restart the running number starts again at 1, so the pattern must print what
+ * changed, or the second cycle repeats the first cycle's numbers (refused at posting by
+ * the voucher's unique number, which would stop invoicing mid-month).
+ * ponytail: 'Monthly' with Bikram Sambat periods can still repeat ({MM} is the AD month);
+ * a {PERIOD} token fixes that when a Nepal series needs a monthly restart.
+ */
+export function restartCycleError(pattern: string, cycle: string): string | undefined {
+  const year = /\{(YYYY|YY)\}/.test(pattern);
+  const month = /\{(MMM|MM)\}/.test(pattern);
+  const fy = pattern.includes('{FY}');
+  if (cycle === 'Yearly' && !year) return 'a yearly restart needs {YY} or {YYYY} in the pattern';
+  if (cycle === 'CalendarMonth' && !(year && month)) return 'a calendar-month restart needs a year ({YY} or {YYYY}) and a month ({MM} or {MMM}) in the pattern';
+  if (cycle === 'Monthly' && !((year || fy) && month)) return 'a monthly restart needs a year ({YY}, {YYYY} or {FY}) and a month ({MM} or {MMM}) in the pattern';
+  if (cycle === 'FiscalYear' && !fy) return 'a fiscal-year restart needs {FY} in the pattern';
+  return undefined;
+}
 export const UpdateNumberSeries = z.strictObject({
   rowVersion: RowVersion,
   name: Name.optional(),

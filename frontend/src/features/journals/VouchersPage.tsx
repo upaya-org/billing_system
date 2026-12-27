@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
+import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader, StatusBadge } from '../../components/Feedback';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useCursorList } from '../../hooks/useCursorList';
@@ -96,7 +96,7 @@ export default function VouchersPage() {
               <tr key={v.id}>
                 <td>{formatDate(v.postingDate)}</td>
                 <td>
-                  <Link to={`/journals/${v.id}`} className="mono">
+                  <Link to={`/journals/${v.id}`} className="id">
                     {v.number}
                   </Link>
                 </td>
@@ -105,7 +105,7 @@ export default function VouchersPage() {
                 <td className="truncate">{v.narration}</td>
                 <td className="num">{formatAmount(v.total, scale)}</td>
                 <td>
-                  {v.reversedBy && <Badge tone="warn">Reversed by {v.reversedBy.number}</Badge>}
+                  {v.reversedBy && <StatusBadge status="Reversed">Reversed by {v.reversedBy.number}</StatusBadge>}
                   {v.reversesVoucherId && <Badge>Reversal</Badge>}
                 </td>
               </tr>

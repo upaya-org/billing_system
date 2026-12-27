@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Navigate, BrowserRouter, Route, Routes } from 'react-router-dom';
+import { KINDS } from './features/trade/kinds';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { IdleTimeout } from './auth/IdleTimeout';
 import { LoginPage } from './auth/LoginPage';
@@ -9,7 +10,7 @@ import { loadBffSession } from './auth/session';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthShell } from './components/Brand';
 import { Button } from './components/Button';
-import { Alert, ErrorAlert, Spinner } from './components/Feedback';
+import { Alert, ErrorAlert, Loading } from './components/Feedback';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { env } from './config/env';
@@ -47,6 +48,9 @@ const CompanyPage = lazy(() => import('./features/configuration/CompanyPage'));
 const MasterPage = lazy(() => import('./features/configuration/MasterPage'));
 const RolesPage = lazy(() => import('./features/configuration/RolesPage'));
 const RoleAssignmentsPage = lazy(() => import('./features/configuration/RoleAssignmentsPage'));
+const TradeListPage = lazy(() => import('./features/trade/TradeListPage'));
+const TradeFormPage = lazy(() => import('./features/trade/TradeFormPage'));
+const TradeDocumentPage = lazy(() => import('./features/trade/TradeDocumentPage'));
 
 const guard = (permission: Permission, page: ReactNode) => <RequirePermission permission={permission}>{page}</RequirePermission>;
 
@@ -60,8 +64,14 @@ function AppRoutes() {
         <Route path="journals/drafts" element={guard(P.DocJournalsView, <JournalDraftsPage />)} />
         <Route path="journals/drafts/:docId" element={guard(P.DocJournalsView, <JournalDocumentPage />)} />
         <Route path="journals/drafts/:docId/edit" element={guard(P.DocJournalsDraft, <JournalFormPage />)} />
-        <Route path="journals/templates" element={guard(P.DocJournalsView, <JournalTemplatesPage />)} />
+        {env.journalTemplates && <Route path="journals/templates" element={guard(P.DocJournalsView, <JournalTemplatesPage />)} />}
         <Route path="approvals" element={guard(P.ApprovalsDecide, <ApprovalsPage />)} />
+        {Object.values(KINDS).map((k) => [
+          <Route key={k.kind} path={k.kind} element={guard(k.view, <TradeListPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-new`} path={`${k.kind}/new`} element={guard(k.draft, <TradeFormPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-doc`} path={`${k.kind}/:docId`} element={guard(k.view, <TradeDocumentPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-edit`} path={`${k.kind}/:docId/edit`} element={guard(k.draft, <TradeFormPage kind={k.kind} />)} />,
+        ])}
         <Route path="periods/opening-balances" element={guard(P.OpeningBalancesPost, <OpeningBalancesPage />)} />
         <Route path="journals/:voucherId" element={guard(P.VouchersView, <VoucherDetailPage />)} />
         <Route path="periods" element={guard(P.PeriodsView, <PeriodsPage />)} />
@@ -86,6 +96,8 @@ function AppRoutes() {
         <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
         <Route path="admin/roles" element={guard(P.UsersManage, <RolesPage />)} />
         <Route path="admin/role-assignments" element={guard(P.UsersManage, <RoleAssignmentsPage />)} />
+        {/* Where a failed sign-in lands; once signed in, go home. */}
+        <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
@@ -97,7 +109,7 @@ function BooksGate() {
   const { status, error, refresh } = useReference();
   const { can } = useAuth();
 
-  if (status === 'loading') return <Spinner label="Loading the books…" />;
+  if (status === 'loading') return <Loading label="Loading the books…" />;
   if (status === 'error') {
     return (
       <AuthShell title="The books could not be loaded">
@@ -107,7 +119,7 @@ function BooksGate() {
   }
   if (status === 'needs-setup') {
     return can(P.BooksSetup) ? (
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<Loading />}>
         <SetupBooksPage />
       </Suspense>
     ) : (
@@ -128,7 +140,7 @@ function AuthGate() {
   const { state, signOut, retry } = useAuth();
   switch (state.status) {
     case 'loading':
-      return <Spinner label="Checking your session…" />;
+      return <Loading label="Checking your session…" />;
     case 'unavailable':
       return (
         <AuthShell title="Sign-in is not available">

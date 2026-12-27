@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { configurationApi, type RoleAssignment, type ScopeKind } from '../../api/configuration';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { Badge, EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -74,7 +74,7 @@ export default function RoleAssignmentsPage() {
       <div className="toolbar">
         <Checkbox label="Show revoked" checked={showRevoked} onChange={setShowRevoked} />
       </div>
-      {data.loading && <Spinner />}
+      {data.loading && <Loading />}
       <ErrorAlert error={data.error ?? revoke.error} onRetry={data.error ? data.reload : undefined} />
       {data.data && rows.length === 0 && <EmptyState>No role assignments.</EmptyState>}
       {rows.length > 0 && (
@@ -95,7 +95,7 @@ export default function RoleAssignmentsPage() {
               <tr key={a.id} className={a.revokedAt ? 'row-inactive' : undefined}>
                 <td>{principalName(a.principalId)}</td>
                 <td>
-                  <span className="mono">{a.roleCode}</span> · {a.roleName}
+                  <span className="id">{a.roleCode}</span> · {a.roleName}
                 </td>
                 <td>
                   {SCOPES.find((s) => s.kind === a.scopeKind)?.label}
@@ -208,11 +208,11 @@ function AssignForm({ principals, roles, nodes, onDone }: { principals: Option[]
         </fieldset>
       )}
       <ErrorAlert error={assign.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={!valid || assign.pending}>
           {assign.pending ? 'Assigning…' : 'Assign role'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

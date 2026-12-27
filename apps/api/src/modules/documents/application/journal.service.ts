@@ -9,6 +9,7 @@ import { decodeCursor, encodeCursor, Uuid } from '../../../platform/http/validat
 import { format, money, sum, ZERO } from '../../../platform/money/money';
 import { DocumentPermission as P } from '../domain/document-permissions';
 import { CreateJournalDraft, Decide, ListJournals, UpdateJournalDraft } from '../api/schemas';
+import { TRADE_KINDS, TradeDocumentService } from './trade-document.service';
 
 type Draft = z.infer<typeof CreateJournalDraft>;
 type Line = Draft['lines'][number];
@@ -30,7 +31,10 @@ interface DocRow {
  */
 @Injectable()
 export class JournalService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly trade: TradeDocumentService,
+  ) {}
 
   list(ctx: RequestContext, q: z.infer<typeof ListJournals>) {
     const after = decodeCursor(z.object({ d: z.string(), i: Uuid }), q.cursor);
@@ -180,6 +184,16 @@ export class JournalService {
 
     const after = await sql<{ status: string }>`SELECT status FROM iam.approval_request WHERE id = ${requestId}::uuid`.execute(trx);
     const status = after.rows[0]!.status;
+    // Invoices and notes: issued here too when the approver may issue them.
+    const doc = await sql<{ doc_type: string; row_version: number }>`SELECT doc_type, row_version FROM doc.document WHERE id = ${request.document_id}::uuid`.execute(trx);
+    const kind = Object.values(TRADE_KINDS).find((x) => x.type === doc.rows[0]!.doc_type);
+    if (kind) {
+      const mayIssue = ctx.permissions.has(kind.area === 'sales' ? P.SalesIssue : P.PurchasesIssue);
+      const document = status === 'Approved' && input.issue && mayIssue
+        ? await this.trade.issue(trx, ctx, kind, request.document_id, doc.rows[0]!.row_version)
+        : await this.trade.detail(trx, kind, request.document_id);
+      return { requestId, status, document };
+    }
     if (status === 'Approved' && input.issue && ctx.permissions.has(P.JournalsIssue)) {
       const doc = await sql<{ row_version: number }>`SELECT row_version FROM doc.document WHERE id = ${request.document_id}::uuid`.execute(trx);
       const document = await this.issue(trx, ctx, request.document_id, doc.rows[0]!.row_version);

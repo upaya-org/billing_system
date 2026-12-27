@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/errors';
 import { isIsoDate, toIsoDate } from './dates';
-import { cleanAmountInput, formatAmount, formatBalance, isValidAmount, sumAmounts } from './money';
+import { cleanAmountInput, formatAmount, formatBalance, isValidAmount, setAmountCurrency, sumAmounts } from './money';
 
 describe('money', () => {
   it('validates amounts like the API, at the currency precision', () => {
@@ -47,5 +47,17 @@ describe('ApiError', () => {
     });
     expect(e.fieldErrors).toEqual({ 'lines.0.amount': 'amount must be a decimal string', name: 'required' });
     expect(new ApiError({ status: 409, code: 'STALE_ROW_VERSION', message: 'x' }).userMessage).toMatch(/changed this record/);
+  });
+});
+
+describe('lakh grouping', () => {
+  it('groups NPR amounts in lakhs and crores, others in thousands', () => {
+    setAmountCurrency('NPR');
+    expect(formatAmount('245000', 0)).toBe('2,45,000');
+    expect(formatAmount('123456789.5')).toBe('12,34,56,789.50');
+    expect(formatAmount('999')).toBe('999.00');
+    expect(formatAmount('-1000')).toBe('-1,000.00');
+    setAmountCurrency('LKR');
+    expect(formatAmount('245000', 0)).toBe('245,000');
   });
 });

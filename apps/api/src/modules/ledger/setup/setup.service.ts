@@ -66,10 +66,11 @@ export class SetupService {
           .executeTakeFirstOrThrow();
         groupId.set(g.code, row.id);
       }
+      const seed = BASE_ACCOUNTS.filter((a) => !a.onlyFor || a.onlyFor === input.baseCurrency);
       const rows = await trx
         .insertInto('ledger.account')
         .values(
-          BASE_ACCOUNTS.map((a) => ({
+          seed.map((a) => ({
             tenant_id: tenant,
             code: a.code,
             name: a.name,
@@ -90,7 +91,7 @@ export class SetupService {
         .execute();
       accounts = rows.length;
       const accountId = new Map(rows.map((r) => [r.code, r.id]));
-      const roles = BASE_ACCOUNTS.filter((a) => a.role).map((a) => ({
+      const roles = seed.filter((a) => a.role).map((a) => ({
         tenant_id: tenant,
         role: a.role!,
         account_id: accountId.get(a.code)!,

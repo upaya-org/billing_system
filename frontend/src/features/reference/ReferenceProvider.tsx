@@ -3,6 +3,7 @@ import { isApiError, type ApiError } from '../../api/errors';
 import { ledgerApi } from '../../api/ledger';
 import type { Account, AccountGroup, Book, Branch, ReferenceData, Segment, SubLedgerType } from '../../api/types';
 import { toApiError } from '../../hooks/useAsync';
+import { setAmountCurrency } from '../../lib/money';
 
 /**
  * Masters nearly every ledger screen needs: the book (currency, precision), branches,
@@ -69,6 +70,7 @@ export function ReferenceProvider({ children }: { children: ReactNode }) {
         ledgerApi.listSubLedgerTypes(signal),
       ]);
       if (signal.aborted) return;
+      setAmountCurrency(book.baseCurrency);
       setLoaded({ book, reference, groups, accounts, subLedgerTypes });
       setError(undefined);
       setStatus('ready');

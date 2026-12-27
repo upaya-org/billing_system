@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toast';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
 import { descendantIds, flattenGroups } from './groupTree';
+import { ModalActions } from '../../components/Modal';
 
 /** Create a group under a parent (nature is inherited), or rename, move within its nature, deactivate. */
 export function GroupForm({ group, onDone }: { group: AccountGroup | null; onDone: () => void }) {
@@ -75,11 +76,11 @@ export function GroupForm({ group, onDone }: { group: AccountGroup | null; onDon
       </Field>
       {group && <Checkbox label="Active" checked={active} disabled={group.isSystem} onChange={setActive} />}
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : group ? 'Save' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

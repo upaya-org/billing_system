@@ -23,6 +23,8 @@ const natural = (nature: Nature, balance: Decimal) => (nature === 'Asset' || nat
 
 const TAX_PAYABLE_ROLES = ['OUTPUT_VAT', 'SSCL_PAYABLE', 'WITHHOLDING_PAYABLE'] as const;
 const TAX_RECOVERABLE_ROLES = ['INPUT_VAT', 'INPUT_SSCL', 'WITHHOLDING_RECEIVABLE'] as const;
+/** Country-specific tax roles (SSCL is Sri Lanka only): not reported as unmapped when absent. */
+const OPTIONAL_ROLES: ReadonlySet<string> = new Set(['SSCL_PAYABLE', 'INPUT_SSCL']);
 
 /**
  * Financial statements (FR-RE-4..6), books (FR-RE-7) and the dashboard summary
@@ -77,7 +79,9 @@ export class StatementsService {
           recoverable: Object.fromEntries(TAX_RECOVERABLE_ROLES.map((r) => [r, f(roleBalance(r))])),
           netDue: f(taxPayable.minus(taxRecoverable)),
         },
-        unmappedRoles: ['TRADE_RECEIVABLES', 'TRADE_PAYABLES', ...TAX_PAYABLE_ROLES, ...TAX_RECOVERABLE_ROLES].filter((r) => !roles.has(r)),
+        unmappedRoles: ['TRADE_RECEIVABLES', 'TRADE_PAYABLES', ...TAX_PAYABLE_ROLES, ...TAX_RECOVERABLE_ROLES].filter(
+          (r) => !roles.has(r) && !OPTIONAL_ROLES.has(r),
+        ),
       };
     });
   }

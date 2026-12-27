@@ -4,7 +4,7 @@ import { ACCOUNT_ROLES, type Account, type AccountRoleCode } from '../../api/typ
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
-import { ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { AccountSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -54,7 +54,7 @@ export default function AccountRolesPage() {
   return (
     <>
       <PageHeader title="Account roles">Sales, purchases and treasury post to the account mapped to each role.</PageHeader>
-      {roles.loading && <Spinner />}
+      {roles.loading && <Loading />}
       <ErrorAlert error={roles.error} onRetry={roles.reload} />
       <ErrorAlert error={save.error} />
       {roles.data && (

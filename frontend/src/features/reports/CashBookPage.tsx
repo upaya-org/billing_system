@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import { Button } from '../../components/Button';
-import { EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -46,7 +46,7 @@ export default function CashBookPage({ kind }: { kind: 'cash' | 'bank' }) {
         {query ? `${formatDate(query.from)} to ${formatDate(query.to)}` : 'Open an account for its entries with a running balance.'}
       </PageHeader>
       <ReportToolbar onRun={setQuery} busy={loading} />
-      {loading && <Spinner />}
+      {loading && <Loading />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && data.items.length === 0 && <EmptyState>No {kind} accounts in the chart of accounts.</EmptyState>}
       {data && !loading && data.items.length > 0 && (

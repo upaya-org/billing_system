@@ -113,7 +113,7 @@ export const documentsApi = {
   /** documents.approvals.decide */
   approvals: (signal?: Sig) => api.get<{ items: ApprovalTask[] }>(`${BASE}/approvals`, { signal }),
   decide: (requestId: Uuid, body: { decision: 'Approve' | 'Reject'; reason: string | null }, idempotencyKey: string) =>
-    api.post<{ requestId: Uuid; status: string; document: JournalDocument }>(`${BASE}/approvals/${id(requestId)}/decision`, {
+    api.post<{ requestId: Uuid; status: string; document: { status: string; number: string | null } }>(`${BASE}/approvals/${id(requestId)}/decision`, {
       body: { ...body, issue: true },
       idempotencyKey,
     }),
@@ -124,4 +124,96 @@ export const documentsApi = {
     api.post<JournalTemplate>(`${BASE}/journal-templates`, { body, idempotencyKey }),
   updateTemplate: (templateId: Uuid, body: Partial<Omit<JournalTemplate, 'id'>> & { rowVersion: number }) =>
     api.patch<JournalTemplate>(`${BASE}/journal-templates/${id(templateId)}`, { body }),
+};
+
+// Sales invoices, credit notes, purchase invoices, debit notes ---------------------------
+export type TradeKind = 'sales-invoices' | 'credit-notes' | 'purchase-invoices' | 'debit-notes';
+export type TradeStatus = 'Draft' | 'Submitted' | 'Rejected' | 'Discarded' | 'Issued' | 'Voided';
+export const TRADE_STATUSES: TradeStatus[] = ['Draft', 'Submitted', 'Rejected', 'Discarded', 'Issued', 'Voided'];
+
+export interface TradeSummary {
+  id: Uuid;
+  type: string;
+  subtype: string | null;
+  status: TradeStatus;
+  number: string | null;
+  voucherId: Uuid | null;
+  documentDate: IsoDate;
+  dueDate: IsoDate | null;
+  branchId: Uuid;
+  segmentId: Uuid;
+  cashBankLedgerId: Uuid | null;
+  dateOfSupply: IsoDate | null;
+  placeOfSupply: string | null;
+  supplierInvoiceNo: string | null;
+  narration: string | null;
+  externalReference: string | null;
+  netTotal: Amount;
+  taxTotal: Amount;
+  total: Amount;
+  updatedAt: IsoDateTime;
+  issuedAt: IsoDateTime | null;
+  rowVersion: number;
+  party: { id: Uuid; code: string | null; name: string | null } | null;
+}
+
+export interface TradeDocument extends TradeSummary {
+  original: { id: Uuid; number: string | null } | null;
+  reason: { id: Uuid; name: string | null } | null;
+  lines: {
+    id: Uuid;
+    lineNo: number;
+    service: { id: Uuid; name: string | null } | null;
+    account: Ref;
+    description: string | null;
+    quantity: string;
+    rate: string;
+    discount: Amount;
+    netAmount: Amount;
+    refLineId: Uuid | null;
+    taxes: { taxCodeId: Uuid; slug: string; label: string; rate: string; amount: Amount }[];
+  }[];
+  taxSummary: { taxCodeId: Uuid; label: string; rate: string; base: Amount; amount: Amount }[];
+  approval: { requestId: Uuid; status: string; level: number; levels: number; requestedAt: IsoDateTime; decidedAt: IsoDateTime | null } | null;
+}
+
+export interface TradeLineInput {
+  serviceId: Uuid | null;
+  ledgerId: Uuid | null;
+  refLineId: Uuid | null;
+  description: string | null;
+  quantity: string;
+  rate: string | null;
+  discount: string;
+  /** null: the service's own tax codes; [] no tax. */
+  taxCodeIds: Uuid[] | null;
+}
+
+export interface TradeDraftInput {
+  subtype: string | null;
+  documentDate: IsoDate;
+  branchId: Uuid | null;
+  segmentId: Uuid | null;
+  partyId: Uuid | null;
+  refDocumentId: Uuid | null;
+  reasonCodeId: Uuid | null;
+  dueDate: IsoDate | null;
+  dateOfSupply: IsoDate | null;
+  placeOfSupply: string | null;
+  supplierInvoiceNo: string | null;
+  cashBankLedgerId: Uuid | null;
+  narration: string | null;
+  externalReference: string | null;
+  lines: TradeLineInput[];
+  rowVersion?: number;
+}
+
+export const tradeApi = {
+  list: (kind: TradeKind, query: { status?: string; q?: string; cursor?: string; limit?: number }, signal?: Sig) =>
+    api.get<Page<TradeSummary>>(`${BASE}/${kind}`, { query, signal }),
+  get: (kind: TradeKind, docId: Uuid, signal?: Sig) => api.get<TradeDocument>(`${BASE}/${kind}/${id(docId)}`, { signal }),
+  create: (kind: TradeKind, body: TradeDraftInput, idempotencyKey: string) => api.post<TradeDocument>(`${BASE}/${kind}`, { body, idempotencyKey }),
+  update: (kind: TradeKind, docId: Uuid, body: TradeDraftInput) => api.put<TradeDocument>(`${BASE}/${kind}/${id(docId)}`, { body }),
+  change: (kind: TradeKind, docId: Uuid, action: 'submit' | 'withdraw' | 'discard' | 'issue', rowVersion: number, idempotencyKey: string) =>
+    api.post<TradeDocument>(`${BASE}/${kind}/${id(docId)}/${action}`, { body: { rowVersion }, idempotencyKey }),
 };

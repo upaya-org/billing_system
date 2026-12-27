@@ -1,7 +1,8 @@
-import { Badge, EmptyState, PageHeader } from '../../components/Feedback';
+import { Badge, EmptyState, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Card, Table } from '../../components/Surfaces';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useLabels, useReference } from './ReferenceProvider';
+import { count } from '../../lib/text';
 
 /**
  * Branches, segments and dimensions as the ledger knows them. Read-only: the Configuration
@@ -33,10 +34,10 @@ export default function ReferenceDataPage() {
             <tbody>
               {reference.branches.map((b) => (
                 <tr key={b.id}>
-                  <td className="mono">{b.code}</td>
+                  <td className="id">{b.code}</td>
                   <td>{b.name}</td>
                   <td>{labels.segment(b.defaultSegmentId)}</td>
-                  <td>{b.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                  <td><StatusBadge status={b.active ? "Active" : "Inactive"} /></td>
                 </tr>
               ))}
             </tbody>
@@ -60,11 +61,11 @@ export default function ReferenceDataPage() {
             <tbody>
               {reference.segments.map((s) => (
                 <tr key={s.id}>
-                  <td className="mono">{s.code}</td>
+                  <td className="id">{s.code}</td>
                   <td>{s.name}</td>
-                  <td className="mono">{s.path}</td>
+                  <td className="id">{s.path}</td>
                   <td>
-                    {s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>} {s.hasPostings && <Badge>Posted</Badge>}
+                    <StatusBadge status={s.active ? "Active" : "Inactive"} /> {s.hasPostings && <Badge>Posted</Badge>}
                   </td>
                 </tr>
               ))}
@@ -81,14 +82,14 @@ export default function ReferenceDataPage() {
             <details key={d.id} className="dimension">
               <summary>
                 <strong>{d.name}</strong> <span className="muted small">({d.code})</span> {d.tiedToSegment && <Badge>Tied to segment</Badge>}{' '}
-                {!d.active && <Badge tone="bad">Inactive</Badge>} <span className="muted small">{d.values.length} values</span>
+                {!d.active && <StatusBadge status="Inactive" />} <span className="muted small">{count(d.values.length, 'value')}</span>
               </summary>
               <ul>
                 {d.values.map((v) => (
                   <li key={v.id}>
-                    <span className="mono">{v.code}</span> · {v.name}
+                    <span className="id">{v.code}</span> · {v.name}
                     {v.segmentId && <span className="muted small"> · {labels.segment(v.segmentId)}</span>}
-                    {!v.active && <Badge tone="bad">Inactive</Badge>}
+                    {!v.active && <StatusBadge status="Inactive" />}
                   </li>
                 ))}
               </ul>

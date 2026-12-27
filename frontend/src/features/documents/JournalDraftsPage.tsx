@@ -5,14 +5,13 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { ButtonLink } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, LoadMore, PageHeader, StatusBadge, statusLabel } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, formatDateTime } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
-import { journalStatusTone } from './journalStatus';
 
 /** Journal documents in the caller's data scope, newest change first (GET /v1/documents/journals). */
 export default function JournalDraftsPage() {
@@ -49,7 +48,7 @@ export default function JournalDraftsPage() {
             <option value="">All statuses</option>
             {JOURNAL_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {statusLabel(s)}
               </option>
             ))}
           </select>
@@ -78,7 +77,7 @@ export default function JournalDraftsPage() {
               <tr key={d.id}>
                 <td>{formatDate(d.documentDate)}</td>
                 <td>
-                  <Link to={`/journals/drafts/${d.id}`} className={d.number ? 'mono' : undefined}>
+                  <Link to={`/journals/drafts/${d.id}`} className={d.number ? 'id' : undefined}>
                     {d.number ?? (d.type === 'CONTRA' ? 'Contra draft' : 'Journal draft')}
                   </Link>
                 </td>
@@ -86,7 +85,7 @@ export default function JournalDraftsPage() {
                 <td className="truncate">{d.narration}</td>
                 <td className="num">{formatAmount(d.total, scale)}</td>
                 <td>
-                  <Badge tone={journalStatusTone(d.status)}>{d.status}</Badge>
+                  <StatusBadge status={d.status} />
                 </td>
                 <td className="muted small">{formatDateTime(d.updatedAt)}</td>
               </tr>

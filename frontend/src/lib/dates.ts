@@ -24,19 +24,25 @@ export function isIsoDate(value: string): boolean {
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: '2-digit', timeZone: 'UTC' });
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+// UI rules 6.1: dates as "17 Dec 2026", times 24-hour "14:05", whatever the browser locale.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** What an empty value shows (UI rules 6.1): never blank, "null" or "N/A". */
+export const EMPTY = '–';
 
-/** "2026-10-07" -> "07 Oct 2026" in the user's locale. Invalid input is shown as given. */
+/** "2026-10-07" -> "7 Oct 2026". Invalid input is shown as given. */
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  return isIsoDate(iso) ? dateFormat.format(new Date(`${iso}T00:00:00Z`)) : iso;
+  if (!iso) return EMPTY;
+  if (!isIsoDate(iso)) return iso;
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** An instant in the user's time zone: "7 Oct 2026 14:05". */
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : dateTimeFormat.format(d);
+  if (!iso) return EMPTY;
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return iso;
+  return `${formatDate(toIsoDate(t))} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
 }
 
 function parseIso(iso: string): Date {

@@ -44,11 +44,11 @@ export class ErrorBoundary extends Component<Props, State> {
         <p className="muted">Your data is safe: nothing is saved unless the server confirmed it.</p>
         {import.meta.env.DEV && <pre className="error-detail">{error.message}</pre>}
         <div className="actions">
-          <Button variant="primary" onClick={this.reset}>
-            Try again
-          </Button>
           <Button variant="ghost" onClick={() => window.location.reload()}>
             Reload the page
+          </Button>
+          <Button variant="primary" onClick={this.reset}>
+            Try again
           </Button>
         </div>
       </div>

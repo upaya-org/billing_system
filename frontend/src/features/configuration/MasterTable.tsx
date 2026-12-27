@@ -3,8 +3,8 @@ import { configurationApi, type MasterRow } from '../../api/configuration';
 import { useAuth } from '../../auth/AuthProvider';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -58,7 +58,7 @@ export function MasterTable({ screen, rowActions, actions }: { screen: MasterScr
           <Checkbox label="Show inactive" checked={showInactive} onChange={setShowInactive} />
         </div>
       )}
-      {list.loading && <Spinner />}
+      {list.loading && <Loading />}
       <ErrorAlert error={list.error} onRetry={list.reload} />
       {list.data && rows.length === 0 && (
         <EmptyState action={canWrite && <Button onClick={() => setEditing('new')}>Add the first one</Button>}>Nothing here yet.</EmptyState>
@@ -83,9 +83,9 @@ export function MasterTable({ screen, rowActions, actions }: { screen: MasterScr
             {rows.map((r) => (
               <tr key={r.id} className={r.active === false ? 'row-inactive' : undefined}>
                 {columns.map((f) => (
-                  <td key={f.key} className={f.kind === 'amount' || f.kind === 'int' || f.kind === 'pct' ? 'num' : f.key === 'code' || f.key === 'slug' ? 'mono' : undefined}>
+                  <td key={f.key} className={f.kind === 'amount' || f.kind === 'int' || f.kind === 'pct' ? 'num' : f.key === 'code' || f.key === 'slug' ? 'id' : undefined}>
                     {f.key === 'active' ? (
-                      r.active ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>
+                      <StatusBadge status={r.active ? "Active" : "Inactive"} />
                     ) : (
                       displayValue(f, r[f.key], refs, scale)
                     )}
@@ -167,11 +167,11 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
         ))}
       </div>
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : row ? 'Save' : 'Add'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthlyPeriodEnds } from './dates';
+import { formatDate, formatDateTime, monthlyPeriodEnds } from './dates';
 
 describe('monthlyPeriodEnds', () => {
   it('calendar year gives 12 month ends', () => {
@@ -19,5 +19,15 @@ describe('monthlyPeriodEnds', () => {
   });
   it('odd end date becomes a short final period', () => {
     expect(monthlyPeriodEnds('2026-01-01', '2026-02-10')).toEqual(['2026-01-31', '2026-02-10']);
+  });
+});
+
+describe('formatDate', () => {
+  it('shows "17 Dec 2026", and a dash when empty', () => {
+    expect(formatDate('2026-12-17')).toBe('17 Dec 2026');
+    expect(formatDate('2026-09-07')).toBe('7 Sep 2026');
+    expect(formatDate(null)).toBe('–');
+    expect(formatDateTime(undefined)).toBe('–');
+    expect(formatDateTime(new Date(2026, 11, 17, 14, 5).toISOString())).toBe('17 Dec 2026 14:05');
   });
 });

@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { configurationApi, type MasterRow, type PermissionEntry } from '../../api/configuration';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
-import { ErrorAlert, Spinner } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { ErrorAlert, Loading } from '../../components/Feedback';
+import { Modal, ModalActions } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useMutation } from '../../hooks/useMutation';
@@ -41,7 +41,7 @@ function RolePermissions({ roleId, onDone }: { roleId: string; onDone: () => voi
       [roleId],
     ),
   );
-  if (loaded.loading) return <Spinner />;
+  if (loaded.loading) return <Loading />;
   if (!loaded.data) return <ErrorAlert error={loaded.error} onRetry={loaded.reload} />;
   const saved = () => {
     notify('Permissions saved.');
@@ -88,11 +88,11 @@ function PermissionForm({ roleId, catalogue, current, onSaved }: { roleId: strin
         ))}
       </div>
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : 'Save permissions'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

@@ -1,5 +1,7 @@
 # Backend: API + background worker, with the migration runner on demand.
+# The web app is static files on S3 behind CloudFront (docs/deploy-staging.md), not here.
 # Settings come from apps/api/.env (copy apps/api/.env.example; never commit it).
+# Step by step for a server: docs/deploy-staging.md.
 #
 #   docker compose up -d --build                  build and start api + worker
 #   docker compose --profile migrate run --rm migrate   apply migrations (manual, on purpose)
@@ -9,7 +11,7 @@
 # Migrations never run on `up`: applying them is a deliberate step.
 
 x-api: &api
-  image: billing-api:latest
+  image: billing-api:${IMAGE_TAG:-latest}
   build:
     context: .
     dockerfile: apps/api/Dockerfile

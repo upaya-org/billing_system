@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--
+  Journal or contra voucher (internal; no gazette format). Lines come in posting order.
+  Amounts are in the book's base currency. Labels: lk/<lang>.json. Data contract: templates/README.md.
+-->
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <title>{{doc.title}} {{doc.number}}</title>
+  <link rel="stylesheet" href="print.css">
+</head>
+<body>
+  <header class="doc-head">
+    <div>
+      {{#company.logoUrl}}<img class="logo" src="{{company.logoUrl}}" alt="">{{/company.logoUrl}}
+      <div class="value">{{company.name}}</div>
+      <div>{{company.branch}}</div>
+    </div>
+    <div>
+      <h1 class="title">{{doc.title}}</h1>
+      {{#doc.copyLabel}}<div class="copy-mark">{{doc.copyLabel}}</div>{{/doc.copyLabel}}
+    </div>
+  </header>
+
+  <section class="meta">
+    <div><span class="label">{{t.voucherNo}}</span><span class="value">{{doc.number}}</span></div>
+    <div><span class="label">{{t.date}}</span><span class="value">{{doc.date}}</span></div>
+    <div><span class="label">{{t.segment}}</span><span class="value">{{doc.segment}}</span></div>
+    <div><span class="label">{{t.status}}</span><span class="value">{{doc.status}}</span></div>
+    {{#doc.externalReference}}<div><span class="label">{{t.reference}}</span><span class="value">{{doc.externalReference}}</span></div>{{/doc.externalReference}}
+    {{#doc.reversalOf}}<div><span class="label">{{t.reverses}}</span><span class="value">{{doc.reversalOf}}</span></div>{{/doc.reversalOf}}
+  </section>
+  {{#doc.narration}}<div class="note"><span class="label">{{t.narration}}</span> {{doc.narration}}</div>{{/doc.narration}}
+
+  <table class="lines">
+    <thead>
+      <tr>
+        <th>{{t.account}}</th>
+        <th>{{t.subLedger}}</th>
+        <th>{{t.narration}}</th>
+        <th class="num">{{t.debit}} ({{doc.currency}})</th>
+        <th class="num">{{t.credit}} ({{doc.currency}})</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#lines}}
+      <tr>
+        <td>{{accountCode}} {{accountName}}{{#dimensions}}<div style="font-size:8pt;color:#5B6B82">{{dimensions}}</div>{{/dimensions}}</td>
+        <td>{{subLedger}}</td>
+        <td>{{narration}}</td>
+        <td class="num">{{debit}}</td>
+        <td class="num">{{credit}}</td>
+      </tr>
+      {{/lines}}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="3">{{t.total}}</th>
+        <th class="num">{{doc.totalDebit}}</th>
+        <th class="num">{{doc.totalCredit}}</th>
+      </tr>
+    </tfoot>
+  </table>
+
+  {{#doc.amountInWords}}<div class="words"><span class="label">{{t.amountInWords}}</span> {{doc.amountInWords}}</div>{{/doc.amountInWords}}
+
+  <section class="signatures">
+    <div>{{t.preparedBy}}<br>{{doc.preparedBy}}</div>
+    <div>{{t.approvedBy}}<br>{{doc.approvedBy}}</div>
+    <div>{{t.postedOn}}<br>{{doc.issuedAt}}</div>
+  </section>
+
+  <footer class="doc-foot">
+    <span>{{print.note}}</span>
+    <span>{{#print.printedBy}}{{t.printedBy}}: {{print.printedBy}}, {{print.printedAt}}{{/print.printedBy}}</span>
+  </footer>
+</body>
+</html>

@@ -20,6 +20,8 @@ const ALL = [
   'configuration.approvals.manage', 'configuration.users.manage',
   'documents.journals.view', 'documents.journals.draft', 'documents.journals.issue',
   'documents.approvals.decide', 'documents.journal_templates.manage',
+  'documents.sales.view', 'documents.sales.draft', 'documents.sales.issue',
+  'documents.purchases.view', 'documents.purchases.draft', 'documents.purchases.issue',
 ];
 
 const { values: a } = parseArgs({

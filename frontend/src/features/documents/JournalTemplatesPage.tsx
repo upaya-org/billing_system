@@ -3,7 +3,7 @@ import { documentsApi, type JournalTemplate } from '../../api/documents';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button, ButtonLink } from '../../components/Button';
-import { Badge, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
@@ -46,7 +46,7 @@ export default function JournalTemplatesPage() {
       >
         To add a template, fill in a journal and choose Save lines as template.
       </PageHeader>
-      {list.loading && <Spinner />}
+      {list.loading && <Loading />}
       <ErrorAlert error={list.error ?? toggle.error} onRetry={list.error ? list.reload : undefined} />
       {list.data && list.data.items.length === 0 && <EmptyState>No templates yet.</EmptyState>}
       {list.data && list.data.items.length > 0 && (
@@ -72,7 +72,7 @@ export default function JournalTemplatesPage() {
                 <td>{t.name}</td>
                 <td>{t.segmentId ? labels.segment(t.segmentId) : <span className="muted">Any</span>}</td>
                 <td className="num">{t.lines.length}</td>
-                <td>{t.active ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}</td>
+                <td><StatusBadge status={t.active ? "Active" : "Inactive"} /></td>
                 {manage && (
                   <td className="row-actions">
                     <Button size="sm" disabled={toggle.pending} onClick={() => void onToggle(t)}>

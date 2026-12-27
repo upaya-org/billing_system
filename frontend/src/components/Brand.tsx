@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 /*
  * Upaya brand marks. Paths are traced from the vector logo in the Brand & Visual Style Guide
  * (page 3); do not redraw, restyle, stretch, rotate or add effects to them (guide page 11).
- * Rules: docs/ui_guidelines.md, section "Logo".
+ * Rules: docs/ui_guidelines.md, section 2.4.
  */
 
 const WORD =
@@ -19,13 +19,10 @@ const MARKS =
   'M137.58 0h38.95v6.48h-38.95Z M0.17 22.21h16.4v2.63h-16.4Z M0.17 28.21h16.4v2.63h-16.4Z M19.22 19.25h14.91v14.46h-14.91Z M292.53 19.25h14.91v13.98h-14.91Z M292.53 39.93h14.91v13.98h-14.91Z';
 
 /**
- * The approved colourways from the guide (pages 5 and 6), named by where they go:
- * - primary: blue word, orange marks. Light backgrounds. The default.
- * - reverse: white word, orange marks. Dark or black backgrounds.
- * - white: all white. Brand blue or brand orange backgrounds.
- * - blue / orange: single colour, light backgrounds, when two colours are not possible.
+ * Colourways (UI rules 2.4): full colour on white, white on brand blue.
+ * TODO(design): swap these traced paths for Marketing's official logo files when supplied.
  */
-export type LogoVariant = 'primary' | 'reverse' | 'white' | 'blue' | 'orange';
+export type LogoVariant = 'primary' | 'white';
 
 export function Logo({ variant = 'primary', height = 28, title = 'Upaya' }: { variant?: LogoVariant; height?: number; title?: string }) {
   // Width follows the height: the logo is never stretched or squeezed.
@@ -37,55 +34,24 @@ export function Logo({ variant = 'primary', height = 28, title = 'Upaya' }: { va
   );
 }
 
-/**
- * The geometric supergraphic from the guide (cover, pages 13 and 20): quarter circles, circles,
- * squares and triangles in tints of brand blue. Decorative only, on brand-blue surfaces only.
- */
-export function BrandPattern({ className }: { className?: string }) {
-  return (
-    <svg className={`brand-pattern${className ? ` ${className}` : ''}`} viewBox="0 0 384 480" aria-hidden="true" focusable="false">
-      {/* 96-unit grid, read left to right, top to bottom, like the cover of the guide. */}
-      <g className="bp-a">
-        <path d="M0 0h96v96A96 96 0 0 1 0 0Z" />
-        <path d="M96 96h96v96A96 96 0 0 1 96 96Z" />
-        <circle cx="240" cy="240" r="34" />
-        <circle cx="96" cy="336" r="96" />
-        <path d="M192 288a96 96 0 0 1 0 192Z" />
-        <path d="M288 384l96 48-96 48Z" />
-      </g>
-      <g className="bp-b">
-        <path d="M96 0h96A96 96 0 0 1 96 96Z" />
-        <rect x="192" y="192" width="96" height="96" />
-        <path d="M288 288a96 96 0 0 0 0 192Z" transform="translate(96 0)" />
-      </g>
-      <g className="bp-c">
-        <path d="M0 96h96A96 96 0 0 1 0 192Z" />
-        <rect x="0" y="384" width="96" height="96" rx="12" />
-        <path d="M192 384h96a96 96 0 0 1-96 96Z" />
-      </g>
-      <circle className="bp-a" cx="48" cy="432" r="30" />
-    </svg>
-  );
-}
+/** Product name beside the logo, separated by a thin line (UI rules 2.4). */
+export const PRODUCT_NAME = 'Billing';
 
 /**
- * Full-screen layout for screens outside the app shell (sign-in, open the books, fatal errors):
- * a brand-blue panel with the white logo and the pattern, and the content on a light surface.
+ * Screens outside the app shell (sign-in, open the books, fatal errors): a centred card on
+ * brand blue with the white logo and product name above it (UI rules, page pattern "Sign-in").
  */
 export function AuthShell({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
     <div className="auth-shell">
-      <aside className="auth-brand">
-        <Logo variant="white" height={40} />
-        <p className="auth-tagline">Billing and accounting</p>
-        <BrandPattern className="auth-pattern" />
-      </aside>
-      <main className="auth-main" id="main">
-        <div className="auth-content">
-          <h1 className="heading-bar">{title}</h1>
-          {intro && <div className="muted auth-intro">{intro}</div>}
-          {children}
-        </div>
+      <div className="auth-brand">
+        <Logo variant="white" height={36} />
+        <span className="product-name">{PRODUCT_NAME}</span>
+      </div>
+      <main className="auth-card" id="main">
+        <h1>{title}</h1>
+        {intro && <div className="muted auth-intro">{intro}</div>}
+        {children}
       </main>
     </div>
   );

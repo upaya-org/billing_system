@@ -162,7 +162,7 @@ export interface PeriodEventTable {
   by: string;
 }
 
-export type RestartCycle = 'Never' | 'Monthly' | 'Yearly' | 'FiscalYear';
+export type RestartCycle = 'Never' | 'Monthly' | 'CalendarMonth' | 'Yearly' | 'FiscalYear';
 
 export interface NumberSeriesTable extends MasterColumns {
   tenant_id: ColumnType<string, string, never>;
@@ -172,6 +172,8 @@ export interface NumberSeriesTable extends MasterColumns {
   fiscal_year_id: string | null;
   name: string;
   pattern: string;
+  code: string | null;
+  variant: Generated<string>;
   seq_padding: Generated<number>;
   restart_cycle: RestartCycle;
   max_length: Generated<number>;

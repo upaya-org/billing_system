@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useReducer, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ledgerApi } from '../../api/ledger';
 import type { OpeningBalancesInput } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -72,7 +72,7 @@ export default function OpeningBalancesPage() {
 
   return (
     <>
-      <PageHeader title="Opening balances" actions={<Link to="/periods">Back to periods</Link>}>
+      <PageHeader title="Opening balances" back={{ to: '/periods', label: 'Periods and close' }}>
         Balances brought forward from the previous system, for one branch and business segment at a time.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>

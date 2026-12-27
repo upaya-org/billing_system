@@ -96,7 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback((devToken?: string) => {
     if (env.authMode === 'bff') {
-      window.location.assign(bffLoginUrl(window.location.pathname + window.location.search));
+      const here = window.location.pathname === '/login' ? '/' : window.location.pathname + window.location.search;
+      window.location.assign(bffLoginUrl(here));
       return;
     }
     try {

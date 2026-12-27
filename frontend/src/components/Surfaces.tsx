@@ -5,16 +5,14 @@ interface CardProps {
   title?: ReactNode;
   /** Buttons at the right of the heading. */
   actions?: ReactNode;
-  /** 'accent' adds the orange left bar from the brand guide; use for the one card that matters most. */
-  tone?: 'default' | 'accent';
   className?: string;
   children: ReactNode;
 }
 
 /** A white surface on the page background. Each card is a <section>, so its heading is in the outline. */
-export function Card({ title, actions, tone = 'default', className, children }: CardProps) {
+export function Card({ title, actions, className, children }: CardProps) {
   return (
-    <section className={['card', tone === 'accent' && 'card-accent', className].filter(Boolean).join(' ')}>
+    <section className={className ? `card ${className}` : 'card'}>
       {(title || actions) && (
         <header className="card-header">
           {title && <h2>{title}</h2>}
@@ -31,7 +29,7 @@ export function Tiles({ children }: { children: ReactNode }) {
   return <div className="tiles">{children}</div>;
 }
 
-/** One headline figure: label, big value (tabular figures), and a line of context. */
+/** KPI card: label, value (tabular figures), one sub-line. Where a list sits behind the number, link to it. */
 export function StatTile({ label, value, meta, children }: { label: string; value?: ReactNode; meta?: ReactNode; children?: ReactNode }) {
   return (
     <section className="card tile">

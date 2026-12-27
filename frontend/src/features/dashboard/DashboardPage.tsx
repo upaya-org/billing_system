@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { ButtonLink } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Alert, Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { BranchSelect } from '../../components/Pickers';
 import { Card, StatTile, Table, Tiles } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
@@ -13,7 +13,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, todayIso } from '../../lib/dates';
 import { formatAmount, formatBalance } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
-import { periodTone } from '../periods/periodState';
+import { count } from '../../lib/text';
 
 /** Home (FR-DB-1): cash, bank, receivables, payables, year-to-date result and tax due, from GET /v1/ledger/dashboard. */
 export default function DashboardPage() {
@@ -58,7 +58,7 @@ export default function DashboardPage() {
           </Field>
         </div>
       )}
-      {summary.loading && !d && <Spinner label="Loading balances…" />}
+      {summary.loading && !d && <Loading label="Loading balances…" />}
       <ErrorAlert error={summary.error} onRetry={summary.reload} />
       {d && d.unmappedRoles.length > 0 && can(P.ChartView) && (
         <Alert tone="info">
@@ -67,8 +67,8 @@ export default function DashboardPage() {
       )}
       {d && (
         <Tiles>
-          <StatTile label="Cash" value={formatAmount(d.cash, scale)} meta={`${d.cashAccounts.filter((a) => a.kind === 'Cash').length} cash accounts`} />
-          <StatTile label="Bank" value={formatAmount(d.bank, scale)} meta={`${d.cashAccounts.filter((a) => a.kind === 'Bank').length} bank accounts`} />
+          <StatTile label="Cash" value={formatAmount(d.cash, scale)} meta={count(d.cashAccounts.filter((a) => a.kind === 'Cash').length, 'cash account')} />
+          <StatTile label="Bank" value={formatAmount(d.bank, scale)} meta={count(d.cashAccounts.filter((a) => a.kind === 'Bank').length, 'bank account')} />
           <StatTile label="Receivables" value={formatAmount(d.receivables, scale)} meta="Owed by customers" />
           <StatTile label="Payables" value={formatAmount(d.payables, scale)} meta="Owed to suppliers" />
           <StatTile label="Revenue this year" value={formatAmount(d.revenueYearToDate, scale)} meta={`Expenses ${formatAmount(d.expensesYearToDate, scale)}`} />
@@ -77,7 +77,7 @@ export default function DashboardPage() {
           {canPeriods && (
             <StatTile
               label="Current period"
-              value={current && <Badge tone={periodTone(current.state)}>{current.state}</Badge>}
+              value={current && <StatusBadge status={current.state} />}
               meta={current && `${formatDate(current.startDate)} to ${formatDate(current.endDate)}`}
             >
               <ErrorAlert error={periods.error} onRetry={periods.reload} />

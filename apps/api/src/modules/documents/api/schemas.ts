@@ -58,3 +58,42 @@ export const UpdateTemplate = z.strictObject({
   active: z.boolean().optional(),
   rowVersion: RowVersion,
 });
+
+// Sales invoices, credit notes, purchase invoices, debit notes ------------------------
+const Qty = Amount.refine((a) => Number(a) > 0, 'quantity must be more than zero');
+export const TradeLine = z.strictObject({
+  serviceId: Uuid.nullable().default(null),
+  ledgerId: Uuid.nullable().default(null), // purchase lines: expense or asset ledger instead of a service
+  refLineId: Uuid.nullable().default(null), // notes: the original invoice line
+  description: Note.nullable().default(null),
+  quantity: Qty,
+  rate: Amount.nullable().default(null), // notes: defaults to the original's net unit price
+  discount: Amount.default('0'),
+  taxCodeIds: z.array(Uuid).max(5).nullable().default(null), // null: the service's tax codes
+});
+
+const tradeHeader = {
+  subtype: z.string().trim().min(1).max(30).nullable().default(null),
+  documentDate: IsoDate,
+  branchId: Uuid.nullable().default(null), // notes copy branch, segment and party from the original
+  segmentId: Uuid.nullable().default(null),
+  partyId: Uuid.nullable().default(null), // customer or vendor sub-ledger
+  refDocumentId: Uuid.nullable().default(null),
+  reasonCodeId: Uuid.nullable().default(null),
+  dueDate: IsoDate.nullable().default(null),
+  dateOfSupply: IsoDate.nullable().default(null),
+  placeOfSupply: z.string().trim().min(1).max(200).nullable().default(null),
+  supplierInvoiceNo: z.string().trim().min(1).max(60).nullable().default(null),
+  cashBankLedgerId: Uuid.nullable().default(null), // cash sale: paid at once into this cash or bank ledger
+  narration: Note.nullable().default(null),
+  externalReference: z.string().trim().min(1).max(100).nullable().default(null),
+  lines: z.array(TradeLine).min(1).max(500),
+};
+export const CreateTradeDraft = z.strictObject(tradeHeader);
+export const UpdateTradeDraft = z.strictObject({ ...tradeHeader, rowVersion: RowVersion });
+export const ListTrade = z.strictObject({
+  status: z.enum(['Draft', 'Submitted', 'Rejected', 'Discarded', 'Issued', 'Voided']).optional(),
+  partyId: Uuid.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  ...PageQuery,
+});

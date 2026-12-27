@@ -503,9 +503,15 @@ paths:
       summary: Create a number series for a voucher type and branch
       description: |
         Gap-free: the number is taken inside the posting transaction, so a failed posting gives it back.
-        Pattern tokens: {YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {SEQ}. Sri Lanka: `{YY}{MMM}_{BRANCH}_{SEQ}` gives `26OCT_BR03_1`
-        (no spaces, at most 40 characters; verify with local adviser). Monthly restarts follow fiscal periods.
-        Once a number is issued, pattern, padding, cycle and scope are frozen.
+        Pattern tokens: {YYYY} {YY} {MMM} {MM} {FY} {BRANCH} {CODE} {SEQ}. Sri Lanka: `{YY}{MMM}_{BRANCH}_{SEQ}` gives `26OCT_BR03_1`,
+        and `{YY}{MMM}_{CODE}_{SEQ}` with code `ADET` gives `26JUN_ADET_1` (no spaces, at most 40 characters; docs/srilanka_mandate.md).
+        Monthly restarts follow fiscal periods; CalendarMonth restarts on the 1st of each calendar month.
+        `variant` keeps a separate counter within a voucher type (TAX and NON_TAX sales invoices).
+        Once a number is issued, pattern, padding, cycle, code, variant and scope are frozen.
+        The pattern must print what a restart changes, or numbers would repeat: Yearly needs {YY} or {YYYY};
+        CalendarMonth needs a year and {MM} or {MMM}; Monthly needs a year ({YY}, {YYYY} or {FY}) and a month;
+        FiscalYear needs {FY} (400 on `pattern`). Nepal: `UCC-SI/{SEQ}/{FY}`, padding 7, FiscalYear gives `UCC-SI/0187821/83-84`.
+        409 NUMBER_SERIES_SAME_NUMBERS when another active variant of the same type and branch has the same pattern and code.
       x-permission: ledger.numbering.manage
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody:
@@ -521,11 +527,13 @@ paths:
                 branchId: { type: string, format: uuid }
                 fiscalYearId: { type: [string, 'null'], format: uuid, description: Null for one series across years }
                 name: { type: string }
-                pattern: { type: string, example: '{YY}{MMM}_{BRANCH}_{SEQ}' }
+                pattern: { type: string, example: '{YY}{MMM}_{CODE}_{SEQ}' }
+                code: { type: [string, 'null'], pattern: '^[A-Za-z0-9]{1,15}$', description: 'QQQQ printed by {CODE}; required when the pattern has {CODE}' }
+                variant: { type: string, pattern: '^[A-Z_]{0,30}$', default: '', description: 'Separate counter within the voucher type, e.g. TAX or NON_TAX' }
                 seqPadding: { type: integer, minimum: 0, maximum: 12, default: 0 }
-                restartCycle: { type: string, enum: [Never, Monthly, Yearly, FiscalYear] }
+                restartCycle: { type: string, enum: [Never, Monthly, CalendarMonth, Yearly, FiscalYear] }
                 maxLength: { type: integer, minimum: 8, maximum: 100, default: 40 }
-      responses: { '201': { description: Created } }
+      responses: { '201': { description: Created }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
   /v1/ledger/number-series/{id}:
     patch:
       tags: [Numbering]

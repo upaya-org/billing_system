@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import { Button } from '../../components/Button';
-import { Alert, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -52,7 +52,7 @@ export default function BalanceSheetPage() {
         {query && `As of ${formatDate(query.to)}`}
       </PageHeader>
       <ReportToolbar asOf onRun={setQuery} busy={loading} />
-      {loading && <Spinner label="Running the balance sheet…" />}
+      {loading && <Loading label="Running the balance sheet…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
         <>

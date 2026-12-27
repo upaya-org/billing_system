@@ -44,7 +44,7 @@ E2E_API_URL=http://localhost:3010 E2E_DEV_SECRET="$AUTH_DEV_SHARED_SECRET" E2E_I
 
 ### Signing in during development
 
-The target design is a backend-for-frontend session (see Auth below), which the API does not have yet. Until it does, use `VITE_AUTH_MODE=dev-token`:
+Servers use the backend-for-frontend session with Keycloak (see Auth below, and `docs/deploy-staging.md`). Locally, without Keycloak, use `VITE_AUTH_MODE=dev-token`:
 
 1. Set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`. The API then accepts HS256 tokens signed with it, outside production only.
 2. Make a token:
@@ -70,9 +70,9 @@ src/
     ledger.ts            One typed function per ledger endpoint
   auth/                  AuthProvider, session (bff and dev token), permissions, IdleTimeout, guards, login
   hooks/                 useAsync, useMutation, useCursorList, useDebouncedValue, useDocumentTitle
-  lib/                   money (decimal.js), dates, csv
-  components/            Brand (Logo, BrandPattern, AuthShell), Button, Surfaces (Card, StatTile, Table), Feedback (PageHeader,
-                         Alert, ErrorAlert, Badge, EmptyState, Spinner, LoadMore), Field, Modal, Toast, Pickers, Layout
+  lib/                   money (decimal.js), dates, text (counts), csv
+  components/            Brand (Logo, AuthShell), Button, Surfaces (Card, StatTile, Table), Feedback (PageHeader,
+                         Alert, ErrorAlert, StatusBadge, Badge, EmptyState, Loading, LoadMore), Field, Modal, Toast, Pickers, Layout
   features/<area>/       One folder per menu area; each page is a default export loaded with React.lazy
 ```
 
@@ -97,7 +97,7 @@ Masters that most screens need (book, branches, segments, dimensions, groups, ac
 
 **Permissions.** `useAuth().can(P.X)` hides menu items, buttons and routes the user cannot use. This is convenience only; the API denies by default. Permission names in `auth/permissions.ts` mirror `apps/api/src/modules/ledger/domain/ledger-permissions.ts`.
 
-**Look and feel.** Every screen follows [docs/ui_guidelines.md](../docs/ui_guidelines.md): the Upaya brand (blue `#003D87` for structure, orange `#FF5527` as accent only, Montserrat), built from the shared components, with no hex colours or inline styles in pages.
+**Look and feel.** Every screen follows [docs/ui_guidelines.md](../docs/ui_guidelines.md), the shared Upaya UI rules: blue leads, orange only for the one key action, Montserrat, statuses in five fixed tones, built from the shared components. Colours, sizes and spacing come only from the tokens in `src/styles.css`; no hex values or inline styles anywhere else. Appendix A maps each rule to its component; appendix B lists the rules not met yet.
 
 **Adding a screen.**
 1. Add the endpoint types to `api/types.ts` and a function to `api/ledger.ts` (or a new `api/<module>.ts`).

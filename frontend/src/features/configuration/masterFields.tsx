@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { configurationApi, type MasterRow } from '../../api/configuration';
 import { Checkbox, Field } from '../../components/Field';
 import { useAsync } from '../../hooks/useAsync';
-import { formatDate } from '../../lib/dates';
+import { EMPTY, formatDate } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 import type { MasterField } from './masterSpecs';
@@ -71,7 +71,7 @@ export function toApiValue(field: MasterField, value: FormValue): unknown {
 
 /** A stored value for a table cell. */
 export function displayValue(field: MasterField, value: unknown, refs: RefOptions, scale: number): string {
-  if (value === null || value === undefined || value === '') return '';
+  if (value === null || value === undefined || value === '') return EMPTY;
   switch (field.kind) {
     case 'bool':
       return value ? 'Yes' : 'No';

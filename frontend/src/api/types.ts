@@ -16,7 +16,7 @@ export type Amount = string;
 export type Nature = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense';
 export type Side = 'D' | 'C';
 export type PeriodState = 'Open' | 'SoftClosed' | 'Closed';
-export type RestartCycle = 'Never' | 'Monthly' | 'Yearly' | 'FiscalYear';
+export type RestartCycle = 'Never' | 'Monthly' | 'CalendarMonth' | 'Yearly' | 'FiscalYear';
 export type SourceModule = 'ledger' | 'sales' | 'purchases' | 'treasury';
 
 export const VOUCHER_TYPES = [
@@ -242,6 +242,10 @@ export interface NumberSeries {
   fiscalYearId: Uuid | null;
   name: string;
   pattern: string;
+  /** QQQQ printed by {CODE}. */
+  code: string | null;
+  /** Separate counter within the voucher type ('' = ordinary). */
+  variant: string;
   seqPadding: number;
   restartCycle: RestartCycle;
   maxLength: number;
@@ -254,6 +258,8 @@ export interface CreateNumberSeriesInput {
   fiscalYearId: Uuid | null;
   name: string;
   pattern: string;
+  code: string | null;
+  variant: string;
   seqPadding: number;
   restartCycle: RestartCycle;
   maxLength: number;

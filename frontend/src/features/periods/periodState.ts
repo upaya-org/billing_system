@@ -1,7 +1,6 @@
 import type { PeriodState } from '../../api/types';
 import { P, type Permission } from '../../auth/permissions';
 
-export const periodTone = (s: PeriodState) => (s === 'Open' ? 'good' : s === 'SoftClosed' ? 'warn' : 'bad');
 
 export interface Transition {
   to: PeriodState;

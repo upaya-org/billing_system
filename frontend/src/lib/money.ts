@@ -38,6 +38,21 @@ export function sumAmounts(values: Iterable<string | null | undefined>): Decimal
   return total;
 }
 
+/** Currencies shown with lakh and crore grouping, 12,34,567.89 (UI rules 6.1). */
+const LAKH_CURRENCIES = new Set(['NPR', 'INR']);
+// ponytail: one module-wide setting, fine while a deployment holds one book; pass the
+// currency per call if a screen ever shows two books.
+let lakh = false;
+/** Called once the book loads; picks the digit grouping for its base currency. */
+export function setAmountCurrency(currency: string | undefined): void {
+  lakh = LAKH_CURRENCIES.has(currency ?? '');
+}
+
+function group(intPart: string): string {
+  if (!lakh || intPart.length <= 3) return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${intPart.slice(-3)}`;
+}
+
 /**
  * Display form with digit grouping and exactly the digits the value has, padded to `scale`.
  * It never rounds: a value with more decimals than `scale` is shown in full.
@@ -47,7 +62,7 @@ export function formatAmount(value: string | Decimal | null | undefined, scale =
   const d = value instanceof Decimal ? value : toDecimal(value);
   const negative = d.isNegative() && !d.isZero();
   const [intPart = '0', fracPart = ''] = d.abs().toFixed().split('.');
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const grouped = group(intPart);
   const fraction = fracPart.padEnd(scale, '0');
   return `${negative ? '-' : ''}${grouped}${fraction ? `.${fraction}` : ''}`;
 }

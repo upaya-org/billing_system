@@ -5,8 +5,8 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
-import { Badge, EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/Feedback';
-import { Modal } from '../../components/Modal';
+import { EmptyState, ErrorAlert, LoadMore, PageHeader, StatusBadge } from '../../components/Feedback';
+import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useCursorList } from '../../hooks/useCursorList';
@@ -14,6 +14,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
+import { EMPTY } from '../../lib/dates';
 
 /**
  * Sub-ledgers (PRD 3.5): one per customer, vendor, employee, branch or other party.
@@ -99,9 +100,9 @@ export default function SubLedgersPage() {
               <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
                 <td>{s.code}</td>
                 <td>{s.name}</td>
-                <td>{subLedgerTypeById.get(s.typeId)?.name ?? ''}</td>
+                <td>{subLedgerTypeById.get(s.typeId)?.name ?? EMPTY}</td>
                 <td className="muted">{s.externalRef}</td>
-                <td>{s.active ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Inactive</Badge>}</td>
+                <td><StatusBadge status={s.active ? "Active" : "Inactive"} /></td>
                 {can(P.SubLedgersManage) && (
                   <td className="row-actions">
                     <Button size="sm" onClick={() => setEditing(s)}>
@@ -205,11 +206,11 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
       </Field>
       {subLedger && <Checkbox label="Active" checked={active} onChange={setActive} />}
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Saving…' : subLedger ? 'Save' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }
@@ -238,11 +239,11 @@ function SubLedgerTypeForm({ onDone }: { onDone: () => void }) {
         <input value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
       </Field>
       <ErrorAlert error={save.error} />
-      <div className="actions">
+      <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>
           {save.pending ? 'Creating…' : 'Create'}
         </Button>
-      </div>
+      </ModalActions>
     </form>
   );
 }

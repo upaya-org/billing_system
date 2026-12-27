@@ -4,7 +4,7 @@ import { ledgerApi } from '../../api/ledger';
 import type { TrialBalanceQuery } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
-import { Alert, EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
@@ -81,7 +81,7 @@ export default function TrialBalancePage() {
         </Button>
       </form>
 
-      {loading && <Spinner label="Running the trial balance…" />}
+      {loading && <Loading label="Running the trial balance…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
         <>

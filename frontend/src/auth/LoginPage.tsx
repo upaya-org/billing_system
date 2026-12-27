@@ -12,6 +12,8 @@ export function LoginPage() {
   const { state, signIn } = useAuth();
   const [token, setToken] = useState('');
   const reason = state.status === 'anonymous' ? state.reason : undefined;
+  // The API sends a failed or cancelled Keycloak sign-in back to /login?error=signin_failed.
+  const failed = new URLSearchParams(window.location.search).get('error') === 'signin_failed';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -21,10 +23,15 @@ export function LoginPage() {
   return (
     <AuthShell title="Sign in" intro="Upaya billing and accounting.">
       {reason && <Alert tone="warning">{reason}</Alert>}
+      {failed && <Alert tone="error">Sign-in did not finish. Try again, or ask your administrator to check your account.</Alert>}
       {env.authMode === 'bff' ? (
-        <Button variant="primary" block onClick={() => signIn()}>
-          Sign in
-        </Button>
+        <>
+          <p className="muted">You sign in on the Upaya sign-in page, then come back here.</p>
+          <Button variant="primary" block onClick={() => signIn()}>
+            Sign in
+          </Button>
+          <p className="muted small">No account yet? Ask your administrator.</p>
+        </>
       ) : (
         <form className="form" onSubmit={submit}>
           <Alert tone="info">

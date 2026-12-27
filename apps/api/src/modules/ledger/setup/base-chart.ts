@@ -36,6 +36,8 @@ export interface SeedAccount {
   /** Protected system ledger (PRD 3.5): cannot be deactivated. */
   system?: boolean;
   role?: string;
+  /** Loaded only for books in this currency: a country-specific tax ledger (SSCL is Sri Lanka only). */
+  onlyFor?: 'LKR' | 'NPR';
 }
 
 export const BASE_GROUPS: SeedGroup[] = [
@@ -63,7 +65,7 @@ export const BASE_ACCOUNTS: SeedAccount[] = [
   { code: '1103', name: 'Trade Receivables', group: '11', subLedgerType: 'CUSTOMER', control: true, role: 'TRADE_RECEIVABLES' },
   { code: '1104', name: 'Withholding Tax Receivable', group: '11', subLedgerType: 'CUSTOMER', control: true, role: 'WITHHOLDING_RECEIVABLE' },
   { code: '1105', name: 'Input VAT', group: '11', control: true, role: 'INPUT_VAT' },
-  { code: '1106', name: 'Input SSCL', group: '11', control: true, role: 'INPUT_SSCL' },
+  { code: '1106', name: 'Input SSCL', group: '11', control: true, role: 'INPUT_SSCL', onlyFor: 'LKR' },
   { code: '1107', name: 'Employee Advances', group: '11', subLedgerType: 'EMPLOYEE' },
   { code: '1108', name: 'Prepayments', group: '11' },
   { code: '1109', name: 'Inter-branch Account', group: '11', subLedgerType: 'BRANCH' },
@@ -73,7 +75,7 @@ export const BASE_ACCOUNTS: SeedAccount[] = [
   { code: '2101', name: 'Trade Payables', group: '21', subLedgerType: 'VENDOR', control: true, role: 'TRADE_PAYABLES' },
   { code: '2102', name: 'Output VAT', group: '21', control: true, role: 'OUTPUT_VAT' },
   { code: '2103', name: 'Withholding Tax Payable', group: '21', subLedgerType: 'VENDOR', control: true, role: 'WITHHOLDING_PAYABLE' },
-  { code: '2104', name: 'SSCL Payable', group: '21', control: true, role: 'SSCL_PAYABLE' },
+  { code: '2104', name: 'SSCL Payable', group: '21', control: true, role: 'SSCL_PAYABLE', onlyFor: 'LKR' },
   { code: '2105', name: 'Accrued Expenses', group: '21' },
   { code: '2106', name: 'Deferred Income', group: '21', role: 'DEFERRED_INCOME' },
   { code: '2107', name: 'Income Tax Payable', group: '21' },

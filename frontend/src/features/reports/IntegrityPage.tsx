@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import { Button } from '../../components/Button';
-import { Badge, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Badge, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Card } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDateTime } from '../../lib/dates';
+import { count } from '../../lib/text';
 
 /** Runs the ledger invariant checks on demand (also nightly): balances, numbering gaps, cash. */
 export default function IntegrityPage() {
@@ -28,12 +29,12 @@ export default function IntegrityPage() {
       >
         Trial balance, derived balances against lines, each voucher balanced, numbering without gaps, cash balances.
       </PageHeader>
-      {loading && <Spinner label="Checking the books…" />}
+      {loading && <Loading label="Checking the books…" />}
       <ErrorAlert error={error} onRetry={reload} />
       {data && !loading && (
         <Card>
           <p>
-            {data.ok ? <Badge tone="good">All checks passed</Badge> : <Badge tone="bad">{data.violations.length} problems found</Badge>}{' '}
+            {data.ok ? <Badge tone="good">All checks passed</Badge> : <Badge tone="bad">{count(data.violations.length, 'problem')} found</Badge>}{' '}
             <span className="muted small">{formatDateTime(data.checkedAt)}</span>
           </p>
           {data.violations.length > 0 && (

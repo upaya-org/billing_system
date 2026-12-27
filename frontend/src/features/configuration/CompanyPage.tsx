@@ -1,15 +1,15 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useState, type FormEvent } from 'react';
 import { configurationApi, type Company } from '../../api/configuration';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
-import { Alert, ErrorAlert, PageHeader, Spinner } from '../../components/Feedback';
+import { Alert, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
 import { Card } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
-import { FieldControl, toApiValue, toFormValue, useRefOptions, type FormValues } from './masterFields';
+import { displayValue, FieldControl, toApiValue, toFormValue, useRefOptions, type FormValues } from './masterFields';
 import type { MasterField } from './masterSpecs';
 
 const FIELDS: MasterField[] = [
@@ -48,7 +48,7 @@ export default function CompanyPage() {
       [],
     ),
   );
-  if (company.loading) return <Spinner />;
+  if (company.loading) return <Loading />;
   if (company.error) return <ErrorAlert error={company.error} onRetry={company.reload} />;
   return <CompanyForm key={String(company.data?.rowVersion ?? 0)} company={company.data ?? null} onSaved={company.setData} />;
 }
@@ -82,32 +82,45 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
   return (
     <>
       <PageHeader title="Company">Printed on every bill and tax return.</PageHeader>
-      {!company && <Alert tone="info">No company profile yet. Fill this in to create it.</Alert>}
-      <form className="form" onSubmit={submit}>
-        <Card>
-          <div className="grid-2">
-            {FIELDS.map((f) => (
-              <FieldControl
-                key={f.key}
-                field={f}
-                value={values[f.key]!}
-                refs={refs}
-                disabled={readOnly}
-                error={fe[f.key]}
-                onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
-              />
-            ))}
-          </div>
-        </Card>
-        <ErrorAlert error={save.error} />
-        {!readOnly && (
+      {!company && <Alert tone="info">{readOnly ? 'No company profile yet.' : 'No company profile yet. Fill this in to create it.'}</Alert>}
+      {readOnly ? (
+        // People who can only view see plain text, not disabled inputs (UI rules, Settings pattern).
+        company && (
+          <Card>
+            <dl className="details">
+              {FIELDS.map((f) => (
+                <Fragment key={f.key}>
+                  <dt>{f.label}</dt>
+                  <dd>{displayValue(f, company[f.key], refs, 2)}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </Card>
+        )
+      ) : (
+        <form className="form" onSubmit={submit}>
+          <Card>
+            <div className="grid-2">
+              {FIELDS.map((f) => (
+                <FieldControl
+                  key={f.key}
+                  field={f}
+                  value={values[f.key]!}
+                  refs={refs}
+                  error={fe[f.key]}
+                  onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
+                />
+              ))}
+            </div>
+          </Card>
+          <ErrorAlert error={save.error} />
           <div className="actions sticky-actions">
             <Button type="submit" variant="primary" disabled={save.pending}>
               {save.pending ? 'Saving…' : company ? 'Save' : 'Create company profile'}
             </Button>
           </div>
-        )}
-      </form>
+        </form>
+      )}
     </>
   );
 }

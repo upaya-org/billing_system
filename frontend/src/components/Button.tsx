@@ -2,12 +2,13 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 
 /**
- * primary: the one main action of a screen or form (brand blue). One per view.
- * accent: a call to action that must stand out from primary, such as "New journal voucher"
- *         on the dashboard (brand orange, text-safe shade). Use sparingly.
- * secondary: every other action (white, blue on hover).
- * danger: destroys or reverses something; always behind a confirmation.
- * ghost: low-emphasis, inline with text ("Reload the page").
+ * UI rules 4.1. Label every button with a verb ("Post voucher").
+ * primary: blue. The main action of a screen, form or modal; one per group.
+ * accent: Upaya orange, bold 19px label (white on orange passes AA only for large text). The one
+ *         key action of a main page; at most one per screen.
+ * secondary: white with a border. Every other action.
+ * danger: red outline. Destroys or reverses something; always behind a confirmation.
+ * ghost: text only, for low-emphasis actions.
  * icon: a lone glyph such as a close cross; always pass aria-label.
  */
 export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'ghost' | 'icon';
