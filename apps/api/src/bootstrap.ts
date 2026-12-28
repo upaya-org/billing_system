@@ -21,7 +21,7 @@ export async function bootstrapHttp(root: Type<unknown>, name: string): Promise<
       origin: config.webOrigin,
       credentials: true,
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Correlation-Id'],
       maxAge: 600,
     });
   }
