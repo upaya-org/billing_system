@@ -198,7 +198,10 @@ export class UsersService {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', `Keycloak refused the service account (${res.status}): turn on Service accounts for ${clientId} (docs/keycloak.md)`);
+      // Keycloak's reason tells a switched-off service account from a wrong secret; it holds no secret itself.
+      const why = ((await res.json().catch(() => ({}))) as { error?: string; error_description?: string }) ?? {};
+      const hint = why.error === 'invalid_client' ? `AUTH_CLIENT_SECRET does not match ${clientId}'s secret in Keycloak` : `turn on Service accounts roles for ${clientId}`;
+      throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', `Keycloak refused the service account (${res.status} ${why.error_description ?? why.error ?? ''}): ${hint} (docs/keycloak.md)`);
     }
     const body = (await res.json()) as { access_token: string; expires_in: number };
     this.token = { value: body.access_token, exp: Date.now() + body.expires_in * 1000 };
@@ -227,6 +230,7 @@ export class UsersService {
     if (res.status === 409) throw new AppError(409, 'USER_EXISTS', message || 'a user with this username or email exists');
     if (res.status === 400) throw new AppError(422, 'VALIDATION_FAILED', message);
     if (res.status === 401 || res.status === 403) {
+      this.token = undefined; // its roles may be stale: Retry gets a fresh token once roles are granted
       throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', 'the service account may not manage users: give it manage-users, view-users, query-users and view-realm (docs/keycloak.md)');
     }
     throw new AppError(502, 'KEYCLOAK_ERROR', `Keycloak ${method} failed: ${res.status} ${message}`);
