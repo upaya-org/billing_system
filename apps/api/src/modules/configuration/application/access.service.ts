@@ -27,6 +27,16 @@ export const CreateAssignment = z
   .refine((a) => (a.scopeKind === 'Branches') === a.branchIds.length > 0, 'branchIds go with scopeKind Branches, and it needs at least one')
   .refine((a) => (a.scopeKind === 'Nodes') === a.nodeIds.length > 0, 'nodeIds go with scopeKind Nodes, and it needs at least one');
 
+/** Words where the stored code is short or odd; everything else is the code in sentence case. */
+const WORDS: Record<string, string> = { recon: 'Bank reconciliation', users: 'Users', finalise: 'Finalise' };
+
+/** "post_without_approval" -> "Post without approval" (UI rules 2.2: sentence case). */
+export function permissionLabel(code: string): string {
+  if (WORDS[code]) return WORDS[code];
+  const words = code.replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 @Injectable()
 export class AccessService {
   constructor(private readonly database: DatabaseService) {}
@@ -35,7 +45,18 @@ export class AccessService {
     return this.database.tx(ctx, async (trx) => {
       const { rows } = await sql<{ id: number; module: string; action: string; is_special: boolean }>`
         SELECT id, module, action, is_special FROM iam.permission ORDER BY module, action`.execute(trx);
-      return { items: rows.map((r) => ({ id: r.id, module: r.module, action: r.action, isSpecial: r.is_special })) };
+      return {
+        items: rows.map((r) => ({
+          id: r.id,
+          module: r.module,
+          action: r.action,
+          /** The stable name, as stored: module.action. */
+          name: `${r.module}.${r.action}`,
+          moduleLabel: permissionLabel(r.module),
+          label: permissionLabel(r.action),
+          isSpecial: r.is_special,
+        })),
+      };
     });
   }
 

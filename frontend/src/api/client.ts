@@ -16,8 +16,9 @@ export interface RequestOptions {
 const TIMEOUT_MS = 30_000;
 
 /**
- * The one place that talks HTTP. Same-origin only (the dev server or load balancer
- * routes /v1 to the API), so no CORS and the BFF session cookie travels by itself.
+ * The one place that talks HTTP. Same origin by default (the dev server or load balancer
+ * routes /v1 to the API); with VITE_API_BASE the API is on another host, reached with CORS
+ * and the session cookie sent along (credentials: include; API setting WEB_ORIGIN).
  *
  * Credentials:
  *  - bff mode: the HttpOnly session cookie, plus a CSRF token header on writes (security 2.3).
@@ -83,7 +84,20 @@ export class ApiClient {
     }
 
     if (response.status === 204) return undefined as T;
-    const payload: unknown = await response.json().catch(() => null);
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (e) {
+      if (options.signal?.aborted) throw e;
+      throw new ApiError({ status: 0, code: timeout.aborted ? 'TIMEOUT' : 'NETWORK_ERROR', message: 'the response was cut off' });
+    }
+    let payload: unknown = null;
+    let json = true;
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {
+      json = false; // HTML or plain text; an error status still becomes an ApiError below
+    }
 
     if (!response.ok) {
       const error = new ApiError(toProblem(response, payload));
@@ -91,8 +105,8 @@ export class ApiClient {
       throw error;
     }
     // A 200 that is not JSON is the web page served for an API path (proxy or CDN routing).
-    if (payload === null) throw new ApiError({ status: response.status, code: 'BAD_RESPONSE', message: `${path} did not return JSON; check that the API is routed` });
-    return payload as T;
+    if (!json) throw new ApiError({ status: response.status, code: 'BAD_RESPONSE', message: `${path} did not return JSON; check that the API is routed` });
+    return (text ? payload : undefined) as T; // empty 200: like 204
   }
 }
 

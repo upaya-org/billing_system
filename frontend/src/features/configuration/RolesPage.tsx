@@ -68,11 +68,12 @@ function PermissionForm({ roleId, catalogue, current, onSaved }: { roleId: strin
       <div className="form">
         {[...byModule].map(([module, perms]) => (
           <fieldset key={module} className="checks">
-            <legend>{module}</legend>
+            <legend>{perms[0]?.moduleLabel ?? module}</legend>
             {perms.map((p) => (
               <Checkbox
                 key={p.id}
-                label={`${p.action}${p.isSpecial ? ' (special)' : ''}`}
+                label={`${p.label}${p.isSpecial ? ' (special)' : ''}`}
+                hint={p.name}
                 checked={chosen.has(p.id)}
                 onChange={(on) =>
                   setChosen((prev) => {

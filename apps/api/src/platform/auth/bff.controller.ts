@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Inject, Post, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { APP_CONFIG, AppConfig } from '../../config';
 import { AppError } from '../http/errors';
@@ -26,6 +26,8 @@ export function safeReturnTo(value: unknown): string {
  */
 @Controller('bff')
 export class BffController {
+  private readonly logger = new Logger(BffController.name);
+
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly oidc: OidcClient,
@@ -50,31 +52,40 @@ export class BffController {
   async callback(@Req() request: FastifyRequest, @Query() query: Record<string, unknown>, @Res() reply: FastifyReply) {
     const login = unsign<LoginState>(this.secret, 'login', readCookie(request.headers.cookie, this.loginCookie));
     const clearLogin = serializeCookie(this.loginCookie, '', { secure: this.secure, maxAgeSeconds: 0 });
+    const failed = `${this.config.bff!.webOrigin}/login?error=signin_failed`;
     if (typeof query.error === 'string' || !login || login.exp < Date.now() || typeof query.state !== 'string' || !safeEqual(query.state, login.state)) {
-      reply.header('set-cookie', clearLogin).header('cache-control', 'no-store').redirect(`${this.config.bff!.webOrigin}/login?error=signin_failed`, 302);
+      reply.header('set-cookie', clearLogin).header('cache-control', 'no-store').redirect(failed, 302);
       return;
     }
-    if (typeof query.code !== 'string' || query.code.length > 4096) throw new AppError(400, 'VALIDATION_FAILED', 'the sign-in response has no code');
+    let session: { id: string; maxAgeSeconds: number };
+    try {
+      if (typeof query.code !== 'string' || query.code.length > 4096) throw new AppError(400, 'VALIDATION_FAILED', 'the sign-in response has no code');
 
-    const { accessToken, idToken } = await this.oidc.exchange(query.code, login.verifier);
-    const id = await this.tokens.verify(idToken, this.config.bff!.clientId);
-    if (id.nonce !== login.nonce) throw new AppError(401, 'UNAUTHENTICATED', 'the sign-in response does not match this browser');
-    const access = await this.tokens.verify(accessToken);
-    if (access.sub !== id.sub || !access.sub || !UUID.test(access.sub)) throw new AppError(401, 'UNAUTHENTICATED', 'the token has no valid subject');
-    if (access.tenant_id !== undefined && access.tenant_id !== this.config.tenantId) {
-      throw new AppError(401, 'UNAUTHENTICATED', 'the token was issued for another tenant');
+      const { accessToken, idToken } = await this.oidc.exchange(query.code, login.verifier);
+      const id = await this.tokens.verify(idToken, this.config.bff!.clientId);
+      if (id.nonce !== login.nonce) throw new AppError(401, 'UNAUTHENTICATED', 'the sign-in response does not match this browser');
+      const access = await this.tokens.verify(accessToken);
+      if (access.sub !== id.sub || !access.sub || !UUID.test(access.sub)) throw new AppError(401, 'UNAUTHENTICATED', 'the token has no valid subject');
+      if (access.tenant_id !== undefined && access.tenant_id !== this.config.tenantId) {
+        throw new AppError(401, 'UNAUTHENTICATED', 'the token was issued for another tenant');
+      }
+
+      const principalId = access.sub.toLowerCase();
+      const displayName = this.tokens.displayName(id);
+      await this.principals.ensure(this.config.tenantId, principalId, displayName, 'User', id.email);
+      session = await this.sessions.create({
+        principalId,
+        displayName,
+        permissions: this.tokens.permissionsFrom(access),
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
+    } catch (error) {
+      // Back to the app's sign-in page with a plain message, not a JSON page on the API host.
+      this.logger.warn(`sign-in failed: ${(error as Error).message}`);
+      reply.header('set-cookie', clearLogin).header('cache-control', 'no-store').redirect(failed, 302);
+      return;
     }
-
-    const principalId = access.sub.toLowerCase();
-    const displayName = this.tokens.displayName(id);
-    await this.principals.ensure(this.config.tenantId, principalId, displayName, 'User', id.email);
-    const session = await this.sessions.create({
-      principalId,
-      displayName,
-      permissions: this.tokens.permissionsFrom(access),
-      ip: request.ip,
-      userAgent: request.headers['user-agent'],
-    });
     reply
       .header('set-cookie', [
         clearLogin,
@@ -100,10 +111,14 @@ export class BffController {
     };
   }
 
-  /** 204 whether or not a session existed. Needs the CSRF token, so another site cannot sign a user out. */
+  /**
+   * Ends the app session whether or not one existed, and returns where to send the browser to end
+   * the Keycloak session too (logoutUrl, null when not available). Needs the CSRF token, so
+   * another site cannot sign a user out.
+   */
   @Post('logout')
   @Public()
-  @HttpCode(204)
+  @HttpCode(200)
   async logout(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const id = readCookie(request.headers.cookie, this.sessions.cookie);
     if (id && this.sessions.enabled) {
@@ -114,6 +129,9 @@ export class BffController {
       await this.sessions.revoke(id);
     }
     reply.header('set-cookie', serializeCookie(this.sessions.cookie, '', { secure: this.secure, maxAgeSeconds: 0 }));
+    // Keycloak unreachable must not block the app sign-out, which already happened.
+    const logoutUrl = this.config.bff ? await this.oidc.logoutUrl().catch(() => null) : null;
+    return { logoutUrl };
   }
 
   private get secret() {

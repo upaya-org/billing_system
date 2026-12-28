@@ -71,7 +71,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** User-initiated (or idle) sign-out: also revokes the server session in bff mode. */
   const signOut = useCallback(
     (reason?: string) => {
-      if (env.authMode === 'bff') void bffLogout().catch(() => undefined);
+      // Started before endSession, which clears the CSRF token this call sends. Then the browser goes to
+      // Keycloak's sign-out page, so the Keycloak session ends too and the next sign-in asks for the password.
+      if (env.authMode === 'bff') void bffLogout().then((url) => url && window.location.assign(url)).catch(() => undefined);
       endSession(reason);
     },
     [endSession],

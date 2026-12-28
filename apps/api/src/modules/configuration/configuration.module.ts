@@ -5,6 +5,7 @@ import { AccessService } from './application/access.service';
 import { CompanyService } from './application/company.service';
 import { MasterService } from './application/master.service';
 import { ReferenceSync } from './application/reference-sync';
+import { UsersService } from './application/users.service';
 
 /**
  * Configuration: owns schemas cfg and tax and the access-control tables in iam.
@@ -14,6 +15,6 @@ import { ReferenceSync } from './application/reference-sync';
 @Module({
   imports: [LedgerModule],
   controllers: [ConfigurationController],
-  providers: [MasterService, CompanyService, AccessService, ReferenceSync],
+  providers: [MasterService, CompanyService, AccessService, ReferenceSync, UsersService],
 })
 export class ConfigurationModule {}

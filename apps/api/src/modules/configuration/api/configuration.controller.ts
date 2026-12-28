@@ -10,6 +10,7 @@ import { IdempotentWriter } from '../../../platform/idempotency/idempotency.serv
 import { AccessService, CreateAssignment, SetRolePermissions } from '../application/access.service';
 import { CompanyService, PutCompany } from '../application/company.service';
 import { MasterService } from '../application/master.service';
+import { CreateUser, ResetPassword, SetUserEnabled, SetUserRoles, UsersService } from '../application/users.service';
 import { ConfigurationPermission as P } from '../domain/configuration-permissions';
 
 const Resource = z.string().regex(/^[a-z-]{2,40}$/);
@@ -31,6 +32,7 @@ export class ConfigurationController {
     private readonly masters: MasterService,
     private readonly company: CompanyService,
     private readonly access: AccessService,
+    private readonly users: UsersService,
   ) {}
 
   // Company ---------------------------------------------------------------------
@@ -101,6 +103,44 @@ export class ConfigurationController {
   @RequirePermission(P.UsersManage)
   revoke(@Ctx() ctx: RequestContext, @Param('id') id: string) {
     return this.database.tx(ctx, (trx) => this.access.revoke(trx, ctx, parse(Uuid, id)));
+  }
+
+  // Users (Keycloak, through the API's service account) ----------------------------
+  @Get('users')
+  @RequirePermission(P.UsersManage)
+  listUsers() {
+    return this.users.list();
+  }
+
+  @Get('user-roles')
+  @RequirePermission(P.UsersManage)
+  userRoles() {
+    return this.users.roles();
+  }
+
+  @Post('users')
+  @HttpCode(201)
+  @RequirePermission(P.UsersManage)
+  createUser(@Ctx() ctx: RequestContext, @Body() body: unknown) {
+    return this.users.create(ctx, parse(CreateUser, body));
+  }
+
+  @Put('users/:id/roles')
+  @RequirePermission(P.UsersManage)
+  setUserRoles(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.users.setRoles(ctx, parse(Uuid, id).toLowerCase(), parse(SetUserRoles, body));
+  }
+
+  @Put('users/:id/enabled')
+  @RequirePermission(P.UsersManage)
+  setUserEnabled(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.users.setEnabled(ctx, parse(Uuid, id).toLowerCase(), parse(SetUserEnabled, body));
+  }
+
+  @Post('users/:id/reset-password')
+  @RequirePermission(P.UsersManage)
+  resetPassword(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.users.resetPassword(ctx, parse(Uuid, id).toLowerCase(), parse(ResetPassword, body));
   }
 
   // Masters -----------------------------------------------------------------------

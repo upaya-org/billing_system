@@ -82,6 +82,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: 'Administration',
     items: [
+      { to: '/admin/users', label: 'Users', permission: P.UsersManage },
       { to: '/admin/roles', label: 'Roles and permissions', permission: P.UsersManage },
       { to: '/admin/role-assignments', label: 'Role assignments', permission: P.UsersManage },
       { to: '/admin/approval-rules', label: 'Approval rules', permission: P.ConfigView },
