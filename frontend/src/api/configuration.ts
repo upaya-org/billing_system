@@ -14,6 +14,11 @@ export interface PermissionEntry {
   id: number;
   module: string;
   action: string;
+  /** Stable name, module.action, e.g. sales_invoice.post_without_approval. */
+  name: string;
+  /** For people, in sentence case: "Sales invoice", "Post without approval". */
+  moduleLabel: string;
+  label: string;
   isSpecial: boolean;
 }
 export interface Principal {

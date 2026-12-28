@@ -16,6 +16,15 @@ type Dialog = { kind: 'add' } | { kind: 'roles' | 'password' | 'disable'; user: 
 
 const fullName = (u: User) => [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username;
 
+/** "ledger.opening_balances.post" -> "Opening balances: post"; business roles keep their own name. */
+const roleLabel = (name: string) => {
+  const parts = name.split('.');
+  if (parts.length !== 3) return name;
+  const words = (s: string) => s.replace(/_/g, ' ');
+  const object = words(parts[1]!);
+  return `${object.charAt(0).toUpperCase()}${object.slice(1)}: ${words(parts[2]!)}`;
+};
+
 /**
  * Administration > Users: people who can sign in, and their Keycloak roles (what they can do).
  * Which data they see is set in Role assignments. Changing roles or disabling someone signs
@@ -82,7 +91,7 @@ export default function UsersPage() {
                   <td>{fullName(u)}</td>
                   <td className="id">{u.username}</td>
                   <td>{u.email ?? '–'}</td>
-                  <td>{u.roles.length ? u.roles.join(', ') : <span className="muted">No roles</span>}</td>
+                  <td>{u.roles.length ? u.roles.map(roleLabel).join(', ') : <span className="muted">No roles</span>}</td>
                   <td>{u.enabled ? <Badge tone="good">Active</Badge> : <Badge>Disabled</Badge>}</td>
                   <td className="muted small">{u.createdAt ? formatDateTime(u.createdAt) : '–'}</td>
                   <td className="row-actions">
@@ -154,7 +163,7 @@ function RolePicker({ roles, picked, onChange }: { roles: UserRole[]; picked: st
           <fieldset className="checks">
             <legend className="sr-only">Single permissions</legend>
             {single.map((r) => (
-              <Checkbox key={r.name} label={r.name} checked={picked.includes(r.name)} onChange={toggle(r.name)} />
+              <Checkbox key={r.name} label={roleLabel(r.name)} hint={r.name} checked={picked.includes(r.name)} onChange={toggle(r.name)} />
             ))}
           </fieldset>
         </details>

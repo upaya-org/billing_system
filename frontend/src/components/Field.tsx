@@ -24,11 +24,15 @@ export function Field({ label, error, hint, children, className }: Props) {
   );
 }
 
-export function Checkbox({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+/** A checkbox with its label; `hint` is a second, smaller line under the label (UI rules 4.2). */
+export function Checkbox({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="checkbox">
+    <label className={hint ? 'checkbox checkbox-hinted' : 'checkbox'}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span>{label}</span>
+      <span>
+        {label}
+        {hint && <span className="checkbox-hint">{hint}</span>}
+      </span>
     </label>
   );
 }
