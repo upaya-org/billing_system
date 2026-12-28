@@ -220,3 +220,13 @@ docker compose logs -f api worker
 Update a server: `git pull`, `docker compose build`, run the migrate step if there are new migration files, then `docker compose up -d`. Stop: `docker compose down`.
 
 Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3010; the API speaks plain HTTP.
+
+
+
+```
+
+One-time Keycloak setup (needed before the page works)
+1. Go to Clients, open cfp-web, then Settings. Under Capability config, tick Service accounts roles and keep Client authentication on and Standard flow ticked. This undoes the "untick Service accounts" step I gave you earlier.
+2. On cfp-web's Service accounts roles tab, click Assign role, then Filter by clients. Pick these realm-management roles: manage-users, view-users, query-users and view-realm.
+3. Redeploy the API (docker compose up -d --build) and the frontend (build, upload to S3, invalidate).
+```

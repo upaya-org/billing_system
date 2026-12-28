@@ -37,6 +37,32 @@ export interface RoleAssignment {
   nodeIds: Uuid[];
 }
 
+/** A Keycloak user, with the realm roles the app hands out (Administration > Users). */
+export interface User {
+  id: Uuid;
+  username: string;
+  email: string | null;
+  firstName: string;
+  lastName: string;
+  enabled: boolean;
+  createdAt: string | null;
+  roles: string[];
+}
+/** A realm role. Composite roles are business roles (Tenant admin, Viewer); the rest are single permissions. */
+export interface UserRole {
+  name: string;
+  description: string | null;
+  composite: boolean;
+}
+export interface NewUser {
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  temporaryPassword: string;
+  roles: string[];
+}
+
 const BASE = '/v1/configuration';
 const id = encodeURIComponent;
 type Sig = AbortSignal | undefined;
@@ -63,5 +89,12 @@ export const configurationApi = {
   assignments: (signal?: Sig) => api.get<Items<RoleAssignment>>(`${BASE}/role-assignments`, { signal }),
   assign: (body: { principalId: Uuid; roleId: Uuid; scopeKind: ScopeKind; branchIds: Uuid[]; nodeIds: Uuid[] }, idempotencyKey: string) =>
     api.post<{ id: Uuid }>(`${BASE}/role-assignments`, { body, idempotencyKey }),
+  users: (signal?: Sig) => api.get<Items<User>>(`${BASE}/users`, { signal }),
+  userRoles: (signal?: Sig) => api.get<Items<UserRole>>(`${BASE}/user-roles`, { signal }),
+  createUser: (body: NewUser, idempotencyKey: string) => api.post<{ id: Uuid }>(`${BASE}/users`, { body, idempotencyKey }),
+  setUserRoles: (userId: Uuid, roles: string[]) => api.put<{ id: Uuid; roles: string[] }>(`${BASE}/users/${id(userId)}/roles`, { body: { roles } }),
+  setUserEnabled: (userId: Uuid, enabled: boolean) => api.put<{ id: Uuid; enabled: boolean }>(`${BASE}/users/${id(userId)}/enabled`, { body: { enabled } }),
+  resetPassword: (userId: Uuid, temporaryPassword: string) =>
+    api.post<{ id: Uuid }>(`${BASE}/users/${id(userId)}/reset-password`, { body: { temporaryPassword } }),
   revoke: (assignmentId: Uuid) => api.request<{ id: Uuid; revoked: boolean }>('DELETE', `${BASE}/role-assignments/${id(assignmentId)}`),
 };

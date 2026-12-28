@@ -49,7 +49,28 @@ Administration, Roles and permissions in the app saves permissions that the API 
 4. **Security settings.** Realm settings, Security defenses: brute-force detection on. Authentication, Policies: a password policy (length 12 or more). Authentication, Required actions: "Configure OTP" on, and make it a default action for admins.
 5. **More business roles.** Accountant, Billing executive, Cashier, AP officer, Approver and Auditor wait for the role matrix (proposal G2 in `menu-structure.md`). Until then, create them in Realm roles as composite roles that hold the right permission roles, or add them to `keycloak-import.mjs` so every environment gets the same set.
 
-## Create users with the script (recommended)
+## Manage users from the app
+
+Administration > Users adds people, gives and changes their Keycloak roles (what they can do), resets passwords and disables accounts, without the Keycloak console. Which data they see is still set in Administration > Role assignments. New users get a temporary password and must choose their own at first sign-in. Changing someone's roles or disabling them signs them out, so the change applies at once. Nobody can change their own roles or disable themselves.
+
+The API does this as the `cfp-web` client's service account. Once per realm, in the Keycloak console:
+
+1. Clients, `cfp-web`, Settings, Capability config: **Client authentication** on and **Service accounts roles** ticked (keep Standard flow). Save.
+2. Clients, `cfp-web`, **Service accounts roles** tab, Assign role, Filter by clients: `realm-management` **manage-users**, **view-users**, **query-users** and **view-realm**. Assign.
+
+That service account can manage every user in the realm, so keep `AUTH_CLIENT_SECRET` in the secret store only. The page lists realm roles except Keycloak's defaults: business roles (composite, such as Tenant admin) first, single permission roles folded below.
+
+## Login page theme
+
+`keycloak/themes/upaya` makes Keycloak's sign-in pages (sign in, choose a new password, one-time code, forgot password) look like the app: a centred card on Upaya blue (UI rules 5, "Sign-in"). It keeps Keycloak's own pages and scripts and replaces only the layout (`login/template.ftl`), the styles (`login/resources/css/upaya.css`) and some wording (`login/messages/messages_en.properties`). Open `keycloak/preview.html` in a browser to see the sign-in page without Keycloak. Written for Keycloak 22 and later. Check each page after installing it and after every Keycloak upgrade.
+
+Install it once per Keycloak server, then after every change:
+
+1. **Copy the theme.** Either copy the folder to `/opt/keycloak/themes/upaya` (Docker: mount `./keycloak/themes/upaya:/opt/keycloak/themes/upaya:ro`), or run `keycloak/build-theme-jar.sh` and copy `upaya-theme.jar` to `/opt/keycloak/providers/`. With the jar on an optimized image, run `kc.sh build` before starting.
+2. **Restart Keycloak.** Themes are cached in production mode.
+3. **Choose it.** Realm `customer`, Realm settings, Themes, Login theme: **upaya**. Save. The `master` realm and the admin console keep Keycloak's look.
+
+## Create users with the script
 
 `apps/api/scripts/keycloak-users.mjs` does the console steps below for a list of people in one run, and records them in the app straight away, so nobody has to sign in before you set up their access. For each person it:
 

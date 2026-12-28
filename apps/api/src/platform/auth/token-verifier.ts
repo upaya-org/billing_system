@@ -46,7 +46,10 @@ export class TokenVerifier {
         ? await jwtVerify<KeycloakClaims>(token, this.devKey, { ...options, algorithms: ['HS256'] })
         : await jwtVerify<KeycloakClaims>(token, this.jwks, { ...options, algorithms: ['RS256', 'PS256', 'ES256'] });
       return payload;
-    } catch {
+    } catch (e) {
+      // The reason only (jose code, failed claim), never the token. Tells issuer/audience misconfig from expiry.
+      const err = e as { code?: string; claim?: string; message?: string };
+      this.logger.warn(`token rejected: ${err.code ?? 'error'}${err.claim ? ` (claim ${err.claim})` : ''}: ${err.message ?? ''}`);
       throw new AppError(401, 'UNAUTHENTICATED', 'the token is not valid');
     }
   }

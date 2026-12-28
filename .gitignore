@@ -29,3 +29,4 @@ build/
 
 # Real user lists for scripts/keycloak-users.mjs (names and emails)
 apps/api/scripts/users.csv
+keycloak/upaya-theme.jar

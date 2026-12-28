@@ -39,7 +39,7 @@ const out = {
       standardFlowEnabled: true,
       implicitFlowEnabled: false,
       directAccessGrantsEnabled: false,
-      serviceAccountsEnabled: false,
+      serviceAccountsEnabled: true, // Administration > Users calls the admin API as this client (docs/keycloak.md)
       redirectUris: [`${origin}/bff/callback`],
       webOrigins: [origin],
       attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': `${origin}/*` },

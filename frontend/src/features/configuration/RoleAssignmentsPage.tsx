@@ -69,7 +69,7 @@ export default function RoleAssignmentsPage() {
           </Button>
         }
       >
-        People are listed once they have signed in. The scope limits which documents they see.
+        People are listed once they are added in Users or have signed in. The scope limits which documents they see.
       </PageHeader>
       <div className="toolbar">
         <Checkbox label="Show revoked" checked={showRevoked} onChange={setShowRevoked} />

@@ -48,6 +48,7 @@ const CompanyPage = lazy(() => import('./features/configuration/CompanyPage'));
 const MasterPage = lazy(() => import('./features/configuration/MasterPage'));
 const RolesPage = lazy(() => import('./features/configuration/RolesPage'));
 const RoleAssignmentsPage = lazy(() => import('./features/configuration/RoleAssignmentsPage'));
+const UsersPage = lazy(() => import('./features/configuration/UsersPage'));
 const TradeListPage = lazy(() => import('./features/trade/TradeListPage'));
 const TradeFormPage = lazy(() => import('./features/trade/TradeFormPage'));
 const TradeDocumentPage = lazy(() => import('./features/trade/TradeDocumentPage'));
@@ -94,6 +95,7 @@ function AppRoutes() {
         <Route path="setup/company" element={guard(P.ConfigView, <CompanyPage />)} />
         <Route path="setup/:resource" element={guard(P.ConfigView, <MasterPage />)} />
         <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
+        <Route path="admin/users" element={guard(P.UsersManage, <UsersPage />)} />
         <Route path="admin/roles" element={guard(P.UsersManage, <RolesPage />)} />
         <Route path="admin/role-assignments" element={guard(P.UsersManage, <RoleAssignmentsPage />)} />
         {/* Where a failed sign-in lands; once signed in, go home. */}
