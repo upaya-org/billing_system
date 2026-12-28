@@ -44,9 +44,10 @@ export function bffLoginUrl(returnTo: string): string {
   return `${env.apiBase}/bff/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
-export async function bffLogout(): Promise<void> {
+/** Ends the app session; resolves with Keycloak's sign-out page, where the browser goes next. */
+export async function bffLogout(): Promise<string | null> {
   try {
-    await api.post<void>('/bff/logout');
+    return (await api.post<{ logoutUrl: string | null }>('/bff/logout')).logoutUrl;
   } finally {
     api.setCsrfToken(null);
   }

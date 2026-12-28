@@ -78,6 +78,8 @@ export class UsersService {
     );
     return {
       items: users
+        // The API's own service account: disabling it would break this page.
+        .filter((u) => !u.username.startsWith('service-account-'))
         .map((u) => ({
           id: u.id.toLowerCase(),
           username: u.username,
@@ -105,7 +107,8 @@ export class UsersService {
       requiredActions: ['UPDATE_PASSWORD'],
       credentials: [{ type: 'password', value: input.temporaryPassword, temporary: true }],
     });
-    const id = (res.headers.get('location') ?? '').split('/').pop()!.toLowerCase();
+    const id = (res.headers.get('location') ?? '').split('/').pop()?.toLowerCase() ?? '';
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError(502, 'KEYCLOAK_ERROR', 'Keycloak created the user but did not say its id; reload the list');
     await this.kc('POST', `/users/${id}/role-mappings/realm`, wanted);
     const name = [input.firstName, input.lastName].filter(Boolean).join(' ');
     await this.database.tx(ctx, async (trx) => {
@@ -137,7 +140,9 @@ export class UsersService {
 
   async setEnabled(ctx: RequestContext, id: string, input: z.infer<typeof SetUserEnabled>) {
     this.notSelf(ctx, id, 'disable yourself');
-    await this.kc('PUT', `/users/${id}`, { enabled: input.enabled });
+    // Whole user back, only enabled changed: Keycloak checks updates against the realm's user profile.
+    const current = await this.kc<Record<string, unknown>>('GET', `/users/${id}`);
+    await this.kc('PUT', `/users/${id}`, { ...current, enabled: input.enabled });
     if (!input.enabled) await this.kc('POST', `/users/${id}/logout`);
     await this.database.tx(ctx, async (trx) => {
       await sql`UPDATE iam.principal SET active = ${input.enabled}, updated_at = now(), updated_by = ${ctx.principalId}::uuid

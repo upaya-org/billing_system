@@ -6,6 +6,7 @@ import { AppError } from '../http/errors';
 interface Discovery {
   authorization_endpoint: string;
   token_endpoint: string;
+  end_session_endpoint?: string;
 }
 
 export interface LoginState {
@@ -68,6 +69,20 @@ export class OidcClient {
     const body = (await response.json()) as { access_token?: string; id_token?: string };
     if (!body.access_token || !body.id_token) throw new AppError(401, 'UNAUTHENTICATED', 'sign-in could not be completed; try again');
     return { accessToken: body.access_token, idToken: body.id_token };
+  }
+
+  /**
+   * Keycloak's sign-out page, which ends the Keycloak session too, so the next sign-in asks for
+   * the password again. Without an id_token_hint Keycloak asks "Do you want to log out?" first.
+   * The return address must be in the client's "Valid post logout redirect URIs".
+   */
+  async logoutUrl(): Promise<string | null> {
+    const bff = this.bff();
+    const endpoint = (await this.endpoints()).end_session_endpoint;
+    if (!endpoint) return null;
+    const url = new URL(endpoint);
+    url.search = new URLSearchParams({ client_id: bff.clientId, post_logout_redirect_uri: `${bff.webOrigin}/` }).toString();
+    return url.toString();
   }
 
   private endpoints(): Promise<Discovery> {
