@@ -12,7 +12,8 @@
     "start:worker": "node --env-file-if-exists=.env dist/src/worker.js",
     "migrate": "node --env-file-if-exists=.env dist/db/migrate.js",
     "migrate:status": "node --env-file-if-exists=.env dist/db/migrate.js --status",
-    "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput > /dev/null & node --env-file-if-exists=.env --watch-path=dist dist/src/main.js)"
+    "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput > /dev/null & node --env-file-if-exists=.env --watch-path=dist dist/src/main.js)",
+    "keycloak:users": "node --env-file-if-exists=.env scripts/keycloak-users.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

@@ -2,6 +2,17 @@
 
 How people sign in to Billing, and how to set up a realm and its first users. For the rest of the deployment see [deploy-staging.md](deploy-staging.md).
 
+## Next steps for staging (as of 25 Dec 2026)
+
+The database was reset on 25 Dec 2026: the company is Alliance Finance Private Limited (LK, LKR), with its books, FY2026-27 and a business segment level. No users exist yet, and the API still runs with `AUTH_DISABLED=true` (no sign-in, everyone has every permission). In order:
+
+1. **Realm.** In `https://auth-staging.upaya.com.np`, realm `customer`: import the client and roles (below, "Set up a realm", step 2), with the web app's real origin.
+2. **API settings.** In the server's `apps/api/.env`: `AUTH_CLIENT_ID=cfp-web`, `AUTH_CLIENT_SECRET` (step 3), `PUBLIC_ORIGIN`, `SESSION_SECRET` (32+ random characters), `NODE_ENV=production`, and remove `AUTH_DISABLED` and `AUTH_DEV_SHARED_SECRET`. Keep `TENANT_ID=00000000-0000-7000-8000-000000000001`: the company's data is under it.
+3. **Setup data.** Create branches and business segments (Setup menu) before giving anyone a branch or segment scope.
+4. **Users.** Run the script ("Create users with the script" below) with at least two Tenant admins, scope `All`: nobody may approve their own journal.
+5. **Restart the API** and sign in with each admin; change the temporary password when Keycloak asks.
+6. **Tidy up.** Remove `KC_ADMIN_PASSWORD` from `.env` and delete or move `users.csv`.
+
 ## How sign-in works
 
 1. The person opens the web app. Not signed in, they see our **Sign in** page with one button.
@@ -38,7 +49,50 @@ Administration, Roles and permissions in the app saves permissions that the API 
 4. **Security settings.** Realm settings, Security defenses: brute-force detection on. Authentication, Policies: a password policy (length 12 or more). Authentication, Required actions: "Configure OTP" on, and make it a default action for admins.
 5. **More business roles.** Accountant, Billing executive, Cashier, AP officer, Approver and Auditor wait for the role matrix (proposal G2 in `menu-structure.md`). Until then, create them in Realm roles as composite roles that hold the right permission roles, or add them to `keycloak-import.mjs` so every environment gets the same set.
 
-## Create the first users
+## Create users with the script (recommended)
+
+`apps/api/scripts/keycloak-users.mjs` does the console steps below for a list of people in one run, and records them in the app straight away, so nobody has to sign in before you set up their access. For each person it:
+
+1. creates the Keycloak user (email verified, a temporary password they must change at first sign-in), unless the username exists already: then the password is left alone;
+2. grants the Keycloak business role (what they can do);
+3. records them in the app under their Keycloak id, the same row the API writes at their first sign-in;
+4. creates the app role if it is missing and gives them a role assignment with the data scope (which data they see, whether they can approve). The system log records it as `role_assignment.granted`.
+
+It is safe to run again: people and assignments that exist are skipped, so after a failure fix the line and rerun the whole file.
+
+**Before the first run**
+
+- The realm has the `cfp-web` client and the roles (section above, step 2). A missing role stops that line with "realm role ... not found".
+- The company is saved (Setup > Company). For a branch or segment scope, the branches and segments exist in Setup.
+- These settings are in `apps/api/.env` on the machine that runs the script (git-ignored; take them out again after use):
+
+  | Setting | Value |
+  |---|---|
+  | `AUTH_ISSUER`, `TENANT_ID`, `DATABASE_URL` | Already there: the realm, the company, the app's database |
+  | `KC_ADMIN_USER`, `KC_ADMIN_PASSWORD` | A Keycloak admin who can manage users in the realm |
+  | `KC_ADMIN_REALM` | The admin's own realm. Leave it out for `master` |
+  | `KC_TEMP_PASSWORD` | The first password every new user gets. Must meet the realm's password policy; they change it at first sign-in |
+
+**Run it**
+
+```bash
+cp apps/api/scripts/users.example.csv apps/api/scripts/users.csv   # git-ignored: it holds names and emails
+# edit users.csv, one person per line
+npm run keycloak:users -w apps/api -- scripts/users.csv            # Node 20.6 or later
+```
+
+| Column | What to put |
+|---|---|
+| `username`, `email`, `firstName`, `lastName` | As the person signs in. No commas inside a value |
+| `keycloakRole` | `Tenant admin` (every permission) or `Viewer` (read only), or another realm role you created |
+| `appRole` | The app role for the assignment, such as `Head office`. Created on first use |
+| `scope` | `All`, `Own`, `branches:CMB;KDY` or `segments:RET;FTL` (codes from Setup, separated by `;`) |
+
+Each line prints what it did. Then send each person the web app address, their username and the temporary password, by a different channel from each other where you can.
+
+To change someone later, use Administration > Role assignments in the app (scope) and the Keycloak console (business role, disable, reset password).
+
+## Create the first users by hand
 
 1. **The first admin.** Users, Add user: username, email, first and last name, "Email verified" on, Create. Credentials: Set password, "Temporary" on so they choose their own. Role mapping: Assign role, Filter by realm roles, **Tenant admin**.
 2. **Sign in once** at the web app with that user. This records them in the app.

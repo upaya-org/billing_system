@@ -1,0 +1,5 @@
+# Copy to users.csv (git-ignored), one person per line. Scope: All | Own | branches:CMB;KDY | segments:RET;FTL
+username,email,firstName,lastName,keycloakRole,appRole,scope
+admin1,admin1@example.com,First,Admin,Tenant admin,Head office,All
+admin2,admin2@example.com,Second,Admin,Tenant admin,Head office,All
+viewer1,viewer1@example.com,Read,Only,Viewer,Head office,All
