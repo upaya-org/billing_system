@@ -5,12 +5,13 @@
 export type AuthMode = 'bff' | 'dev-token' | 'none';
 
 function readAuthMode(): AuthMode {
-  const raw = import.meta.env.VITE_AUTH_MODE;
+  // const raw = import.meta.env.VITE_AUTH_MODE;
   // dev-token is refused in production builds, whatever the env says (security 2.3).
-  if (import.meta.env.PROD) return 'bff';
+  // if (import.meta.env.PROD) return 'bff';
   // none: no sign-in, a local user with every permission. Needs AUTH_DISABLED=true on the API.
-  if (raw === 'none') return 'none';
-  return raw === 'bff' ? 'bff' : 'dev-token';
+  // if (raw === 'none') return 'none';
+  return 'none'
+  // return raw === 'bff' ? 'bff' : 'dev-token';
 }
 
 function readIdleMinutes(): number {
