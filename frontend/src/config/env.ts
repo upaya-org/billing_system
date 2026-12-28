@@ -22,8 +22,11 @@ function readIdleMinutes(): number {
 export const env = {
   authMode: readAuthMode(),
   idleTimeoutMs: readIdleMinutes() * 60_000,
-  /** API paths are same-origin; the dev server or load balancer routes them. */
-  apiBase: '',
+  /**
+   * Where /v1, /bff and /health live. Empty: same origin (the dev server or load balancer routes them).
+   * Set VITE_API_BASE at build time when the API is on another host, e.g. https://qa-api.upaya.com.np/app/ubs.
+   */
+  apiBase: (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, ''),
   /**
    * Journal templates (FR-JV-1) are hidden from the UI for now. The page, API client and
    * backend stay; set true to bring back the menu entry, route and journal form controls.

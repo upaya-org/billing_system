@@ -1,5 +1,6 @@
 import { api } from '../api/client';
 import { PERMISSION_NAME } from './permissions';
+import { env } from '../config/env';
 
 export interface SessionUser {
   id: string;
@@ -40,7 +41,7 @@ export async function loadBffSession(signal?: AbortSignal): Promise<SessionUser>
 }
 
 export function bffLoginUrl(returnTo: string): string {
-  return `/bff/login?returnTo=${encodeURIComponent(returnTo)}`;
+  return `${env.apiBase}/bff/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 export async function bffLogout(): Promise<void> {

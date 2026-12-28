@@ -20,8 +20,14 @@ const EnvSchema = z
     // Leave AUTH_CLIENT_ID unset to run without browser sessions (bearer tokens only).
     AUTH_CLIENT_ID: z.string().min(1).optional(),
     AUTH_CLIENT_SECRET: z.string().min(16).optional(),
-    /** Public origin of the web app, e.g. https://books.example.com. The callback is <origin>/bff/callback. */
+    /** Public URL the browser reaches /bff on, e.g. https://books.example.com. The callback is <url>/bff/callback. */
     PUBLIC_ORIGIN: z.url().optional(),
+    /**
+     * Origin of the web app when it is served from another host than the API, e.g. https://qa-ubs.upaya.com.np.
+     * Enables CORS (with credentials) for that origin only, and sign-in returns the browser there.
+     * Both hosts must share a registrable domain, so the SameSite=Lax session cookie is sent.
+     */
+    WEB_ORIGIN: z.url().optional(),
     /** 32+ random characters: signs the login cookie, derives CSRF tokens, encrypts stored tokens. */
     SESSION_SECRET: z.string().min(32).optional(),
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
@@ -40,6 +46,14 @@ const EnvSchema = z
     message: 'AUTH_CLIENT_ID needs AUTH_CLIENT_SECRET, PUBLIC_ORIGIN and SESSION_SECRET',
     path: ['AUTH_CLIENT_ID'],
   })
+  .refine((env) => !env.WEB_ORIGIN || new URL(env.WEB_ORIGIN).origin === env.WEB_ORIGIN.replace(/\/$/, ''), {
+    message: 'WEB_ORIGIN must be an origin only, such as https://app.example.com',
+    path: ['WEB_ORIGIN'],
+  })
+  .refine((env) => !(env.NODE_ENV === 'production' && env.WEB_ORIGIN && !env.WEB_ORIGIN.startsWith('https://')), {
+    message: 'WEB_ORIGIN must be https in production',
+    path: ['WEB_ORIGIN'],
+  })
   .refine((env) => !(env.NODE_ENV === 'production' && env.PUBLIC_ORIGIN && !env.PUBLIC_ORIGIN.startsWith('https://')), {
     message: 'PUBLIC_ORIGIN must be https in production',
     path: ['PUBLIC_ORIGIN'],
@@ -51,12 +65,16 @@ export type AppConfig = {
   tenantId: string;
   database: { url: string; poolMax: number };
   auth: { issuer: string; audience: string; jwksUri: string; devSharedSecret?: string; disabled: boolean };
+  /** Cross-origin web app allowed by CORS; unset when the web app and API share one origin. */
+  webOrigin?: string;
   /** Present when browser sessions are configured. */
   bff?: {
     clientId: string;
     clientSecret: string;
     publicOrigin: string;
     redirectUri: string;
+    /** Where the browser goes after sign-in: WEB_ORIGIN, else PUBLIC_ORIGIN. */
+    webOrigin: string;
     sessionSecret: string;
     idleMinutes: number;
     absoluteHours: number;
@@ -81,6 +99,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       devSharedSecret: env.AUTH_DEV_SHARED_SECRET,
       disabled: env.AUTH_DISABLED === 'true' && env.NODE_ENV !== 'production',
     },
+    webOrigin: env.WEB_ORIGIN?.replace(/\/$/, ''),
     bff:
       env.AUTH_CLIENT_ID && env.AUTH_CLIENT_SECRET && env.PUBLIC_ORIGIN && env.SESSION_SECRET
         ? {
@@ -88,6 +107,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
             clientSecret: env.AUTH_CLIENT_SECRET,
             publicOrigin: env.PUBLIC_ORIGIN.replace(/\/$/, ''),
             redirectUri: `${env.PUBLIC_ORIGIN.replace(/\/$/, '')}/bff/callback`,
+            webOrigin: (env.WEB_ORIGIN ?? env.PUBLIC_ORIGIN).replace(/\/$/, ''),
             sessionSecret: env.SESSION_SECRET,
             idleMinutes: env.SESSION_IDLE_MINUTES,
             absoluteHours: env.SESSION_ABSOLUTE_HOURS,

@@ -8,7 +8,8 @@ import { defineConfig, loadEnv } from 'vite';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const target = env.VITE_API_PROXY_TARGET || 'http://localhost:3010';
-  const proxy = { target, changeOrigin: false, secure: false };
+  // changeOrigin: a remote target (nginx vhost) routes on Host; localhost targets don't care.
+  const proxy = { target, changeOrigin: true, secure: false };
   return {
     plugins: [react()],
     server: {
@@ -16,7 +17,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy },
     },
-    preview: { port: 4173 },
+    preview: { port: 4173, proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy } },
     build: {
       target: 'es2022',
       sourcemap: true,

@@ -51,7 +51,7 @@ export class BffController {
     const login = unsign<LoginState>(this.secret, 'login', readCookie(request.headers.cookie, this.loginCookie));
     const clearLogin = serializeCookie(this.loginCookie, '', { secure: this.secure, maxAgeSeconds: 0 });
     if (typeof query.error === 'string' || !login || login.exp < Date.now() || typeof query.state !== 'string' || !safeEqual(query.state, login.state)) {
-      reply.header('set-cookie', clearLogin).header('cache-control', 'no-store').redirect('/login?error=signin_failed', 302);
+      reply.header('set-cookie', clearLogin).header('cache-control', 'no-store').redirect(`${this.config.bff!.webOrigin}/login?error=signin_failed`, 302);
       return;
     }
     if (typeof query.code !== 'string' || query.code.length > 4096) throw new AppError(400, 'VALIDATION_FAILED', 'the sign-in response has no code');
@@ -81,7 +81,7 @@ export class BffController {
         serializeCookie(this.sessions.cookie, session.id, { secure: this.secure, maxAgeSeconds: session.maxAgeSeconds }),
       ])
       .header('cache-control', 'no-store')
-      .redirect(login.returnTo, 302);
+      .redirect(`${this.config.bff!.webOrigin}${login.returnTo}`, 302);
   }
 
   @Get('session')
