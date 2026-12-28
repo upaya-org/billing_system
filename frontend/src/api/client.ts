@@ -71,7 +71,7 @@ export class ApiClient {
         method,
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        credentials: 'same-origin',
+        credentials: env.apiBase ? 'include' : 'same-origin', // include: the session cookie lives on the API host
         cache: 'no-store',
         signal,
       });
@@ -90,6 +90,8 @@ export class ApiClient {
       if (error.status === 401) this.unauthorizedListener?.();
       throw error;
     }
+    // A 200 that is not JSON is the web page served for an API path (proxy or CDN routing).
+    if (payload === null) throw new ApiError({ status: response.status, code: 'BAD_RESPONSE', message: `${path} did not return JSON; check that the API is routed` });
     return payload as T;
   }
 }

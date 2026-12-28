@@ -7,7 +7,7 @@
 //   node apps/api/scripts/keycloak-import.mjs https://billing-staging.example.com > keycloak-import.json
 //
 // Then in the Keycloak admin console: the realm > Realm settings > Action > Partial import.
-// Users are not in the file: create them in the console (docs/keycloak.md).
+// Users are not in the file: create them with scripts/keycloak-users.mjs (docs/keycloak.md).
 import { createRequire } from 'node:module';
 
 const origin = (process.argv[2] ?? '').replace(/\/$/, '');

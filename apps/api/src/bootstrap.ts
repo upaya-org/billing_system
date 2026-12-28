@@ -15,6 +15,16 @@ export async function bootstrapHttp(root: Type<unknown>, name: string): Promise<
   });
   const app = await NestFactory.create<NestFastifyApplication>(root, adapter, { bufferLogs: false });
   app.enableShutdownHooks();
+  // Only when the web app is on another host (WEB_ORIGIN): that one origin, with cookies.
+  if (config.webOrigin) {
+    app.enableCors({
+      origin: config.webOrigin,
+      credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key'],
+      maxAge: 600,
+    });
+  }
   await app.listen(config.port, '0.0.0.0');
   new Logger(name).log(`listening on port ${config.port} (${config.env})`);
 }

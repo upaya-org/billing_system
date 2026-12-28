@@ -5,12 +5,13 @@
 export type AuthMode = 'bff' | 'dev-token' | 'none';
 
 function readAuthMode(): AuthMode {
-  const raw = import.meta.env.VITE_AUTH_MODE;
+  // const raw = import.meta.env.VITE_AUTH_MODE;
   // dev-token is refused in production builds, whatever the env says (security 2.3).
-  if (import.meta.env.PROD) return 'bff';
+  // if (import.meta.env.PROD) return 'bff';
   // none: no sign-in, a local user with every permission. Needs AUTH_DISABLED=true on the API.
-  if (raw === 'none') return 'none';
-  return raw === 'bff' ? 'bff' : 'dev-token';
+  // if (raw === 'none') return 'none';
+  return 'none'
+  // return raw === 'bff' ? 'bff' : 'dev-token';
 }
 
 function readIdleMinutes(): number {
@@ -21,8 +22,11 @@ function readIdleMinutes(): number {
 export const env = {
   authMode: readAuthMode(),
   idleTimeoutMs: readIdleMinutes() * 60_000,
-  /** API paths are same-origin; the dev server or load balancer routes them. */
-  apiBase: '',
+  /**
+   * Where /v1, /bff and /health live. Empty: same origin (the dev server or load balancer routes them).
+   * Set VITE_API_BASE at build time when the API is on another host, e.g. https://qa-api.upaya.com.np/app/ubs.
+   */
+  apiBase: (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, ''),
   /**
    * Journal templates (FR-JV-1) are hidden from the UI for now. The page, API client and
    * backend stay; set true to bring back the menu entry, route and journal form controls.

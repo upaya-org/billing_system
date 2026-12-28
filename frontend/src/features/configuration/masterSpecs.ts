@@ -69,8 +69,8 @@ export const MASTER_SCREENS: MasterScreen[] = [
     ],
   },
   {
-    resource: 'hierarchy-nodes', title: 'Hierarchy nodes', permission: P.StructureManage, versioned: true, ledgerCopy: true,
-    intro: 'Divisions, segments and units. Nodes at the segment level become business segments in the ledger.',
+    resource: 'hierarchy-nodes', title: 'Business segments', permission: P.StructureManage, versioned: true, ledgerCopy: true,
+    intro: 'Business segments and the other hierarchy nodes (divisions, units). Nodes at the segment level become business segments in the ledger; edits here update the ledger copy.',
     columns: ['code', 'name', 'levelId', 'parentId', 'active'],
     fields: [
       { key: 'levelId', label: 'Level', kind: 'ref', ref: 'hierarchy-levels', required: true },

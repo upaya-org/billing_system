@@ -70,6 +70,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { to: '/setup/company', label: 'Company', permission: P.ConfigView },
       { to: '/setup', label: 'Masters', permission: P.ConfigView },
+      { to: '/setup/branches', label: 'Branches', permission: P.ConfigView },
+      { to: '/setup/hierarchy-nodes', label: 'Business segments', permission: P.ConfigView },
       { to: '/accounts', label: 'Chart of accounts', permission: P.ChartView },
       { to: '/account-roles', label: 'Account roles', permission: P.ChartView },
       { to: '/sub-ledgers', label: 'Sub-ledgers', permission: P.ChartView },

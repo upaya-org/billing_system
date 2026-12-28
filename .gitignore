@@ -26,3 +26,6 @@ build/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Real user lists for scripts/keycloak-users.mjs (names and emails)
+apps/api/scripts/users.csv
