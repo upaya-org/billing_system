@@ -64,7 +64,6 @@ function PermissionForm({ roleId, catalogue, current, onSaved }: { roleId: strin
   };
   return (
     <form className="form" onSubmit={submit}>
-      <p className="muted small">Pairs that break separation of duties (such as raising and approving the same document) are refused when you save.</p>
       <div className="form">
         {[...byModule].map(([module, perms]) => (
           <fieldset key={module} className="checks">
