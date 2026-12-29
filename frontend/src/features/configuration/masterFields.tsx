@@ -4,6 +4,7 @@ import { Checkbox, Field } from '../../components/Field';
 import { useAsync } from '../../hooks/useAsync';
 import { EMPTY, formatDate } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
+import { codeLabel } from '../../lib/voucherTypes';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 import type { MasterField } from './masterSpecs';
 
@@ -76,7 +77,7 @@ export function displayValue(field: MasterField, value: unknown, refs: RefOption
     case 'bool':
       return value ? 'Yes' : 'No';
     case 'enums':
-      return Array.isArray(value) ? value.join(', ') : String(value);
+      return Array.isArray(value) ? value.map((v) => codeLabel(String(v))).join(', ') : codeLabel(String(value));
     case 'ref':
       return refs.label(field.ref!, value);
     case 'amount':
@@ -110,7 +111,7 @@ export function FieldControl({ field, value, onChange, refs, disabled, error }: 
           <option value="">{field.required ? 'Select' : 'None'}</option>
           {field.options!.map((o) => (
             <option key={o} value={o}>
-              {o}
+              {codeLabel(o)}
             </option>
           ))}
         </select>
@@ -124,7 +125,7 @@ export function FieldControl({ field, value, onChange, refs, disabled, error }: 
           {field.options!.map((o) => (
             <Checkbox
               key={o}
-              label={o}
+              label={codeLabel(o)}
               checked={list.includes(o)}
               disabled={disabled}
               onChange={(on) => onChange(on ? [...list, o] : list.filter((x) => x !== o))}

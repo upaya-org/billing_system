@@ -23,7 +23,7 @@ import {
   PageHeader,
 } from "../../components/Feedback";
 import {
-  AccountSelect,
+  LedgerSelect,
   BranchSelect,
   SegmentSelect,
   SubLedgerSelect,
@@ -100,8 +100,8 @@ function TradeForm({
   const info = KINDS[kind];
   const isNote = info.original !== null;
   const title = doc
-    ? `Edit ${info.singular.toLowerCase()}`
-    : `New ${info.singular.toLowerCase()}`;
+    ? `Edit ${info.singular}`
+    : `Create ${info.singular}`;
   useDocumentTitle(title);
   const navigate = useNavigate();
   const notify = useToast();
@@ -281,7 +281,7 @@ function TradeForm({
     supplierInvoiceNo:
       kind !== "purchase-invoices" || supplierInvoiceNo.trim()
         ? undefined
-        : "Enter the supplier's invoice number",
+        : "Enter the vendor invoice number",
     cashBankLedgerId:
       !cashSale || cashBankLedgerId
         ? undefined
@@ -443,7 +443,7 @@ function TradeForm({
                   error={err("reasonCodeId")}
                   hint={
                     reasonOptions.length === 0 && !reasons.loading
-                      ? "Add reason codes under Setup > Masters."
+                      ? "Add reason codes under Configurations > Masters."
                       : undefined
                   }
                 >
@@ -476,7 +476,7 @@ function TradeForm({
                 <Field label="Branch" error={err("branchId")}>
                   <BranchSelect value={branchId} onChange={onBranch} required />
                 </Field>
-                <Field label="Business segment" error={err("segmentId")}>
+                <Field label="Business Segment" error={err("segmentId")}>
                   <SegmentSelect
                     value={segmentId}
                     onChange={setSegmentId}
@@ -495,7 +495,7 @@ function TradeForm({
                 ))}
               </select>
             </Field>
-            <Field label="Date" error={err("documentDate")}>
+            <Field label="Document Date" error={err("documentDate")}>
               <input
                 type="date"
                 value={documentDate}
@@ -504,7 +504,7 @@ function TradeForm({
               />
             </Field>
             {!isNote && (
-              <Field label="Due date">
+              <Field label="Due Date">
                 <input
                   type="date"
                   value={dueDate}
@@ -515,14 +515,14 @@ function TradeForm({
             )}
             {kind === "sales-invoices" && (
               <>
-                <Field label="Date of supply">
+                <Field label="Date of Supply">
                   <input
                     type="date"
                     value={dateOfSupply}
                     onChange={(e) => setDateOfSupply(e.target.value)}
                   />
                 </Field>
-                <Field label="Place of supply">
+                <Field label="Place of Supply">
                   <input
                     value={placeOfSupply}
                     maxLength={200}
@@ -533,7 +533,7 @@ function TradeForm({
             )}
             {kind === "purchase-invoices" && (
               <Field
-                label="Supplier invoice no."
+                label="Vendor Invoice Number"
                 error={err("supplierInvoiceNo")}
               >
                 <input
@@ -543,14 +543,14 @@ function TradeForm({
                 />
               </Field>
             )}
-            <Field label="External reference">
+            <Field label="Reference Number">
               <input
                 value={externalReference}
                 maxLength={100}
                 onChange={(e) => setExternalReference(e.target.value)}
               />
             </Field>
-            <Field label="Narration" className="span-2">
+            <Field label="Remarks" className="span-2">
               <input
                 value={narration}
                 maxLength={1000}
@@ -565,7 +565,7 @@ function TradeForm({
                   onChange={setCashSale}
                 />
                 {cashSale && (
-                  <AccountSelect
+                  <LedgerSelect
                     value={cashBankLedgerId}
                     onChange={setCashBankLedgerId}
                     filter={(a) => a.isCash || a.isBank}
@@ -584,18 +584,18 @@ function TradeForm({
               <Table className="lines-table">
                 <thead>
                   <tr>
-                    <th scope="col">Original line</th>
+                    <th scope="col">Original Line</th>
                     <th scope="col" className="num">
                       Sold
                     </th>
                     <th scope="col" className="num">
-                      Net unit price
+                      Net Unit Price
                     </th>
                     <th scope="col" className="num">
-                      Quantity to credit
+                      Quantity to Credit
                     </th>
                     <th scope="col" className="num">
-                      Rate (optional)
+                      Rate (Optional)
                     </th>
                   </tr>
                 </thead>
@@ -655,12 +655,12 @@ function TradeForm({
             <Table className="lines-table trade-lines">
               <thead>
                 <tr>
-                  <th scope="col">#</th>
+                  <th scope="col">SN</th>
                   <th scope="col">
                     {kind === "purchase-invoices"
-                      ? "Service or ledger"
+                      ? "Service or Ledger"
                       : "Service"}{" "}
-                    and description
+                    and Description
                   </th>
                   <th scope="col" className="num">
                     Quantity
@@ -669,7 +669,7 @@ function TradeForm({
                     Rate
                   </th>
                   <th scope="col" className="num">
-                    Discount
+                    Line Discount
                   </th>
                   <th scope="col">Tax</th>
                   <th scope="col" className="num">
@@ -703,7 +703,7 @@ function TradeForm({
                           ))}
                         </select>
                         {kind === "purchase-invoices" && !l.serviceId && (
-                          <AccountSelect
+                          <LedgerSelect
                             value={l.ledgerId}
                             onChange={(ledgerId) => update(l.key, { ledgerId })}
                             filter={(a) =>
@@ -808,7 +808,7 @@ function TradeForm({
             </Table>
           )}
           <p className="muted small">
-            Amount before tax: {formatAmount(netPreview, scale)}. Tax and the
+            Sub Total: {formatAmount(netPreview, scale)}. Tax and the
             total are worked out by the server when you save, on the rates in
             force on the document date
             {isNote ? " of the original" : ""}.
@@ -821,7 +821,7 @@ function TradeForm({
         <ErrorAlert error={save.error} />
         <div className="actions sticky-actions">
           <Button type="submit" variant="primary" disabled={save.pending}>
-            {save.pending ? "Saving…" : "Save draft"}
+            {save.pending ? "Saving…" : "Save Draft"}
           </Button>
         </div>
       </form>

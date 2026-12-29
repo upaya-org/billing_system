@@ -55,7 +55,7 @@ export function MasterTable({ screen, rowActions, actions }: { screen: MasterScr
       </PageHeader>
       {hasActive && (
         <div className="toolbar">
-          <Checkbox label="Show inactive" checked={showInactive} onChange={setShowInactive} />
+          <Checkbox label="Show Inactive" checked={showInactive} onChange={setShowInactive} />
         </div>
       )}
       {list.loading && <Loading />}

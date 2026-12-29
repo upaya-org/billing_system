@@ -37,84 +37,84 @@ const NAV: NavGroup[] = [
       {
         title: 'Documents',
         items: [
-          { to: '/sales-invoices', label: 'Sales invoices', permission: P.SalesView },
-          { to: '/credit-notes', label: 'Credit notes', permission: P.SalesView },
+          { to: '/sales-invoices', label: 'Sales Invoices', permission: P.SalesView },
+          { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
         ],
       },
     ],
   },
   {
-    group: 'Purchases',
+    group: 'Purchase',
     sections: [
       {
         title: 'Documents',
         items: [
-          { to: '/purchase-invoices', label: 'Purchase invoices', permission: P.PurchasesView },
-          { to: '/debit-notes', label: 'Debit notes', permission: P.PurchasesView },
+          { to: '/purchase-invoices', label: 'Purchase Invoices', permission: P.PurchasesView },
+          { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
         ],
       },
     ],
   },
   {
-    group: 'Accounting',
+    group: 'Accounts',
     sections: [
       {
         title: 'Journals',
         items: [
-          { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },
-          { to: '/journals', label: 'Posted vouchers', permission: P.VouchersView },
-          ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView }] : []),
+          { to: '/journals/drafts', label: 'Journal Drafts', permission: P.DocJournalsView },
+          { to: '/journals', label: 'Posted Vouchers', permission: P.VouchersView },
+          ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal Templates', permission: P.DocJournalsView }] : []),
         ],
       },
-      { title: 'Close', items: [{ to: '/periods', label: 'Periods and close', permission: P.PeriodsView }] },
+      { title: 'Close', items: [{ to: '/periods', label: 'Periods and Close', permission: P.PeriodsView }] },
     ],
   },
   {
     group: 'Reports',
     sections: [
       {
-        title: 'Financial statements',
+        title: 'Financial Statements',
         items: [
-          { to: '/reports/profit-and-loss', label: 'Profit and loss', permission: P.ReportsView },
-          { to: '/reports/balance-sheet', label: 'Balance sheet', permission: P.ReportsView },
-          { to: '/reports/cash-flow', label: 'Cash flow', permission: P.ReportsView },
-          { to: '/reports/trial-balance', label: 'Trial balance', permission: P.ReportsView },
+          { to: '/reports/profit-and-loss', label: 'Profit & Loss', permission: P.ReportsView },
+          { to: '/reports/balance-sheet', label: 'Balance Sheet', permission: P.ReportsView },
+          { to: '/reports/cash-flow', label: 'Cash Flow', permission: P.ReportsView },
+          { to: '/reports/trial-balance', label: 'Trial Balance', permission: P.ReportsView },
         ],
       },
       {
         title: 'Books',
         items: [
-          { to: '/reports/day-book', label: 'Day book', permission: P.ReportsView },
-          { to: '/reports/cash-book', label: 'Cash book', permission: P.ReportsView },
-          { to: '/reports/bank-book', label: 'Bank book', permission: P.ReportsView },
-          { to: '/reports/sub-ledger', label: 'Sub-ledger report', permission: P.ReportsView },
+          { to: '/reports/day-book', label: 'Day Book Details', permission: P.ReportsView },
+          { to: '/reports/cash-book', label: 'Cash Book', permission: P.ReportsView },
+          { to: '/reports/bank-book', label: 'Bank Book', permission: P.ReportsView },
+          { to: '/reports/sub-ledger', label: 'Ledger Wise Sub Ledger', permission: P.ReportsView },
         ],
       },
-      { title: 'Controls', items: [{ to: '/reports/integrity', label: 'Integrity check', permission: P.IntegrityView }] },
+      { title: 'Controls', items: [{ to: '/reports/integrity', label: 'Integrity Check', permission: P.IntegrityView }] },
     ],
   },
   {
-    group: 'Setup',
+    group: 'Configurations',
     sections: [
       {
         title: 'Organisation',
         items: [
           { to: '/setup/company', label: 'Company', permission: P.ConfigView },
           { to: '/setup/branches', label: 'Branches', permission: P.ConfigView },
-          { to: '/setup/hierarchy-nodes', label: 'Business segments', permission: P.ConfigView },
+          { to: '/setup/hierarchy-nodes', label: 'Business Segments', permission: P.ConfigView },
           { to: '/setup', label: 'Masters', permission: P.ConfigView },
         ],
       },
       {
         title: 'Ledger',
         items: [
-          { to: '/accounts', label: 'Chart of accounts', permission: P.ChartView },
-          { to: '/account-roles', label: 'Account roles', permission: P.ChartView },
-          { to: '/sub-ledgers', label: 'Sub-ledgers', permission: P.ChartView },
-          { to: '/reference', label: 'Ledger reference data', permission: P.ChartView },
+          { to: '/accounts', label: 'General Ledger', permission: P.ChartView },
+          { to: '/account-roles', label: 'Ledger Roles', permission: P.ChartView },
+          { to: '/sub-ledgers', label: 'Sub Ledgers', permission: P.ChartView },
+          { to: '/reference', label: 'Ledger Reference Data', permission: P.ChartView },
         ],
       },
-      { title: 'Documents', items: [{ to: '/numbering', label: 'Numbering series', permission: P.PeriodsView }] },
+      { title: 'Documents', items: [{ to: '/numbering', label: 'Numbering Series', permission: P.PeriodsView }] },
     ],
   },
   {
@@ -124,11 +124,11 @@ const NAV: NavGroup[] = [
         title: 'Access',
         items: [
           { to: '/admin/users', label: 'Users', permission: P.UsersManage },
-          { to: '/admin/roles', label: 'Roles and permissions', permission: P.UsersManage },
-          { to: '/admin/role-assignments', label: 'Role assignments', permission: P.UsersManage },
+          { to: '/admin/roles', label: 'User Roles', permission: P.UsersManage },
+          { to: '/admin/role-assignments', label: 'Role Assignments', permission: P.UsersManage },
         ],
       },
-      { title: 'Workflow', items: [{ to: '/admin/approval-rules', label: 'Approval rules', permission: P.ConfigView }] },
+      { title: 'Workflow', items: [{ to: '/admin/approval-rules', label: 'Approval Rules', permission: P.ConfigView }] },
     ],
   },
 ];

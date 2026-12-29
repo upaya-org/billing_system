@@ -48,7 +48,7 @@ export default function TradeListPage({ kind }: { kind: TradeKind }) {
   const list = useCursorList<TradeSummary>(fetchPage);
   const newLink = can(info.draft) && (
     <ButtonLink variant="primary" to={`/${kind}/new`}>
-      New {info.singular.toLowerCase()}
+      Create {info.singular}
     </ButtonLink>
   );
 
@@ -62,7 +62,7 @@ export default function TradeListPage({ kind }: { kind: TradeKind }) {
       <div className="toolbar">
         <Field label="Status">
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All statuses</option>
+            <option value="">All Statuses</option>
             {TRADE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {statusLabel(s)}
@@ -86,14 +86,14 @@ export default function TradeListPage({ kind }: { kind: TradeKind }) {
           <thead>
             <tr>
               <th scope="col">Date</th>
-              <th scope="col">Number</th>
+              <th scope="col">Document Number</th>
               <th scope="col">{info.partyLabel}</th>
-              <th scope="col">Reference</th>
+              <th scope="col">Reference Number</th>
               <th scope="col" className="num">
-                Total
+                Net Amount
               </th>
               <th scope="col">Status</th>
-              <th scope="col">Last change</th>
+              <th scope="col">Last Change</th>
             </tr>
           </thead>
           <tbody>

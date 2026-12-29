@@ -13,7 +13,7 @@ import { ReportToolbar, SectionRows, sectionCsv, type ReportFilter } from './Rep
 
 /** Profit and loss (FR-RE-4): income and expense movement for a range, by group and account. */
 export default function ProfitAndLossPage() {
-  useDocumentTitle('Profit and loss');
+  useDocumentTitle('Profit & Loss');
   const { scale } = useReference();
   const [query, setQuery] = useState<ReportFilter | null>(null);
   const { data, error, loading, reload } = useAsync(useCallback((s: AbortSignal) => ledgerApi.profitAndLoss(query!, s), [query]), query !== null);
@@ -30,7 +30,7 @@ export default function ProfitAndLossPage() {
   return (
     <>
       <PageHeader
-        title="Profit and loss"
+        title="Profit & Loss"
         actions={
           data && (
             <>
@@ -50,7 +50,7 @@ export default function ProfitAndLossPage() {
         <Table className="report">
           <thead>
             <tr>
-              <th scope="col">Account</th>
+              <th scope="col">Ledger</th>
               <th scope="col" className="num">
                 Amount
               </th>

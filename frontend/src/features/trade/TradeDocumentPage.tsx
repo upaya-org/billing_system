@@ -121,7 +121,7 @@ function DocumentView({
   return (
     <>
       <PageHeader
-        title={doc.number ?? `${info.singular} draft`}
+        title={doc.number ?? `${info.singular} Draft`}
         back={{ to: `/${kind}`, label: info.title }}
         actions={
           <>
@@ -140,12 +140,12 @@ function DocumentView({
             )}
             {note && (
               <ButtonLink to={`/${note.kind}/new?from=${doc.id}`}>
-                New {note.singular.toLowerCase()}
+                Create {note.singular}
               </ButtonLink>
             )}
             {canSubmit && (
               <Button disabled={pending} onClick={() => void run("submit")}>
-                Submit for approval
+                Submit for Approval
               </Button>
             )}
             {canIssue && (
@@ -154,7 +154,7 @@ function DocumentView({
                 disabled={pending}
                 onClick={() => void run("issue")}
               >
-                {pending ? "Working…" : "Issue and post"}
+                {pending ? "Working…" : "Issue and Post"}
               </Button>
             )}
           </>
@@ -200,35 +200,35 @@ function DocumentView({
               <dd>{doc.reason?.name}</dd>
             </>
           )}
-          <dt>Date</dt>
+          <dt>Document Date</dt>
           <dd>{formatDate(doc.documentDate)}</dd>
           {doc.dueDate && (
             <>
-              <dt>Due date</dt>
+              <dt>Due Date</dt>
               <dd>{formatDate(doc.dueDate)}</dd>
             </>
           )}
           {doc.dateOfSupply && (
             <>
-              <dt>Date of supply</dt>
+              <dt>Date of Supply</dt>
               <dd>{formatDate(doc.dateOfSupply)}</dd>
             </>
           )}
           {doc.placeOfSupply && (
             <>
-              <dt>Place of supply</dt>
+              <dt>Place of Supply</dt>
               <dd>{doc.placeOfSupply}</dd>
             </>
           )}
           {doc.supplierInvoiceNo && (
             <>
-              <dt>Supplier invoice no.</dt>
+              <dt>Vendor Invoice Number</dt>
               <dd>{doc.supplierInvoiceNo}</dd>
             </>
           )}
           {cashBank && (
             <>
-              <dt>Paid into</dt>
+              <dt>Paid Into</dt>
               <dd>
                 {cashBank.code} · {cashBank.name}
               </dd>
@@ -236,21 +236,21 @@ function DocumentView({
           )}
           <dt>Branch</dt>
           <dd>{labels.branch(doc.branchId)}</dd>
-          <dt>Business segment</dt>
+          <dt>Business Segment</dt>
           <dd>{labels.segment(doc.segmentId)}</dd>
           {doc.externalReference && (
             <>
-              <dt>External reference</dt>
+              <dt>Reference Number</dt>
               <dd>{doc.externalReference}</dd>
             </>
           )}
           {doc.narration && (
             <>
-              <dt>Narration</dt>
+              <dt>Remarks</dt>
               <dd>{doc.narration}</dd>
             </>
           )}
-          <dt>Last change</dt>
+          <dt>Last Change</dt>
           <dd>{formatDateTime(doc.updatedAt)}</dd>
         </dl>
       </Card>
@@ -259,8 +259,8 @@ function DocumentView({
         <Table>
           <thead>
             <tr>
-              <th scope="col">#</th>
-              <th scope="col">Item</th>
+              <th scope="col">SN</th>
+              <th scope="col">Service</th>
               <th scope="col" className="num">
                 Quantity
               </th>
@@ -268,7 +268,7 @@ function DocumentView({
                 Rate
               </th>
               <th scope="col" className="num">
-                Discount
+                Line Discount
               </th>
               <th scope="col" className="num">
                 Amount
@@ -303,7 +303,7 @@ function DocumentView({
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={5}>Total before tax</td>
+              <td colSpan={5}>Sub Total</td>
               <td className="num">{formatAmount(doc.netTotal, scale)}</td>
               <td />
             </tr>
@@ -353,7 +353,7 @@ function DocumentView({
             disabled={pending}
             onClick={() => void run("discard")}
           >
-            {pending ? "Discarding…" : "Discard draft"}
+            {pending ? "Discarding…" : "Discard Draft"}
           </Button>
         </div>
       </Modal>

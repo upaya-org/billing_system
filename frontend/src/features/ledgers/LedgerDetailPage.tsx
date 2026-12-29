@@ -14,29 +14,30 @@ import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { EMPTY, formatDate, isIsoDate, startOfMonthIso, todayIso } from '../../lib/dates';
 import { formatBalance, formatNonZero } from '../../lib/money';
+import { voucherTypeLabel } from '../../lib/voucherTypes';
 import { useReference } from '../reference/ReferenceProvider';
 
 /** One account: its settings, balance today, and statement with running balance (FR-RE-1, drill-down FR-RE-3). */
-export default function AccountDetailPage() {
+export default function LedgerDetailPage() {
   const { accountId = '' } = useParams();
   const { accountById, subLedgerTypeById, scale } = useReference();
   const { can } = useAuth();
   const account = accountById.get(accountId);
-  useDocumentTitle(account ? `${account.code} ${account.name}` : 'Account');
+  useDocumentTitle(account ? `${account.code} ${account.name}` : 'Ledger');
 
   if (!account) {
     return (
-      <EmptyState action={<ButtonLink to="/accounts">Back to the chart of accounts</ButtonLink>}>
-        Account not found. It may not exist or you may not see it.
+      <EmptyState action={<ButtonLink to="/accounts">Back to the General Ledger</ButtonLink>}>
+        Ledger not found. It may not exist or you may not see it.
       </EmptyState>
     );
   }
 
   return (
     <>
-      <PageHeader title={`${account.code} · ${account.name}`} back={{ to: '/accounts', label: 'Chart of accounts' }}>
+      <PageHeader title={`${account.code} · ${account.name}`} back={{ to: '/accounts', label: 'General Ledger' }}>
         {account.nature}
-        {account.subLedgerTypeId && ` · sub-ledger type ${subLedgerTypeById.get(account.subLedgerTypeId)?.name ?? EMPTY}`}
+        {account.subLedgerTypeId && ` · sub ledger type ${subLedgerTypeById.get(account.subLedgerTypeId)?.name ?? EMPTY}`}
         {!account.active && (
           <>
             {' '}
@@ -62,7 +63,7 @@ function BalanceToday({ accountId, scale }: { accountId: string; scale: number }
   return (
     <Tiles>
       <StatTile
-        label="Balance today"
+        label="Balance Today"
         value={data && formatBalance(data.balance, scale)}
         meta={data && `Debits ${formatNonZero(data.debit, scale) || '0'} · Credits ${formatNonZero(data.credit, scale) || '0'}`}
       >
@@ -96,7 +97,7 @@ function Statement({ accountId, subLedgerTypeId, scale }: { accountId: string; s
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
         {subLedgerTypeId && (
-          <Field label="Sub-ledger">
+          <Field label="Sub Ledger">
             <SubLedgerSelect typeId={subLedgerTypeId} value={subLedger} onChange={setSubLedger} />
           </Field>
         )}
@@ -107,7 +108,7 @@ function Statement({ accountId, subLedgerTypeId, scale }: { accountId: string; s
           <thead>
             <tr>
               <th scope="col">Date</th>
-              <th scope="col">Voucher</th>
+              <th scope="col">Voucher Number</th>
               <th scope="col">Narration</th>
               <th scope="col" className="num">
                 Debit
@@ -123,14 +124,14 @@ function Statement({ accountId, subLedgerTypeId, scale }: { accountId: string; s
           <tbody>
             <tr className="row-subtotal">
               <td>{formatDate(from)}</td>
-              <td colSpan={4}>Opening balance</td>
+              <td colSpan={4}>Opening Balance</td>
               <td className="num">{formatBalance(list.firstPage.openingBalance, scale)}</td>
             </tr>
             {list.items.map((e) => (
               <tr key={`${e.voucher.id}-${e.lineNo}`}>
                 <td>{formatDate(e.postingDate)}</td>
                 <td>
-                  <Link to={`/journals/${e.voucher.id}`}>{e.voucher.number}</Link> <span className="muted small">{e.voucher.type}</span>
+                  <Link to={`/journals/${e.voucher.id}`}>{e.voucher.number}</Link> <span className="muted small">{voucherTypeLabel(e.voucher.type)}</span>
                 </td>
                 <td>{e.narration}</td>
                 <td className="num">{formatNonZero(e.debit, scale)}</td>

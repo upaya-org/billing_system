@@ -8,14 +8,15 @@ import { EmptyState, ErrorAlert, LoadMore, PageHeader } from '../../components/F
 import { Table } from '../../components/Surfaces';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { voucherTypeLabel } from '../../lib/voucherTypes';
 import { formatDate } from '../../lib/dates';
 import { formatNonZero } from '../../lib/money';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 import { ReportToolbar, type ReportFilter } from './ReportParts';
 
 /** Day book (FR-RE-7): every voucher in date order with its lines, 50 vouchers at a time. */
-export default function DayBookPage() {
-  useDocumentTitle('Day book');
+export default function DayBookDetailsPage() {
+  useDocumentTitle('Day Book Details');
   const { scale } = useReference();
   const labels = useLabels();
   const [query, setQuery] = useState<ReportFilter | null>(null);
@@ -28,16 +29,16 @@ export default function DayBookPage() {
 
   return (
     <>
-      <PageHeader title="Day book" actions={list.items.length > 0 && <Button onClick={() => window.print()}>Print</Button>}>
+      <PageHeader title="Day Book Details" actions={list.items.length > 0 && <Button onClick={() => window.print()}>Print</Button>}>
         {query && `${formatDate(query.from)} to ${formatDate(query.to)}`}
       </PageHeader>
       <ReportToolbar onRun={setQuery} busy={list.loading}>
-        <Field label="Voucher type">
+        <Field label="Voucher Type">
           <select value={voucherType} onChange={(e) => setVoucherType(e.target.value)}>
-            <option value="">All types</option>
+            <option value="">All Types</option>
             {VOUCHER_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {voucherTypeLabel(t)}
               </option>
             ))}
           </select>
@@ -49,8 +50,8 @@ export default function DayBookPage() {
           <thead>
             <tr>
               <th scope="col">Date</th>
-              <th scope="col">Voucher</th>
-              <th scope="col">Account</th>
+              <th scope="col">Voucher Number</th>
+              <th scope="col">Particulars</th>
               <th scope="col">Narration</th>
               <th scope="col" className="num">
                 Debit
@@ -69,7 +70,7 @@ export default function DayBookPage() {
                     <Link to={`/journals/${v.id}`} className="id">
                       {v.number}
                     </Link>{' '}
-                    <span className="muted small">{v.type}</span>
+                    <span className="muted small">{voucherTypeLabel(v.type)}</span>
                   </td>
                   <td>{labels.branch(v.branchId)}</td>
                   <td colSpan={3} className="truncate">

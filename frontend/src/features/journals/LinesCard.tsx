@@ -1,7 +1,7 @@
 import { memo, type Dispatch } from 'react';
 import type { Account, Dimension } from '../../api/types';
 import { Button } from '../../components/Button';
-import { AccountSelect, SubLedgerSelect } from '../../components/Pickers';
+import { LedgerSelect, SubLedgerSelect } from '../../components/Pickers';
 import { Card, Table } from '../../components/Surfaces';
 import { formatAmount } from '../../lib/money';
 import { useReference } from '../reference/ReferenceProvider';
@@ -27,10 +27,10 @@ const LineRow = memo(function LineRow({ index, line, account, accountFilter, dim
       <tr className={error ? 'row-invalid' : undefined}>
         <td>{n}</td>
         <td>
-          <AccountSelect
+          <LedgerSelect
             value={line.accountId}
             filter={accountFilter}
-            aria-label={`Line ${n} account`}
+            aria-label={`Line ${n} ledger`}
             onChange={(accountId) => update({ accountId, subLedger: null })}
           />
         </td>
@@ -39,7 +39,7 @@ const LineRow = memo(function LineRow({ index, line, account, accountFilter, dim
             <SubLedgerSelect
               typeId={account.subLedgerTypeId}
               value={line.subLedger}
-              aria-label={`Line ${n} sub-ledger`}
+              aria-label={`Line ${n} sub ledger`}
               onChange={(subLedger) => update({ subLedger })}
             />
           ) : (
@@ -65,7 +65,7 @@ const LineRow = memo(function LineRow({ index, line, account, accountFilter, dim
           />
         </td>
         <td>
-          <input value={line.narration} maxLength={500} aria-label={`Line ${n} narration`} onChange={(e) => update({ narration: e.target.value })} />
+          <input value={line.narration} maxLength={500} aria-label={`Line ${n} remarks`} onChange={(e) => update({ narration: e.target.value })} />
         </td>
         <td>
           <Button variant="icon" aria-label={`Remove line ${n}`} onClick={() => dispatch({ type: 'remove', key: line.key })}>
@@ -132,16 +132,16 @@ export function LinesCard({ lines, dispatch, accountFilter, dimensions, segmentI
       <Table className="lines-table">
         <thead>
           <tr>
-            <th scope="col">#</th>
-            <th scope="col">Account</th>
-            <th scope="col">Sub-ledger</th>
+            <th scope="col">SN</th>
+            <th scope="col">Ledger</th>
+            <th scope="col">Sub Ledger</th>
             <th scope="col" className="num">
               Debit
             </th>
             <th scope="col" className="num">
               Credit
             </th>
-            <th scope="col">Narration</th>
+            <th scope="col">Remarks</th>
             <th scope="col">
               <span className="sr-only">Remove</span>
             </th>

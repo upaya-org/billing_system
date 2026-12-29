@@ -22,7 +22,7 @@ import { EMPTY } from '../../lib/dates';
  * looked up, and Employee / Other ones managed. Keyset-paged by code.
  */
 export default function SubLedgersPage() {
-  useDocumentTitle('Sub-ledgers');
+  useDocumentTitle('Sub Ledgers');
   const { subLedgerTypes, subLedgerTypeById, refresh } = useReference();
   const { can } = useAuth();
   const [typeId, setTypeId] = useState('');
@@ -42,26 +42,26 @@ export default function SubLedgersPage() {
   return (
     <>
       <PageHeader
-        title="Sub-ledgers"
+        title="Sub Ledgers"
         actions={
           <>
             {can(P.ChartManage) && (
               <Button onClick={() => setAddingType(true)}>
-                New sub-ledger type
+                Create Sub Ledger Type
               </Button>
             )}
             {can(P.SubLedgersManage) && (
               <Button variant="primary" onClick={() => setEditing('new')}>
-                New sub-ledger
+                Create Sub Ledger
               </Button>
             )}
           </>
         }
       />
       <div className="toolbar">
-        <Field label="Type">
+        <Field label="Ledger Type">
           <select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-            <option value="">All types</option>
+            <option value="">All Types</option>
             {subLedgerTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -74,7 +74,7 @@ export default function SubLedgersPage() {
         </Field>
         <label className="checkbox">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          <span>Show inactive</span>
+          <span>Show Inactive</span>
         </label>
       </div>
 
@@ -83,9 +83,9 @@ export default function SubLedgersPage() {
         <Table>
           <thead>
             <tr>
-              <th scope="col">Code</th>
-              <th scope="col">Name</th>
-              <th scope="col">Type</th>
+              <th scope="col">Sub Ledger Code</th>
+              <th scope="col">Sub Ledger Name</th>
+              <th scope="col">Ledger Type</th>
               <th scope="col">External ref.</th>
               <th scope="col">Status</th>
               {can(P.SubLedgersManage) && (
@@ -115,10 +115,10 @@ export default function SubLedgersPage() {
           </tbody>
         </Table>
       )}
-      {!list.loading && !list.error && list.items.length === 0 && <EmptyState>No sub-ledgers match.</EmptyState>}
+      {!list.loading && !list.error && list.items.length === 0 && <EmptyState>No sub ledgers match.</EmptyState>}
       <LoadMore loading={list.loading} hasMore={list.hasMore} onLoadMore={list.loadMore} />
 
-      <Modal open={editing !== null} title={editing === 'new' ? 'New sub-ledger' : `Edit ${editing?.code ?? ''}`} onClose={() => setEditing(null)}>
+      <Modal open={editing !== null} title={editing === 'new' ? 'Create Sub Ledger' : `Edit ${editing?.code ?? ''}`} onClose={() => setEditing(null)}>
         {editing !== null && (
           <SubLedgerForm
             subLedger={editing === 'new' ? null : editing}
@@ -130,7 +130,7 @@ export default function SubLedgersPage() {
           />
         )}
       </Modal>
-      <Modal open={addingType} title="New sub-ledger type" onClose={() => setAddingType(false)}>
+      <Modal open={addingType} title="Create Sub Ledger Type" onClose={() => setAddingType(false)}>
         {addingType && (
           <SubLedgerTypeForm
             onDone={() => {
@@ -177,7 +177,7 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
     }
     const saved = await save.run(body);
     if (saved) {
-      notify(`Sub-ledger ${saved.code} saved.`);
+      notify(`Sub ledger ${saved.code} saved.`);
       onDone();
     }
   };
@@ -185,7 +185,7 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
   const fe = save.error?.fieldErrors ?? {};
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Type" error={fe.typeId}>
+      <Field label="Ledger Type" error={fe.typeId}>
         <select value={typeId} required disabled={Boolean(subLedger)} onChange={(e) => setTypeId(e.target.value)}>
           <option value="">Select a type</option>
           {subLedgerTypes.map((t) => (
@@ -195,10 +195,10 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
           ))}
         </select>
       </Field>
-      <Field label="Code" error={fe.code}>
+      <Field label="Sub Ledger Code" error={fe.code}>
         <input value={code} maxLength={30} pattern="\S+" required disabled={Boolean(subLedger)} onChange={(e) => setCode(e.target.value)} />
       </Field>
-      <Field label="Name" error={fe.name}>
+      <Field label="Sub Ledger Name" error={fe.name}>
         <input value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field label="External reference" hint="For example the party id in another system" error={fe.externalRef}>
@@ -225,7 +225,7 @@ function SubLedgerTypeForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     const saved = await save.run({ code: code.trim().toUpperCase(), name: name.trim() });
     if (saved) {
-      notify(`Sub-ledger type ${saved.name} created.`);
+      notify(`Sub ledger type ${saved.name} created.`);
       onDone();
     }
   };

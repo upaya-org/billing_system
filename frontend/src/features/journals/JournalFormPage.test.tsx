@@ -43,9 +43,9 @@ function renderForm() {
 
 async function fillBalanced(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByLabelText('Branch'), 'b-ktm');
-  await user.selectOptions(screen.getByLabelText('Line 1 account'), 'a-rent');
+  await user.selectOptions(screen.getByLabelText('Line 1 ledger'), 'a-rent');
   await user.type(screen.getByLabelText('Line 1 debit'), '1500');
-  await user.selectOptions(screen.getByLabelText('Line 2 account'), 'a-cash');
+  await user.selectOptions(screen.getByLabelText('Line 2 ledger'), 'a-cash');
   await user.type(screen.getByLabelText('Line 2 credit'), '1500');
 }
 
@@ -58,7 +58,7 @@ afterEach(cleanup);
 describe('JournalFormPage', () => {
   it('shows header and line errors and sends nothing when the form is empty', async () => {
     const user = renderForm();
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await user.click(screen.getByRole('button', { name: 'Save Draft' }));
     screen.getByText('Pick a branch');
     screen.getByText('Pick a business segment');
     screen.getByText('A voucher needs at least two lines.');
@@ -68,12 +68,12 @@ describe('JournalFormPage', () => {
   it('fills the segment from the branch default and tracks the balance live', async () => {
     const user = renderForm();
     await user.selectOptions(screen.getByLabelText('Branch'), 'b-ktm');
-    expect(screen.getByLabelText<HTMLSelectElement>('Business segment').value).toBe('s-retail');
+    expect(screen.getByLabelText<HTMLSelectElement>('Business Segment').value).toBe('s-retail');
 
-    await user.selectOptions(screen.getByLabelText('Line 1 account'), 'a-rent');
+    await user.selectOptions(screen.getByLabelText('Line 1 ledger'), 'a-rent');
     await user.type(screen.getByLabelText('Line 1 debit'), '1500');
     screen.getByText(/^Difference/);
-    await user.selectOptions(screen.getByLabelText('Line 2 account'), 'a-cash');
+    await user.selectOptions(screen.getByLabelText('Line 2 ledger'), 'a-cash');
     await user.type(screen.getByLabelText('Line 2 credit'), '1500');
     screen.getByText('Balanced');
   });
@@ -90,7 +90,7 @@ describe('JournalFormPage', () => {
     const user = renderForm();
     await fillBalanced(user);
     await user.type(screen.getByLabelText('Narration'), ' March rent ');
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await user.click(screen.getByRole('button', { name: 'Save Draft' }));
 
     expect(api.createJournal).toHaveBeenCalledOnce();
     const [body, key] = api.createJournal.mock.calls[0]!;
@@ -115,7 +115,7 @@ describe('JournalFormPage', () => {
     );
     const user = renderForm();
     await fillBalanced(user);
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await user.click(screen.getByRole('button', { name: 'Save Draft' }));
     const alert = await screen.findByText('Too many decimals');
     // Rendered in the error row right after line 2 (the 0-based index 1 sent to the server).
     const lineRow = alert.closest('tr')?.previousElementSibling;

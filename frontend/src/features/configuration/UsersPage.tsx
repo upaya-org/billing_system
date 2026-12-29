@@ -125,7 +125,7 @@ export default function UsersPage() {
         </Table>
       )}
 
-      <Modal open={dialog?.kind === 'add'} title="Add user" onClose={close} wide>
+      <Modal open={dialog?.kind === 'add'} title="Add User" onClose={close} wide>
         {dialog?.kind === 'add' && data.data && <AddUserForm roles={data.data.roles} onDone={(name) => done(`${name} added. Give them data access in Role assignments.`)} />}
       </Modal>
       <Modal open={dialog?.kind === 'roles'} title={dialog && dialog.kind === 'roles' ? `Roles of ${fullName(dialog.user)}` : ''} onClose={close} wide>
@@ -185,10 +185,10 @@ function AddUserForm({ roles, onDone }: { roles: UserRole[]; onDone: (name: stri
   return (
     <form className="form" onSubmit={submit}>
       <div className="grid-2">
-        <Field label="First name *">
+        <Field label="First Name *">
           <input value={form.firstName} required maxLength={100} onChange={set('firstName')} />
         </Field>
-        <Field label="Last name">
+        <Field label="Last Name">
           <input value={form.lastName} maxLength={100} onChange={set('lastName')} />
         </Field>
         <Field label="Username *" hint="Letters, digits and . _ @ -">
@@ -197,7 +197,7 @@ function AddUserForm({ roles, onDone }: { roles: UserRole[]; onDone: (name: stri
         <Field label="Email *">
           <input type="email" value={form.email} required maxLength={254} onChange={set('email')} />
         </Field>
-        <Field label="Temporary password *" hint="At least 8 characters. They choose their own at first sign-in.">
+        <Field label="Temporary Password *" hint="At least 8 characters. They choose their own at first sign-in.">
           <input type="password" value={form.temporaryPassword} required minLength={8} maxLength={128} autoComplete="new-password" onChange={set('temporaryPassword')} />
         </Field>
       </div>
@@ -242,7 +242,7 @@ function PasswordForm({ user, onDone }: { user: User; onDone: () => void }) {
   };
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Temporary password *" hint="At least 8 characters. Tell the person in person or by phone, not by email.">
+      <Field label="Temporary Password *" hint="At least 8 characters. Tell the person in person or by phone, not by email.">
         <input type="password" value={password} required minLength={8} maxLength={128} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <ErrorAlert error={reset.error} />

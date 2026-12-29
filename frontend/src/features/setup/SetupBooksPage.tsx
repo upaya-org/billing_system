@@ -47,7 +47,7 @@ export default function SetupBooksPage() {
           </select>
         </Field>
         <Checkbox
-          label="Load the base chart of accounts and account roles (recommended)"
+          label="Load the base general ledger and ledger roles (recommended)"
           checked={form.loadBaseChart}
           onChange={(v) => setForm({ ...form, loadBaseChart: v })}
         />

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { documentsApi, type ApprovalTask } from '../../api/documents';
 import { documentPath, KINDS } from '../trade/kinds';
 
-const TYPE_LABEL: Record<string, string> = { CONTRA: 'Contra', JOURNAL: 'Journal', ...Object.fromEntries(Object.values(KINDS).map((k) => [k.type, k.singular])) };
+const TYPE_LABEL: Record<string, string> = { CONTRA: 'Contra Entry', JOURNAL: 'Journal Voucher', ...Object.fromEntries(Object.values(KINDS).map((k) => [k.type, k.singular])) };
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';

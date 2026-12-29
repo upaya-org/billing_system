@@ -5,15 +5,16 @@ import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
 import { Button } from '../../components/Button';
 import { ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { AccountSelect } from '../../components/Pickers';
+import { LedgerSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
+import { ledgerRoleLabel } from '../../lib/ledgerRoles';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 
-const label = (role: string) => role.charAt(0) + role.slice(1).toLowerCase().replace(/_/g, ' ');
+const label = (role: AccountRoleCode) => ledgerRoleLabel(role);
 
 /** Required sub-ledger type per control role (openapi /account-roles/{role}). */
 const ROLE_SUB_LEDGER: Partial<Record<AccountRoleCode, string>> = {
@@ -24,8 +25,8 @@ const ROLE_SUB_LEDGER: Partial<Record<AccountRoleCode, string>> = {
 };
 
 /** Which account plays each posting role (Trade Receivables, Output VAT, ...). Documents post through these. */
-export default function AccountRolesPage() {
-  useDocumentTitle('Account roles');
+export default function LedgerRolesPage() {
+  useDocumentTitle('Ledger Roles');
   const { can } = useAuth();
   const labels = useLabels();
   const { subLedgerTypes } = useReference();
@@ -53,7 +54,7 @@ export default function AccountRolesPage() {
 
   return (
     <>
-      <PageHeader title="Account roles">Sales, purchases and treasury post to the account mapped to each role.</PageHeader>
+      <PageHeader title="Ledger Roles">Sales, purchases and treasury post to the ledger mapped to each role.</PageHeader>
       {roles.loading && <Loading />}
       <ErrorAlert error={roles.error} onRetry={roles.reload} />
       <ErrorAlert error={save.error} />
@@ -62,7 +63,7 @@ export default function AccountRolesPage() {
           <thead>
             <tr>
               <th scope="col">Role</th>
-              <th scope="col">Account</th>
+              <th scope="col">Ledger</th>
               {can(P.ChartManage) && (
                 <th scope="col">
                   <span className="sr-only">Actions</span>
@@ -79,9 +80,9 @@ export default function AccountRolesPage() {
                   <td>{label(role)}</td>
                   <td>
                     {editing === role ? (
-                      <AccountSelect value={choice} onChange={setChoice} filter={filter} aria-label={`Account for ${label(role)}`} />
+                      <LedgerSelect value={choice} onChange={setChoice} filter={filter} aria-label={`Ledger for ${label(role)}`} />
                     ) : (
-                      labels.account(mapped.get(role)) || <span className="muted">Not mapped</span>
+                      labels.account(mapped.get(role)) || <span className="muted">Not Mapped</span>
                     )}
                   </td>
                   {can(P.ChartManage) && (

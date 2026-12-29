@@ -25,7 +25,7 @@ describe('journal lines', () => {
     ];
     const errors = validateLines(lines, accounts, 2);
     expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
-    expect(errors.c).toMatch(/sub-ledger/);
+    expect(errors.c).toMatch(/sub ledger/);
   });
 
   it('builds the API lines and keeps row keys for server error mapping', () => {

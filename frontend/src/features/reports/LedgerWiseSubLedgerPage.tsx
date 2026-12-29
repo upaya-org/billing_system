@@ -4,7 +4,7 @@ import type { Account, AsOfQuery } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field } from '../../components/Field';
 import { Badge, EmptyState, ErrorAlert, PageHeader, Loading } from '../../components/Feedback';
-import { AccountSelect, BranchSelect, SegmentSelect } from '../../components/Pickers';
+import { LedgerSelect, BranchSelect, SegmentSelect } from '../../components/Pickers';
 import { Table } from '../../components/Surfaces';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -20,8 +20,8 @@ const hasSubLedgers = (a: Account) => a.subLedgerTypeId !== null;
  * balance per customer, vendor, employee... e.g. WHT Payable by vendor. The total must equal
  * the account balance; `reconciles` says whether it does.
  */
-export default function SubLedgerReportPage() {
-  useDocumentTitle('Sub-ledger report');
+export default function LedgerWiseSubLedgerPage() {
+  useDocumentTitle('Ledger Wise Sub Ledger');
   const { scale, accountById } = useReference();
   const [accountId, setAccountId] = useState('');
   const [draft, setDraft] = useState<AsOfQuery>({ asOf: todayIso(), branchId: '', segmentId: '' });
@@ -44,7 +44,7 @@ export default function SubLedgerReportPage() {
   return (
     <>
       <PageHeader
-        title="Sub-ledger report"
+        title="Ledger Wise Sub Ledger"
         actions={
           data && (
             <Button
@@ -62,17 +62,17 @@ export default function SubLedgerReportPage() {
         }
       />
       <form className="toolbar" onSubmit={submit}>
-        <Field label="Account">
-          <AccountSelect value={accountId} onChange={setAccountId} filter={hasSubLedgers} placeholder="Account with sub-ledgers" />
+        <Field label="Ledger">
+          <LedgerSelect value={accountId} onChange={setAccountId} filter={hasSubLedgers} placeholder="Ledger with sub ledgers" />
         </Field>
-        <Field label="As of">
+        <Field label="As Of">
           <input type="date" value={draft.asOf} onChange={(e) => setDraft({ ...draft, asOf: e.target.value })} />
         </Field>
         <Field label="Branch">
-          <BranchSelect value={draft.branchId ?? ''} onChange={(v) => setDraft({ ...draft, branchId: v })} placeholder="All branches" />
+          <BranchSelect value={draft.branchId ?? ''} onChange={(v) => setDraft({ ...draft, branchId: v })} placeholder="All Branches" />
         </Field>
         <Field label="Segment">
-          <SegmentSelect value={draft.segmentId ?? ''} onChange={(v) => setDraft({ ...draft, segmentId: v })} placeholder="All segments" />
+          <SegmentSelect value={draft.segmentId ?? ''} onChange={(v) => setDraft({ ...draft, segmentId: v })} placeholder="All Segments" />
         </Field>
         <Button type="submit" variant="primary" disabled={!valid || loading}>
           Run
@@ -84,7 +84,7 @@ export default function SubLedgerReportPage() {
       {data && !loading && (
         <>
           <p>
-            Account balance <strong>{formatBalance(data.accountBalance, scale)}</strong> · sub-ledger total{' '}
+            Ledger balance <strong>{formatBalance(data.accountBalance, scale)}</strong> · sub ledger total{' '}
             <strong>{formatBalance(data.total, scale)}</strong>{' '}
             {data.reconciles ? <Badge tone="good">Reconciles</Badge> : <Badge tone="bad">Does not reconcile</Badge>}
           </p>
@@ -94,7 +94,7 @@ export default function SubLedgerReportPage() {
             <Table>
               <thead>
                 <tr>
-                  <th scope="col">Sub-ledger</th>
+                  <th scope="col">Sub Ledger</th>
                   <th scope="col" className="num">
                     Debit
                   </th>
@@ -109,7 +109,7 @@ export default function SubLedgerReportPage() {
               <tbody>
                 {data.items.map((i) => (
                   <tr key={i.subLedger?.id ?? 'none'}>
-                    <td>{i.subLedger ? `${i.subLedger.code ?? EMPTY} · ${i.subLedger.name ?? EMPTY}` : <span className="muted">No sub-ledger</span>}</td>
+                    <td>{i.subLedger ? `${i.subLedger.code ?? EMPTY} · ${i.subLedger.name ?? EMPTY}` : <span className="muted">No sub ledger</span>}</td>
                     <td className="num">{formatNonZero(i.debit, scale)}</td>
                     <td className="num">{formatNonZero(i.credit, scale)}</td>
                     <td className="num">{formatBalance(i.balance, scale)}</td>

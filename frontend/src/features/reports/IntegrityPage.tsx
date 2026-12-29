@@ -10,7 +10,7 @@ import { count } from '../../lib/text';
 
 /** Runs the ledger invariant checks on demand (also nightly): balances, numbering gaps, cash. */
 export default function IntegrityPage() {
-  useDocumentTitle('Integrity check');
+  useDocumentTitle('Integrity Check');
   const [run, setRun] = useState(0);
   const loader = useCallback((s: AbortSignal) => ledgerApi.integrity(s), []);
   const { data, error, loading, reload } = useAsync(loader, run > 0);
@@ -20,7 +20,7 @@ export default function IntegrityPage() {
   return (
     <>
       <PageHeader
-        title="Integrity check"
+        title="Integrity Check"
         actions={
           <Button variant="primary" onClick={start} disabled={loading}>
             {loading ? 'Checking…' : 'Run checks'}

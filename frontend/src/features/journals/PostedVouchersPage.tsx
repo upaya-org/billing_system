@@ -13,11 +13,12 @@ import { useCursorList } from '../../hooks/useCursorList';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, isIsoDate, startOfMonthIso, todayIso } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
+import { voucherTypeLabel } from '../../lib/voucherTypes';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 
 /** Every voucher in a date range, any type; keyset-paged by posting date (GET /v1/ledger/vouchers). */
-export default function VouchersPage() {
-  useDocumentTitle('Journal vouchers');
+export default function PostedVouchersPage() {
+  useDocumentTitle('Posted Vouchers');
   const { can } = useAuth();
   const { scale } = useReference();
   const labels = useLabels();
@@ -41,11 +42,11 @@ export default function VouchersPage() {
   return (
     <>
       <PageHeader
-        title="Journal vouchers"
+        title="Posted Vouchers"
         actions={
           can(P.DocJournalsDraft) && (
             <ButtonLink variant="primary" to="/journals/new">
-              New journal voucher
+              Create Journal Voucher
             </ButtonLink>
           )
         }
@@ -59,19 +60,19 @@ export default function VouchersPage() {
         </Field>
         <Field label="Type">
           <select value={voucherType} onChange={(e) => setVoucherType(e.target.value)}>
-            <option value="">All types</option>
+            <option value="">All Types</option>
             {VOUCHER_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {voucherTypeLabel(t)}
               </option>
             ))}
           </select>
         </Field>
         <Field label="Branch">
-          <BranchSelect value={branchId} onChange={setBranchId} placeholder="All branches" />
+          <BranchSelect value={branchId} onChange={setBranchId} placeholder="All Branches" />
         </Field>
         <Field label="Segment">
-          <SegmentSelect value={segmentId} onChange={setSegmentId} placeholder="All segments" />
+          <SegmentSelect value={segmentId} onChange={setSegmentId} placeholder="All Segments" />
         </Field>
       </div>
 
@@ -80,13 +81,13 @@ export default function VouchersPage() {
         <Table>
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Number</th>
+              <th scope="col">Document Date</th>
+              <th scope="col">Document Number</th>
               <th scope="col">Type</th>
               <th scope="col">Branch</th>
               <th scope="col">Narration</th>
               <th scope="col" className="num">
-                Total
+                Amount
               </th>
               <th scope="col">Status</th>
             </tr>
@@ -100,7 +101,7 @@ export default function VouchersPage() {
                     {v.number}
                   </Link>
                 </td>
-                <td>{v.voucherType}</td>
+                <td>{voucherTypeLabel(v.voucherType)}</td>
                 <td>{labels.branch(v.branchId)}</td>
                 <td className="truncate">{v.narration}</td>
                 <td className="num">{formatAmount(v.total, scale)}</td>

@@ -16,7 +16,7 @@ import { useLabels } from '../reference/ReferenceProvider';
  * template" on the journal form); here they are switched on or off.
  */
 export default function JournalTemplatesPage() {
-  useDocumentTitle('Journal templates');
+  useDocumentTitle('Journal Templates');
   const { can } = useAuth();
   const notify = useToast();
   const labels = useLabels();
@@ -35,11 +35,11 @@ export default function JournalTemplatesPage() {
   return (
     <>
       <PageHeader
-        title="Journal templates"
+        title="Journal Templates"
         actions={
           can(P.DocJournalsDraft) && (
             <ButtonLink variant="primary" to="/journals/new">
-              New journal voucher
+              Create Journal Voucher
             </ButtonLink>
           )
         }
@@ -54,7 +54,7 @@ export default function JournalTemplatesPage() {
           <thead>
             <tr>
               <th scope="col">Name</th>
-              <th scope="col">Business segment</th>
+              <th scope="col">Business Segment</th>
               <th scope="col" className="num">
                 Lines
               </th>

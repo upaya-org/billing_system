@@ -71,11 +71,11 @@ export function validateLines(lines: LineDraft[], accountById: ReadonlyMap<strin
     const account = accountById.get(l.accountId);
     const hasDebit = l.debit.trim() !== '';
     const hasCredit = l.credit.trim() !== '';
-    if (!account) errors[l.key] = 'Choose an account.';
+    if (!account) errors[l.key] = 'Choose a ledger.';
     else if (hasDebit === hasCredit) errors[l.key] = 'Enter a debit or a credit, not both.';
     else if (!isValidAmount(hasDebit ? l.debit : l.credit, scale)) errors[l.key] = `Amount must be positive with at most ${scale} decimals.`;
     else if (toDecimal(hasDebit ? l.debit : l.credit).isZero()) errors[l.key] = 'Amount must be more than zero.';
-    else if (account.subLedgerTypeId && !l.subLedger) errors[l.key] = 'This account needs a sub-ledger.';
+    else if (account.subLedgerTypeId && !l.subLedger) errors[l.key] = 'This ledger needs a sub ledger.';
   }
   return errors;
 }

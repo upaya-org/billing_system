@@ -11,7 +11,7 @@ import { MasterTable } from './MasterTable';
 import { screenOf } from './masterSpecs';
 
 /** Administration > Roles: the roles master, plus each role's permission set (replaced as a whole). */
-export default function RolesPage() {
+export default function UserRolesPage() {
   const [role, setRole] = useState<MasterRow | null>(null);
   return (
     <>

@@ -27,12 +27,12 @@ const DONE: Record<Action, string> = {
 export default function JournalDocumentPage() {
   const { docId = '' } = useParams();
   const { data, error, loading, reload, setData } = useAsync(useCallback((s: AbortSignal) => documentsApi.getJournal(docId, s), [docId]));
-  useDocumentTitle(data?.number ?? 'Journal draft');
+  useDocumentTitle(data?.number ?? 'Journal Draft');
   if (loading && !data) return <Loading />;
   if (error && !data) {
     return (
       <>
-        <PageHeader title="Journal draft" back={{ to: '/journals/drafts', label: 'Journal drafts' }} />
+        <PageHeader title="Journal Draft" back={{ to: '/journals/drafts', label: 'Journal Drafts' }} />
         <ErrorAlert error={error} onRetry={error.status === 404 ? undefined : reload} />
       </>
     );
@@ -76,8 +76,8 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
   return (
     <>
       <PageHeader
-        title={doc.number ?? (doc.type === 'CONTRA' ? 'Contra draft' : 'Journal draft')}
-        back={{ to: '/journals/drafts', label: 'Journal drafts' }}
+        title={doc.number ?? (doc.type === 'CONTRA' ? 'Contra Entry Draft' : 'Journal Draft')}
+        back={{ to: '/journals/drafts', label: 'Journal Drafts' }}
         actions={
           <>
             {canSubmit && (
@@ -93,18 +93,18 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
             {canEdit && <ButtonLink to={`/journals/drafts/${doc.id}/edit`}>Edit</ButtonLink>}
             {canIssue && (
               <Button variant={canSubmit ? 'secondary' : 'primary'} disabled={pending || !balanced} onClick={() => void run('issue')}>
-                Issue and post
+                Issue and Post
               </Button>
             )}
             {canSubmit && (
               <Button variant="primary" disabled={pending || !balanced} onClick={() => void run('submit')}>
-                {pending ? 'Working…' : 'Submit for approval'}
+                {pending ? 'Working…' : 'Submit for Approval'}
               </Button>
             )}
           </>
         }
       >
-        <StatusBadge status={doc.status} /> {doc.type === 'CONTRA' ? 'Contra' : 'Journal'} · total{' '}
+        <StatusBadge status={doc.status} /> {doc.type === 'CONTRA' ? 'Contra Entry' : 'Journal Voucher'} · total{' '}
         {formatAmount(doc.total, scale)}
       </PageHeader>
 
@@ -127,15 +127,15 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
 
       <Card>
         <dl className="details">
-          <dt>Document date</dt>
+          <dt>Document Date</dt>
           <dd>{formatDate(doc.documentDate)}</dd>
           <dt>Branch</dt>
           <dd>{labels.branch(doc.branchId)}</dd>
-          <dt>Business segment</dt>
+          <dt>Business Segment</dt>
           <dd>{labels.segment(doc.segmentId)}</dd>
           {doc.externalReference && (
             <>
-              <dt>External reference</dt>
+              <dt>Reference Number</dt>
               <dd>{doc.externalReference}</dd>
             </>
           )}
@@ -147,7 +147,7 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
           )}
           <dt>Created</dt>
           <dd>{formatDateTime(doc.createdAt)}</dd>
-          <dt>Last change</dt>
+          <dt>Last Change</dt>
           <dd>{formatDateTime(doc.updatedAt)}</dd>
         </dl>
       </Card>
@@ -156,10 +156,10 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
         <Table>
           <thead>
             <tr>
-              <th scope="col">#</th>
-              <th scope="col">Account</th>
-              <th scope="col">Sub-ledger</th>
-              <th scope="col">Narration</th>
+              <th scope="col">SN</th>
+              <th scope="col">Ledger</th>
+              <th scope="col">Sub Ledger</th>
+              <th scope="col">Remarks</th>
               <th scope="col" className="num">
                 Debit
               </th>
@@ -238,7 +238,7 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
         <div className="actions">
           <Button onClick={() => setDiscarding(false)}>Keep it</Button>
           <Button variant="danger" disabled={pending} onClick={() => void run('discard')}>
-            {pending ? 'Discarding…' : 'Discard draft'}
+            {pending ? 'Discarding…' : 'Discard Draft'}
           </Button>
         </div>
       </Modal>
