@@ -94,6 +94,9 @@ export default function TradeListPage({ kind }: { kind: TradeKind }) {
               </th>
               <th scope="col">Status</th>
               <th scope="col">Last Change</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -117,6 +120,13 @@ export default function TradeListPage({ kind }: { kind: TradeKind }) {
                   <StatusBadge status={d.status} />
                 </td>
                 <td className="muted small">{formatDateTime(d.updatedAt)}</td>
+                <td>
+                  {d.status === "Issued" && (
+                    <ButtonLink size="sm" to={`/${kind}/${d.id}?print=1`}>
+                      Print
+                    </ButtonLink>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -9,7 +9,7 @@ import { IdempotencyKey, parse, Uuid } from '../../../platform/http/validation';
 import { IdempotentWriter } from '../../../platform/idempotency/idempotency.service';
 import { TRADE_KINDS, TradeDocumentService, type TradeKind } from '../application/trade-document.service';
 import { DocumentPermission as P } from '../domain/document-permissions';
-import { CreateTradeDraft, ListTrade, UpdateTradeDraft, VersionOnly } from './schemas';
+import { CreateTradeDraft, ListTrade, PrintQuery, UpdateTradeDraft, VersionOnly } from './schemas';
 
 // The route guard checks one permission per route, so sales and purchases get their own routes.
 const SALES = ['sales-invoices', 'credit-notes'];
@@ -51,6 +51,18 @@ export class TradeDocumentsController {
   @RequirePermission(P.PurchasesView)
   getPurchases(@Ctx() ctx: RequestContext, @Kind() kind: string, @Param('id') id: string) {
     return this.docs.get(ctx, k(kind), parse(Uuid, id));
+  }
+
+  /** { html }: the issued document's print page. Purchase invoices are the vendor's and are not printed. */
+  @Get(at(SALES, '/:id/print'))
+  @RequirePermission(P.SalesView)
+  printSales(@Ctx() ctx: RequestContext, @Kind() kind: string, @Param('id') id: string, @Query() q: unknown) {
+    return this.docs.print(ctx, k(kind), parse(Uuid, id), parse(PrintQuery, q).lang);
+  }
+  @Get('debit-notes/:id/print')
+  @RequirePermission(P.PurchasesView)
+  printDebitNote(@Ctx() ctx: RequestContext, @Param('id') id: string, @Query() q: unknown) {
+    return this.docs.print(ctx, k('debit-notes'), parse(Uuid, id), parse(PrintQuery, q).lang);
   }
 
   @Post(at(SALES))

@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   tradeApi,
   type TradeDocument,
@@ -22,6 +22,7 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { useMutation } from "../../hooks/useMutation";
 import { formatDate, formatDateTime } from "../../lib/dates";
 import { formatAmount, toDecimal } from "../../lib/money";
+import { printHtml } from "../../lib/print";
 import { useLabels, useReference } from "../reference/ReferenceProvider";
 import { KINDS } from "./kinds";
 
@@ -78,6 +79,24 @@ function DocumentView({
   const { scale, accountById } = useReference();
   const labels = useLabels();
   const [discarding, setDiscarding] = useState(false);
+  const printable = doc.status === "Issued";
+  // Invoices and notes print from the pack's template; a purchase invoice is the vendor's, so only this page prints.
+  const printing = useMutation(
+    useCallback(async () => {
+      if (kind === "purchase-invoices") return window.print();
+      printHtml((await tradeApi.print(kind, doc.id)).html);
+    }, [kind, doc.id]),
+  );
+  const print = printing.run;
+  const [params, setParams] = useSearchParams();
+  const printed = useRef(false);
+  // The list's Print link lands here with ?print=1: print once, then drop the flag.
+  useEffect(() => {
+    if (params.get("print") !== "1" || printed.current) return;
+    printed.current = true;
+    setParams({}, { replace: true });
+    if (printable) void print(undefined);
+  }, [params, setParams, printable, print]);
 
   const change = useMutation(
     useCallback(
@@ -143,6 +162,11 @@ function DocumentView({
                 Create {note.singular}
               </ButtonLink>
             )}
+            {printable && (
+              <Button disabled={printing.pending} onClick={() => void print(undefined)}>
+                {printing.pending ? "Preparing…" : "Print"}
+              </Button>
+            )}
             {canSubmit && (
               <Button disabled={pending} onClick={() => void run("submit")}>
                 Submit for Approval
@@ -166,6 +190,7 @@ function DocumentView({
       </PageHeader>
 
       <ErrorAlert error={change.error} />
+      <ErrorAlert error={printing.error} />
       {change.error?.code === "APPROVAL_REQUIRED" && (
         <Alert tone="info">
           An approval rule covers this document. Submit it for approval; it can

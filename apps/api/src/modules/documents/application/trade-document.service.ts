@@ -10,6 +10,7 @@ import { decodeCursor, encodeCursor, Uuid } from '../../../platform/http/validat
 import { format, money, roundToCurrency, sum, ZERO } from '../../../platform/money/money';
 import { CreateTradeDraft, ListTrade, UpdateTradeDraft } from '../api/schemas';
 import { moneyScale } from './journal.service';
+import { amountInWords, printAmount, printDate, PrintKind, PrintLanguage, renderPrintPage } from './print-template';
 
 type Draft = z.infer<typeof CreateTradeDraft>;
 type Side = 'D' | 'C';
@@ -93,6 +94,97 @@ export class TradeDocumentService {
     return this.database.tx(ctx, async (trx) => {
       await applyDataScope(trx, ctx);
       return this.detail(trx, kind, id);
+    });
+  }
+
+  /**
+   * An issued sales invoice, credit note or debit note filled into the pack's print template
+   * (templates/README.md) as one HTML page. A purchase invoice is the vendor's document: not printed.
+   * Every tax the document could carry prints, at 0.00 when it does not apply, as the company's
+   * sample templates do (SSCL then VAT, each followed by the running total).
+   * ponytail: parties are read live, not from an issue-time snapshot (mandate G-1); add doc.document_party
+   * before go-live so a reprint shows the details the invoice was issued with. Mode of payment lists the
+   * active payment modes (doc.payment_mode_id is not captured yet). No "COPY OF ORIGINAL" on reprints.
+   */
+  print(ctx: RequestContext, kind: Kind, id: string, lang: PrintLanguage) {
+    return this.database.tx(ctx, async (trx) => {
+      await applyDataScope(trx, ctx);
+      const d = await this.detail(trx, kind, id);
+      if (kind.type === 'PURCHASE_INVOICE') throw notFound('route');
+      if (d.status !== 'Issued') throw new AppError(409, 'DOCUMENT_NOT_ISSUED', 'only an issued document can be printed');
+      const { rows } = await sql<{
+        country: string; currency: string; name: string; address: string; tin: string; phone: string | null;
+        party_name: string | null; party_address: string | null; party_tin: string | null; party_phone: string | null;
+        original_date: string | null; payment_modes: string | null;
+      }>`
+        SELECT lower(c.country) AS country, c.base_currency AS currency, c.name, c.address,
+               coalesce(b.tax_registration_no, c.tax_registration_no) AS tin, coalesce(c.phone, c.landline) AS phone,
+               coalesce(p.legal_name, s.name) AS party_name, p.address AS party_address, p.tax_id AS party_tin, p.phone AS party_phone,
+               o.document_date AS original_date,
+               (SELECT string_agg(m.name, ' / ' ORDER BY m.created_at) FROM cfg.payment_mode m
+                 WHERE m.tenant_id = c.tenant_id AND m.active AND m.type <> 'Credit') AS payment_modes
+          FROM cfg.company c
+          JOIN cfg.branch b ON (b.tenant_id, b.id) = (c.tenant_id, ${d.branchId}::uuid)
+          LEFT JOIN ledger.sub_ledger s ON (s.tenant_id, s.id) = (c.tenant_id, ${d.party?.id ?? null}::uuid)
+          LEFT JOIN cfg.customer cu ON (cu.tenant_id, cu.sub_ledger_id) = (s.tenant_id, s.id)
+          LEFT JOIN cfg.vendor v ON (v.tenant_id, v.sub_ledger_id) = (s.tenant_id, s.id)
+          LEFT JOIN cfg.party p ON (p.tenant_id, p.id) = (c.tenant_id, coalesce(cu.party_id, v.party_id))
+          LEFT JOIN doc.document o ON (o.tenant_id, o.id) = (c.tenant_id, ${d.original?.id ?? null}::uuid)
+         WHERE c.tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
+      const c = rows[0]!;
+      if (c.country !== 'lk') throw new AppError(422, 'PRINT_TEMPLATE_MISSING', `no print templates for country ${c.country.toUpperCase()} yet`);
+
+      const scale = await moneyScale(trx);
+      const taxed = !money(d.taxTotal).isZero();
+      const printKind: PrintKind = kind.type === 'SALES_INVOICE' ? (taxed ? 'TAX_INVOICE' : 'NON_TAX_INVOICE') : (kind.type as 'CREDIT_NOTE' | 'DEBIT_NOTE');
+      // The document's taxes, plus every other document-level tax of this side at its rate that day, at zero.
+      const { rows: codes } = await sql<{ id: string; label: string; calc_order: number; rate: string | null }>`
+        SELECT c.id, c.print_label AS label, c.calc_order, r.rate
+          FROM tax.tax_code c
+          JOIN tax.tax_type tt ON (tt.tenant_id, tt.id) = (c.tenant_id, c.tax_type_id)
+          LEFT JOIN tax.tax_rate r ON (r.tenant_id, r.tax_code_id) = (c.tenant_id, c.id)
+                                  AND daterange(r.effective_from, r.effective_to, '[]') @> ${d.documentDate}::date
+         WHERE c.id = ANY (${d.taxSummary.map((t) => t.taxCodeId)}::uuid[])
+            OR (c.active AND tt.application_point = 'Document' AND r.id IS NOT NULL
+                AND ${kind.tax === 'output' ? sql`c.output_ledger_id` : sql`c.input_ledger_id`} IS NOT NULL)
+         ORDER BY c.calc_order, c.print_label`.execute(trx);
+      let running = money(d.netTotal);
+      const taxRows = codes.flatMap((code) => {
+        const used = d.taxSummary.filter((t) => t.taxCodeId === code.id);
+        return used.length ? used.map((t) => ({ label: t.label, rate: t.rate, amount: t.amount })) : [{ label: code.label, rate: money(code.rate ?? '0').toFixed(), amount: '0' }];
+      });
+      const taxes = taxRows.map((t, i) => {
+        running = running.plus(t.amount);
+        return { label: t.label, rate: t.rate, amount: printAmount(money(t.amount).toFixed(scale)), runningTotal: printAmount(running.toFixed(scale)), last: i === taxRows.length - 1 };
+      });
+      const company = { name: c.name, address: c.address, taxId: c.tin, phone: c.phone };
+      const party = { name: c.party_name ?? '', address: c.party_address ?? '', taxId: c.party_tin ?? '', phone: c.party_phone };
+      // A debit note goes to the vendor: the vendor is the supplier and we are the purchaser.
+      const [supplier, purchaser] = kind.type === 'DEBIT_NOTE' ? [party, company] : [company, party];
+
+      return {
+        html: renderPrintPage('lk', lang, printKind, {
+          doc: {
+            number: d.number, date: printDate(d.documentDate), dateOfSupply: printDate(d.dateOfSupply), placeOfSupply: d.placeOfSupply,
+            currency: c.currency === 'LKR' ? 'Rs.' : c.currency, additionalInfo: d.narration, reason: d.reason?.name,
+            netTotal: printAmount(d.netTotal), amountInWords: amountInWords(d.total, c.currency), paymentModes: c.payment_modes,
+          },
+          supplier,
+          purchaser,
+          original: d.original ? { number: d.original.number, date: printDate(c.original_date), vendor: kind.type === 'DEBIT_NOTE' } : null,
+          taxes,
+          lines: d.lines.map((l) => {
+            const rate = money(l.rate);
+            return {
+              reference: String(l.lineNo),
+              description: [l.service?.name ?? l.account.name, l.description].filter(Boolean).join(' - '),
+              quantity: l.quantity,
+              unitPrice: printAmount(rate.toFixed(Math.max(scale, rate.decimalPlaces()))),
+              amount: printAmount(l.netAmount),
+            };
+          }),
+        }),
+      };
     });
   }
 
