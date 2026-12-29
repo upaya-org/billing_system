@@ -399,7 +399,7 @@ function TradeForm({
       </PageHeader>
       <form onSubmit={submit} noValidate>
         <Card>
-          <div className="grid-3">
+          <div className="form-grid">
             {isNote ? (
               <>
                 <Field
@@ -550,7 +550,7 @@ function TradeForm({
                 onChange={(e) => setExternalReference(e.target.value)}
               />
             </Field>
-            <Field label="Narration">
+            <Field label="Narration" className="span-2">
               <input
                 value={narration}
                 maxLength={1000}

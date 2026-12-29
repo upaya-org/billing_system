@@ -179,7 +179,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
         <Card>
-          <div className="grid-3">
+          <div className="form-grid">
             <Field label="Type">
               <select value={type} disabled={Boolean(doc)} onChange={(e) => setType(e.target.value as JournalType)}>
                 <option value="JOURNAL">Journal</option>
@@ -198,7 +198,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
             <Field label="Business segment" error={showErrors ? headerErrors.segmentId : undefined}>
               <SegmentSelect value={segmentId} onChange={setSegmentId} required />
             </Field>
-            <Field label="Narration">
+            <Field label="Narration" className="span-2">
               <input value={narration} maxLength={1000} onChange={(e) => setNarration(e.target.value)} />
             </Field>
             {!doc && activeTemplates.length > 0 && (

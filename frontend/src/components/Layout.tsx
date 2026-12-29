@@ -1,6 +1,6 @@
 import { env } from '../config/env';
-import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { NavLink, Outlet, matchPath, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { P, type Permission } from '../auth/permissions';
 import { useReference } from '../features/reference/ReferenceProvider';
@@ -14,174 +14,302 @@ interface NavItem {
   label: string;
   permission: Permission;
 }
+interface NavSection {
+  title?: string;
+  items: NavItem[];
+}
+interface NavGroup {
+  group: string;
+  sections: NavSection[];
+}
 
 /**
- * Menu groups follow docs/menu-structure.md. Only screens the API serves today are listed;
- * Sales, Purchases, Cash and bank and Tax arrive with their modules (see PROGRESS.md). An item shows only when the user holds its view permission, and an
- * empty group is hidden (menu rule 2).
+ * Top navigation: category, then sub-category columns, then pages. Groups follow docs/menu-structure.md.
+ * Only screens the API serves today are listed. An item shows only when the user holds its view permission,
+ * an empty section or group is hidden (menu rule 2), and a group with a single page is a plain link.
  */
-const NAV: { group: string; items: NavItem[] }[] = [
-  {
-    group: 'Home',
-    items: [
-      { to: '/', label: 'Dashboard', permission: P.ChartView },
-      { to: '/approvals', label: 'Approvals', permission: P.ApprovalsDecide },
-    ],
-  },
+const NAV: NavGroup[] = [
+  { group: 'Dashboard', sections: [{ items: [{ to: '/', label: 'Dashboard', permission: P.ChartView }] }] },
+  { group: 'Approvals', sections: [{ items: [{ to: '/approvals', label: 'Approvals', permission: P.ApprovalsDecide }] }] },
   {
     group: 'Sales',
-    items: [
-      { to: '/sales-invoices', label: 'Sales invoices', permission: P.SalesView },
-      { to: '/credit-notes', label: 'Credit notes', permission: P.SalesView },
+    sections: [
+      {
+        title: 'Documents',
+        items: [
+          { to: '/sales-invoices', label: 'Sales invoices', permission: P.SalesView },
+          { to: '/credit-notes', label: 'Credit notes', permission: P.SalesView },
+        ],
+      },
     ],
   },
   {
     group: 'Purchases',
-    items: [
-      { to: '/purchase-invoices', label: 'Purchase invoices', permission: P.PurchasesView },
-      { to: '/debit-notes', label: 'Debit notes', permission: P.PurchasesView },
+    sections: [
+      {
+        title: 'Documents',
+        items: [
+          { to: '/purchase-invoices', label: 'Purchase invoices', permission: P.PurchasesView },
+          { to: '/debit-notes', label: 'Debit notes', permission: P.PurchasesView },
+        ],
+      },
     ],
   },
   {
     group: 'Accounting',
-    items: [
-      { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },
-      { to: '/journals', label: 'Posted vouchers', permission: P.VouchersView },
-      ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView }] : []),
-      { to: '/periods', label: 'Periods and close', permission: P.PeriodsView },
+    sections: [
+      {
+        title: 'Journals',
+        items: [
+          { to: '/journals/drafts', label: 'Journal drafts', permission: P.DocJournalsView },
+          { to: '/journals', label: 'Posted vouchers', permission: P.VouchersView },
+          ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal templates', permission: P.DocJournalsView }] : []),
+        ],
+      },
+      { title: 'Close', items: [{ to: '/periods', label: 'Periods and close', permission: P.PeriodsView }] },
     ],
   },
   {
     group: 'Reports',
-    items: [
-      { to: '/reports/profit-and-loss', label: 'Profit and loss', permission: P.ReportsView },
-      { to: '/reports/balance-sheet', label: 'Balance sheet', permission: P.ReportsView },
-      { to: '/reports/cash-flow', label: 'Cash flow', permission: P.ReportsView },
-      { to: '/reports/day-book', label: 'Day book', permission: P.ReportsView },
-      { to: '/reports/cash-book', label: 'Cash book', permission: P.ReportsView },
-      { to: '/reports/bank-book', label: 'Bank book', permission: P.ReportsView },
-      { to: '/reports/trial-balance', label: 'Trial balance', permission: P.ReportsView },
-      { to: '/reports/sub-ledger', label: 'Sub-ledger report', permission: P.ReportsView },
-      { to: '/reports/integrity', label: 'Integrity check', permission: P.IntegrityView },
+    sections: [
+      {
+        title: 'Financial statements',
+        items: [
+          { to: '/reports/profit-and-loss', label: 'Profit and loss', permission: P.ReportsView },
+          { to: '/reports/balance-sheet', label: 'Balance sheet', permission: P.ReportsView },
+          { to: '/reports/cash-flow', label: 'Cash flow', permission: P.ReportsView },
+          { to: '/reports/trial-balance', label: 'Trial balance', permission: P.ReportsView },
+        ],
+      },
+      {
+        title: 'Books',
+        items: [
+          { to: '/reports/day-book', label: 'Day book', permission: P.ReportsView },
+          { to: '/reports/cash-book', label: 'Cash book', permission: P.ReportsView },
+          { to: '/reports/bank-book', label: 'Bank book', permission: P.ReportsView },
+          { to: '/reports/sub-ledger', label: 'Sub-ledger report', permission: P.ReportsView },
+        ],
+      },
+      { title: 'Controls', items: [{ to: '/reports/integrity', label: 'Integrity check', permission: P.IntegrityView }] },
     ],
   },
   {
     group: 'Setup',
-    items: [
-      { to: '/setup/company', label: 'Company', permission: P.ConfigView },
-      { to: '/setup', label: 'Masters', permission: P.ConfigView },
-      { to: '/setup/branches', label: 'Branches', permission: P.ConfigView },
-      { to: '/setup/hierarchy-nodes', label: 'Business segments', permission: P.ConfigView },
-      { to: '/accounts', label: 'Chart of accounts', permission: P.ChartView },
-      { to: '/account-roles', label: 'Account roles', permission: P.ChartView },
-      { to: '/sub-ledgers', label: 'Sub-ledgers', permission: P.ChartView },
-      { to: '/numbering', label: 'Numbering series', permission: P.PeriodsView },
-      { to: '/reference', label: 'Ledger reference data', permission: P.ChartView },
+    sections: [
+      {
+        title: 'Organisation',
+        items: [
+          { to: '/setup/company', label: 'Company', permission: P.ConfigView },
+          { to: '/setup/branches', label: 'Branches', permission: P.ConfigView },
+          { to: '/setup/hierarchy-nodes', label: 'Business segments', permission: P.ConfigView },
+          { to: '/setup', label: 'Masters', permission: P.ConfigView },
+        ],
+      },
+      {
+        title: 'Ledger',
+        items: [
+          { to: '/accounts', label: 'Chart of accounts', permission: P.ChartView },
+          { to: '/account-roles', label: 'Account roles', permission: P.ChartView },
+          { to: '/sub-ledgers', label: 'Sub-ledgers', permission: P.ChartView },
+          { to: '/reference', label: 'Ledger reference data', permission: P.ChartView },
+        ],
+      },
+      { title: 'Documents', items: [{ to: '/numbering', label: 'Numbering series', permission: P.PeriodsView }] },
     ],
   },
   {
     group: 'Administration',
-    items: [
-      { to: '/admin/users', label: 'Users', permission: P.UsersManage },
-      { to: '/admin/roles', label: 'Roles and permissions', permission: P.UsersManage },
-      { to: '/admin/role-assignments', label: 'Role assignments', permission: P.UsersManage },
-      { to: '/admin/approval-rules', label: 'Approval rules', permission: P.ConfigView },
+    sections: [
+      {
+        title: 'Access',
+        items: [
+          { to: '/admin/users', label: 'Users', permission: P.UsersManage },
+          { to: '/admin/roles', label: 'Roles and permissions', permission: P.UsersManage },
+          { to: '/admin/role-assignments', label: 'Role assignments', permission: P.UsersManage },
+        ],
+      },
+      { title: 'Workflow', items: [{ to: '/admin/approval-rules', label: 'Approval rules', permission: P.ConfigView }] },
     ],
   },
 ];
+
+/** Paths whose NavLink must match exactly, so a parent path does not light up on its children. */
+const EXACT = new Set(['/', '/journals', '/setup']);
 
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
 }
 
+function slug(group: string) {
+  return `nav-${group.toLowerCase().replace(/\s+/g, '-')}`;
+}
+
 export function Layout() {
   const { user, can, signOut } = useAuth();
   const { book } = useReference();
   const location = useLocation();
-  // Below 900px the sidebar is a drawer (UI rules 3.3); choosing a page closes it.
+  // `open` is the category (or 'user') whose menu shows; `navOpen` is the whole menu below 1200px.
+  const [open, setOpen] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
+
+  // A new page closes every menu.
   useEffect(() => {
-    if (!navOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    setOpen(null);
+    setNavOpen(false);
+  }, [location.pathname]);
+
+  // Esc and a click outside the bar close the menus; Esc returns focus to the category button.
+  useEffect(() => {
+    if (!open && !navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (open) document.getElementById(`${slug(open)}-button`)?.focus();
+      setOpen(null);
+      setNavOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) {
+        setOpen(null);
+        setNavOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen]);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open, navOpen]);
+
+  const toggle = (key: string) => setOpen((o) => (o === key ? null : key));
+
+  const groups = NAV.map(({ group, sections }) => ({
+    group,
+    sections: sections.map((s) => ({ ...s, items: s.items.filter((i) => can(i.permission)) })).filter((s) => s.items.length > 0),
+  })).filter((g) => g.sections.length > 0);
+
+  const link = (i: NavItem) => (
+    <NavLink to={i.to} end={EXACT.has(i.to)}>
+      {i.label}
+    </NavLink>
+  );
 
   return (
     <div className={navOpen ? 'shell nav-open' : 'shell'}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar" id="sidebar">
+      <header className="appbar" ref={barRef}>
+        <Button
+          variant="icon"
+          className="menu-button"
+          aria-label="Menu"
+          aria-controls="topnav"
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen((o) => !o)}
+        >
+          ☰
+        </Button>
         <div className="brand">
           {/* White logo on brand blue, product name beside it after a thin line (UI rules 2.4). */}
-          <Logo variant="white" height={28} />
+          <Logo variant="white" height={24} />
           <span className="product-name">{PRODUCT_NAME}</span>
         </div>
+        <nav className="topnav" id="topnav" aria-label="Main">
+          <ul className="topnav-groups">
+            {groups.map(({ group, sections }) => {
+              const items = sections.flatMap((s) => s.items);
+              const active = items.some((i) => matchPath({ path: i.to, end: i.to === '/' }, location.pathname));
+              if (items.length === 1) {
+                const only = items[0]!;
+                return (
+                  <li key={group} className="topnav-group">
+                    <NavLink to={only.to} end={EXACT.has(only.to)} className="topnav-trigger">
+                      {group}
+                    </NavLink>
+                  </li>
+                );
+              }
+              const id = slug(group);
+              const isOpen = open === group;
+              return (
+                <li key={group} className={`topnav-group${isOpen ? ' open' : ''}`}>
+                  <button
+                    type="button"
+                    id={`${id}-button`}
+                    className={`topnav-trigger${active ? ' active' : ''}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`${id}-menu`}
+                    onClick={() => toggle(group)}
+                  >
+                    {group}
+                    <span className="chevron" aria-hidden="true" />
+                  </button>
+                  <div className="topnav-panel" id={`${id}-menu`} hidden={!isOpen} style={{ '--cols': sections.length } as CSSProperties}>
+                    {sections.map((s) => (
+                      <div key={s.title ?? group} className="topnav-section">
+                        {s.title && <span className="topnav-section-title">{s.title}</span>}
+                        <ul>
+                          {s.items.map((i) => (
+                            <li key={i.to}>{link(i)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
         {book && (
-          <span className="muted brand-book">
+          <span className="book-chip" title="Book and base currency">
             {book.name} · {book.baseCurrency}
           </span>
         )}
-        <nav aria-label="Main">
-          {NAV.map(({ group, items }) => {
-            const visible = items.filter((i) => can(i.permission));
-            if (visible.length === 0) return null;
-            return (
-              <div key={group} className="nav-group">
-                <span className="nav-group-title">{group}</span>
-                <ul>
-                  {visible.map((i) => (
-                    <li key={i.to}>
-                      <NavLink to={i.to} end={i.to === '/' || i.to === '/journals' || i.to === '/setup'} onClick={() => setNavOpen(false)}>
-                        {i.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </nav>
-      </aside>
-      <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
-      <div className="main-column">
-        <header className="topbar">
-          <Button
-            variant="icon"
-            className="menu-button"
-            aria-label="Menu"
-            aria-controls="sidebar"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen((o) => !o)}
+        <div className={`user-menu${open === 'user' ? ' open' : ''}`}>
+          <button
+            type="button"
+            id="nav-user-button"
+            className="user-chip"
+            aria-expanded={open === 'user'}
+            aria-controls="nav-user-menu"
+            onClick={() => toggle('user')}
           >
-            ☰
-          </Button>
-          <span className="user-chip">
             <span className="user-avatar" aria-hidden="true">
               {initials(user?.name)}
             </span>
-            <span>
+            <span className="user-name">
               <span className="sr-only">Signed in as </span>
               {user?.name}
             </span>
-          </span>
-          <Button size="sm" onClick={() => signOut()}>
-            Sign out
-          </Button>
-        </header>
-        <main id="main" className="content" tabIndex={-1}>
-          <div className="print-only print-brand">
-            <Logo height={32} />
+            <span className="chevron" aria-hidden="true" />
+          </button>
+          <div className="topnav-panel user-panel" id="nav-user-menu" hidden={open !== 'user'}>
+            <p className="user-panel-name">{user?.name}</p>
+            {book && (
+              <p className="muted small">
+                {book.name} · {book.baseCurrency}
+              </p>
+            )}
+            <Button size="sm" onClick={() => signOut()}>
+              Sign out
+            </Button>
           </div>
-          <ErrorBoundary resetKey={location.pathname}>
-            <Suspense fallback={<Loading />}>
-              <Outlet />
-            </Suspense>
-          </ErrorBoundary>
-        </main>
-      </div>
+        </div>
+      </header>
+      <main id="main" className="content" tabIndex={-1}>
+        <div className="print-only print-brand">
+          <Logo height={32} />
+        </div>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
+      </main>
     </div>
   );
 }

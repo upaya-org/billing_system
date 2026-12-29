@@ -77,7 +77,7 @@ export default function OpeningBalancesPage() {
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
         <Card>
-          <div className="grid-3">
+          <div className="form-grid">
             <Field label="Posting date" error={showErrors ? headerErrors.postingDate : undefined} hint="Usually the day before the first fiscal year starts.">
               <input type="date" value={postingDate} onChange={(e) => setPostingDate(e.target.value)} />
             </Field>

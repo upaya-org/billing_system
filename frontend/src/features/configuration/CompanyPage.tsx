@@ -100,7 +100,7 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
       ) : (
         <form className="form" onSubmit={submit}>
           <Card>
-            <div className="grid-2">
+            <div className="form-grid">
               {FIELDS.map((f) => (
                 <FieldControl
                   key={f.key}
