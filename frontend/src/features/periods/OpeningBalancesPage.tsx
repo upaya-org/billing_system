@@ -24,7 +24,7 @@ const anyAccount = () => true;
  * OPENING_BALANCE_EQUITY unless that is switched off, in which case the lines must balance.
  */
 export default function OpeningBalancesPage() {
-  useDocumentTitle('Opening balances');
+  useDocumentTitle('Opening Balances');
   const navigate = useNavigate();
   const notify = useToast();
   const { accountById, branchById, reference, scale } = useReference();
@@ -72,13 +72,13 @@ export default function OpeningBalancesPage() {
 
   return (
     <>
-      <PageHeader title="Opening balances" back={{ to: '/periods', label: 'Periods and close' }}>
+      <PageHeader title="Opening Balances" back={{ to: '/periods', label: 'Periods and Close' }}>
         Balances brought forward from the previous system, for one branch and business segment at a time.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
         <Card>
-          <div className="grid-3">
-            <Field label="Posting date" error={showErrors ? headerErrors.postingDate : undefined} hint="Usually the day before the first fiscal year starts.">
+          <div className="form-grid">
+            <Field label="Posting Date" error={showErrors ? headerErrors.postingDate : undefined} hint="Usually the day before the first fiscal year starts.">
               <input type="date" value={postingDate} onChange={(e) => setPostingDate(e.target.value)} />
             </Field>
             <Field label="Branch" error={showErrors ? headerErrors.branchId : undefined}>
@@ -91,7 +91,7 @@ export default function OpeningBalancesPage() {
                 }}
               />
             </Field>
-            <Field label="Business segment" error={showErrors ? headerErrors.segmentId : undefined}>
+            <Field label="Business Segment" error={showErrors ? headerErrors.segmentId : undefined}>
               <SegmentSelect value={segmentId} onChange={setSegmentId} />
             </Field>
             <Field label="Narration">
@@ -126,7 +126,7 @@ export default function OpeningBalancesPage() {
         <ErrorAlert error={post.error} />
         <div className="actions sticky-actions">
           <Button type="submit" variant="primary" disabled={post.pending}>
-            {post.pending ? 'Posting…' : 'Post opening balances'}
+            {post.pending ? 'Posting…' : 'Post Opening Balances'}
           </Button>
         </div>
       </form>

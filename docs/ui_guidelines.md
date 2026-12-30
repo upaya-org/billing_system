@@ -353,7 +353,7 @@ Map every project status to one of these five and keep it the same on every scre
 | Page header, banner, status badge, empty state, loading (3.2, 4.3, 4.4) | `frontend/src/components/Feedback.tsx`: `PageHeader` (with `back`), `Alert`, `ErrorAlert`, `StatusBadge`, `Badge`, `EmptyState`, `Loading` (skeleton), `LoadMore` |
 | Inputs (4.2) | `frontend/src/components/Field.tsx` (`Field`, `Checkbox`); pickers over master lists in `Pickers.tsx`. A control with `required` gets the "*" from CSS |
 | Modal, toast (4.4) | `Modal.tsx` (native `<dialog>`; Esc and backdrop close it unless something was typed; `ModalActions` is a form's button row and adds Cancel on the left inside a modal), `Toast.tsx` (4 seconds, bottom right) |
-| App shell and drawer (3.1, 3.3) | `frontend/src/components/Layout.tsx`. Below 900 px the sidebar is a drawer opened from the menu button |
+| App shell (3.1, 3.3) | `frontend/src/components/Layout.tsx`. A top bar replaces the sidebar (see Appendix B): categories open a panel of sub-category columns (`NAV` groups, sections, items). Below 1200 px the menu folds into a panel under the bar, opened from the menu button |
 | Money, dates, empty value, counts (6.1) | `frontend/src/lib/money.ts` (`formatAmount`, lakh grouping by currency), `lib/dates.ts` (`formatDate` "17 Dec 2026", `formatDateTime` 24-hour, `EMPTY` "–"), `lib/text.ts` (`count`) |
 
 How to use them:
@@ -378,6 +378,7 @@ These are known gaps. Close them when the screen is next worked on, or when the 
 | 2.4 | The logo is traced from the brand guide, not Marketing's official files | Ask Marketing for the SVG files and swap the paths in `Brand.tsx` |
 | 2.3 | No icon set; the only glyphs are the close cross and the menu bars | Add one line-icon set when a screen needs icons (empty states, top-bar alerts) |
 | 3.1 | Top bar has the user and Sign out only, no search or alerts | No search or notification API yet |
+| 3.1, sidebar | The menu is a blue top bar with category dropdowns (sub-category columns), not a 248 px sidebar; content uses the full screen width. The active category has a 3 px orange underline, the active page an orange left marker in its panel | Owner decision, 29 Dec 2026: financial screens need the full width |
 | 3.3, below 600 px | Tables scroll inside their box instead of becoming stacked cards; main actions do not move to a bottom bar (long forms keep a sticky action row) | Needs per-cell labels on every table |
 | 4.1 | No "More" menu; the journal draft header can show up to five actions | Build the menu when a header needs it often |
 | 4.3, data table | No sortable columns or 25/50/100 page sizes; lists use keyset paging with "Load more" (100 rows), and the name column does not stay in view while scrolling sideways | The API pages with cursors and sorts on the server; sorting needs API support |

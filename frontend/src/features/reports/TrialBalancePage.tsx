@@ -16,7 +16,7 @@ import { useReference } from '../reference/ReferenceProvider';
 
 /** Trial balance (FR-RE-2): opening, movement and closing per account, by branch or segment. */
 export default function TrialBalancePage() {
-  useDocumentTitle('Trial balance');
+  useDocumentTitle('Trial Balance');
   const { scale } = useReference();
   const [draft, setDraft] = useState<TrialBalanceQuery>({ from: startOfMonthIso(), to: todayIso(), branchId: '', segmentId: '' });
   // The report runs on "Run", not on every keystroke.
@@ -49,7 +49,7 @@ export default function TrialBalancePage() {
   return (
     <>
       <PageHeader
-        title="Trial balance"
+        title="Trial Balance"
         actions={
           data && (
             <>
@@ -97,13 +97,13 @@ export default function TrialBalancePage() {
               <thead>
                 <tr>
                   <th scope="col" rowSpan={2}>
-                    Account
+                    Ledger
                   </th>
                   <th scope="colgroup" colSpan={2} className="num">
                     Opening
                   </th>
                   <th scope="colgroup" colSpan={2} className="num">
-                    Movement
+                    Periodic
                   </th>
                   <th scope="colgroup" colSpan={2} className="num">
                     Closing

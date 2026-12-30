@@ -24,7 +24,7 @@ const SCOPES: { kind: ScopeKind; label: string }[] = [
  * People appear here after they first sign in. Assignments are revoked, never deleted.
  */
 export default function RoleAssignmentsPage() {
-  useDocumentTitle('Role assignments');
+  useDocumentTitle('Role Assignments');
   const notify = useToast();
   const labels = useLabels();
   const data = useAsync(
@@ -62,7 +62,7 @@ export default function RoleAssignmentsPage() {
   return (
     <>
       <PageHeader
-        title="Role assignments"
+        title="Role Assignments"
         actions={
           <Button variant="primary" disabled={!data.data} onClick={() => setAdding(true)}>
             Assign a role
@@ -72,7 +72,7 @@ export default function RoleAssignmentsPage() {
         People are listed once they are added in Users or have signed in. The scope limits which documents they see.
       </PageHeader>
       <div className="toolbar">
-        <Checkbox label="Show revoked" checked={showRevoked} onChange={setShowRevoked} />
+        <Checkbox label="Show Revoked" checked={showRevoked} onChange={setShowRevoked} />
       </div>
       {data.loading && <Loading />}
       <ErrorAlert error={data.error ?? revoke.error} onRetry={data.error ? data.reload : undefined} />
@@ -117,7 +117,7 @@ export default function RoleAssignmentsPage() {
           </tbody>
         </Table>
       )}
-      <Modal open={adding} title="Assign a role" onClose={() => setAdding(false)} wide>
+      <Modal open={adding} title="Assign a Role" onClose={() => setAdding(false)} wide>
         {adding && data.data && (
           <AssignForm
             principals={data.data.principals.filter((p) => p.active).map((p) => ({ id: p.id, label: p.email ? `${p.displayName} (${p.email})` : p.displayName }))}

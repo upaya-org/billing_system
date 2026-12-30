@@ -17,7 +17,7 @@ import { ReportToolbar, type ReportFilter } from './ReportParts';
  * bank) account. The entries with a running balance are on the account's page.
  */
 export default function CashBookPage({ kind }: { kind: 'cash' | 'bank' }) {
-  const title = kind === 'cash' ? 'Cash book' : 'Bank book';
+  const title = kind === 'cash' ? 'Cash Book' : 'Bank Book';
   useDocumentTitle(title);
   const { scale } = useReference();
   const [query, setQuery] = useState<ReportFilter | null>(null);
@@ -43,17 +43,17 @@ export default function CashBookPage({ kind }: { kind: 'cash' | 'bank' }) {
           )
         }
       >
-        {query ? `${formatDate(query.from)} to ${formatDate(query.to)}` : 'Open an account for its entries with a running balance.'}
+        {query ? `${formatDate(query.from)} to ${formatDate(query.to)}` : 'Open a ledger for its entries with a running balance.'}
       </PageHeader>
       <ReportToolbar onRun={setQuery} busy={loading} />
       {loading && <Loading />}
       <ErrorAlert error={error} onRetry={reload} />
-      {data && !loading && data.items.length === 0 && <EmptyState>No {kind} accounts in the chart of accounts.</EmptyState>}
+      {data && !loading && data.items.length === 0 && <EmptyState>No {kind} ledgers in the General Ledger.</EmptyState>}
       {data && !loading && data.items.length > 0 && (
         <Table className="report">
           <thead>
             <tr>
-              <th scope="col">Account</th>
+              <th scope="col">Ledger</th>
               <th scope="col" className="num">
                 Opening
               </th>

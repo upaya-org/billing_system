@@ -10,16 +10,16 @@ import { Modal } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useReference } from '../reference/ReferenceProvider';
-import { AccountForm } from './AccountForm';
-import { GroupForm } from './GroupForm';
+import { LedgerForm } from './LedgerForm';
+import { AccountGroupForm } from './AccountGroupForm';
 import { descendantIds, flattenGroups } from './groupTree';
 import { EMPTY } from '../../lib/dates';
 
 type Editing = { kind: 'account'; account: Account | null } | { kind: 'group'; group: AccountGroup | null } | null;
 
 /** Chart of accounts: groups and accounts (PRD 3.5). Masters with postings are deactivated, never deleted. */
-export default function AccountsPage() {
-  useDocumentTitle('Chart of accounts');
+export default function LedgersPage() {
+  useDocumentTitle('General Ledger');
   const { accounts, groups, subLedgerTypeById } = useReference();
   const { can } = useAuth();
   const canManage = can(P.ChartManage);
@@ -45,15 +45,15 @@ export default function AccountsPage() {
   return (
     <>
       <PageHeader
-        title="Chart of accounts"
+        title="General Ledger"
         actions={
           canManage && (
             <>
               <Button onClick={() => setEditing({ kind: 'group', group: null })}>
-                New group
+                Create Account Group
               </Button>
               <Button variant="primary" onClick={() => setEditing({ kind: 'account', account: null })}>
-                New account
+                Create Ledger
               </Button>
             </>
           )
@@ -64,9 +64,9 @@ export default function AccountsPage() {
         <Field label="Search">
           <input type="search" value={search} placeholder="Code or name" onChange={(e) => setSearch(e.target.value)} />
         </Field>
-        <Field label="Group">
+        <Field label="Account Group">
           <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-            <option value="">All groups</option>
+            <option value="">All Account Groups</option>
             {tree.map(({ group, depth }) => (
               <option key={group.id} value={group.id}>
                 {'  '.repeat(depth)}
@@ -77,27 +77,27 @@ export default function AccountsPage() {
         </Field>
         <label className="checkbox">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-          <span>Show inactive</span>
+          <span>Show Inactive</span>
         </label>
         {canManage && groupId && (
           <Button size="sm" onClick={() => setEditing({ kind: 'group', group: groupById.get(groupId) ?? null })}>
-            Edit group
+            Edit Account Group
           </Button>
         )}
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState>No accounts match.</EmptyState>
+        <EmptyState>No ledgers match.</EmptyState>
       ) : (
         <Table>
-          <caption className="sr-only">Accounts</caption>
+          <caption className="sr-only">Ledgers</caption>
           <thead>
             <tr>
-              <th scope="col">Code</th>
+              <th scope="col">Ledger Code</th>
               <th scope="col">Name</th>
-              <th scope="col">Group</th>
-              <th scope="col">Nature</th>
-              <th scope="col">Sub-ledger type</th>
+              <th scope="col">Account Group</th>
+              <th scope="col">Account Type</th>
+              <th scope="col">Sub Ledger Type</th>
               <th scope="col">Flags</th>
               {canManage && (
                 <th scope="col">
@@ -139,18 +139,18 @@ export default function AccountsPage() {
 
       <Modal
         open={editing?.kind === 'account'}
-        title={editing?.kind === 'account' && editing.account ? `Edit ${editing.account.code}` : 'New account'}
+        title={editing?.kind === 'account' && editing.account ? `Edit ${editing.account.code}` : 'Create Ledger'}
         onClose={() => setEditing(null)}
         wide
       >
-        {editing?.kind === 'account' && <AccountForm account={editing.account} onDone={() => setEditing(null)} />}
+        {editing?.kind === 'account' && <LedgerForm account={editing.account} onDone={() => setEditing(null)} />}
       </Modal>
       <Modal
         open={editing?.kind === 'group'}
-        title={editing?.kind === 'group' && editing.group ? `Edit group ${editing.group.code}` : 'New group'}
+        title={editing?.kind === 'group' && editing.group ? `Edit account group ${editing.group.code}` : 'Create Account Group'}
         onClose={() => setEditing(null)}
       >
-        {editing?.kind === 'group' && <GroupForm group={editing.group} onDone={() => setEditing(null)} />}
+        {editing?.kind === 'group' && <AccountGroupForm group={editing.group} onDone={() => setEditing(null)} />}
       </Modal>
     </>
   );

@@ -32,7 +32,7 @@ The merge follows one rule: **other modules may reference the ledger and call it
 
 1. **Approval bypass.** The app can no longer insert or update `iam.approval_request` or `iam.approval_action` (permission denied). Bank accounts become Active only through `cfg.activate_bank_account`, with an approved request for that account. Approvers must hold the rule's approver role. Self-approval is refused.
 2. **`ALTER FUNCTION ... OWNER TO` failing for a non-superuser.** Ownership is handed over with a temporary `CREATE` grant on the schema, then revoked. All 18 files apply as a non-superuser.
-3. **SoD not enforced.** Deferred constraint triggers on role assignments, role permissions and role activation raise `BL072` at commit. Granting a role both "issue invoice" and "void" was refused in the test.
+3. **SoD not enforced.** (Dropped again in 0025 at the owner's request; the pair list and access review remain.) Deferred constraint triggers on role assignments, role permissions and role activation raise `BL072` at commit. Granting a role both "issue invoice" and "void" was refused in the test.
 4. **Fiscal year writable by the app.** Years and periods exist only in the ledger, and only its functions write them (permission denied for the app).
 5. **Missing contra, reversal-date and reason checks.** These are enforced by the ledger (`LD024`, `LD063`, `LD064`). Document corrections also need an active reason code that applies to them (`BL032`).
 6. **2-decimal amount domain against a 0-4 book scale.** The domain allows up to 4 decimals. The issue check uses the book's `money_scale`, and the ledger refuses lines with more decimals (`LD012`).

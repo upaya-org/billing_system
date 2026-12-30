@@ -13,7 +13,7 @@ import { ReportToolbar, type ReportFilter } from './ReportParts';
 
 /** Cash flow (FR-RE-6), direct method: money in and out of cash and bank accounts by voucher type. */
 export default function CashFlowPage() {
-  useDocumentTitle('Cash flow');
+  useDocumentTitle('Cash Flow');
   const { scale } = useReference();
   const [query, setQuery] = useState<ReportFilter | null>(null);
   const { data, error, loading, reload } = useAsync(useCallback((s: AbortSignal) => ledgerApi.cashFlow(query!, s), [query]), query !== null);
@@ -30,7 +30,7 @@ export default function CashFlowPage() {
   return (
     <>
       <PageHeader
-        title="Cash flow"
+        title="Cash Flow"
         actions={
           data && (
             <>
@@ -51,7 +51,7 @@ export default function CashFlowPage() {
           <Table className="report">
             <thead>
               <tr>
-                <th scope="col">Voucher type</th>
+                <th scope="col">Voucher Type</th>
                 <th scope="col" className="num">
                   In
                 </th>
@@ -65,7 +65,7 @@ export default function CashFlowPage() {
             </thead>
             <tbody>
               <tr className="row-subtotal">
-                <td colSpan={3}>Opening cash and bank</td>
+                <td colSpan={3}>Opening Cash and Bank</td>
                 <td className="num">{formatAmount(data.openingCash, scale)}</td>
               </tr>
               {data.lines.map((l) => (
@@ -80,7 +80,7 @@ export default function CashFlowPage() {
                 </tr>
               ))}
               <tr className="row-subtotal">
-                <td>Net change</td>
+                <td>Net Change</td>
                 <td className="num">{formatAmount(data.totalInflow, scale)}</td>
                 <td className="num">{formatAmount(data.totalOutflow, scale)}</td>
                 <td className="num">{formatAmount(data.netChange, scale)}</td>
@@ -88,7 +88,7 @@ export default function CashFlowPage() {
             </tbody>
             <tfoot>
               <tr className="row-total">
-                <td colSpan={3}>Closing cash and bank</td>
+                <td colSpan={3}>Closing Cash and Bank</td>
                 <td className="num">{formatAmount(data.closingCash, scale)}</td>
               </tr>
             </tfoot>

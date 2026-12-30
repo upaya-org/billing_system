@@ -1,7 +1,7 @@
 {
   "titles": {
-    "TAX_INVOICE": "TAX INVOICE",
-    "NON_TAX_INVOICE": "INVOICE",
+    "TAX_INVOICE": "Tax Invoice",
+    "NON_TAX_INVOICE": "Invoice",
     "CREDIT_NOTE": "CREDIT NOTE",
     "DEBIT_NOTE": "DEBIT NOTE",
     "JOURNAL": "JOURNAL VOUCHER",
@@ -14,15 +14,15 @@
     "DEBIT_NOTE": "Debit Note No."
   },
   "account": "Account",
-  "additionalInfo": "Additional Information",
+  "additionalInfo": "Additional Information if any",
   "amountExclVat": "Amount Excluding VAT",
-  "amountInWords": "Total Amount in Words",
+  "amountInWords": "Total Amount in words",
   "amount": "Amount",
   "approvedBy": "Approved by",
   "credit": "Credit",
   "dateOfInvoice": "Date of Invoice",
   "dateOfIssue": "Date of Issue",
-  "dateOfSupply": "Date of Supply",
+  "dateOfSupply": "Date of Delivery",
   "date": "Date",
   "debit": "Debit",
   "description": "Description of Goods or Services",
@@ -50,5 +50,13 @@
   "telephone": "Telephone",
   "total": "Total",
   "unitPrice": "Unit Price",
-  "voucherNo": "Voucher No."
+  "voucherNo": "Voucher No.",
+  "supplierTin": "Supplier's TIN",
+  "supplierName": "Supplier's Name",
+  "purchaserTin": "Purchaser's TIN",
+  "purchaserName": "Purchaser's Name",
+  "address": "Address",
+  "telephoneNo": "Telephone No",
+  "totalValueOfSupply": "Total Value of Supply",
+  "totalIncluding": "Total Amount including"
 }

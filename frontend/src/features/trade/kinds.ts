@@ -21,22 +21,22 @@ export interface KindInfo {
 
 export const KINDS: Record<TradeKind, KindInfo> = {
   'sales-invoices': {
-    kind: 'sales-invoices', type: 'SALES_INVOICE', title: 'Sales invoices', singular: 'Sales invoice', party: 'CUSTOMER', partyLabel: 'Customer',
+    kind: 'sales-invoices', type: 'SALES_INVOICE', title: 'Sales Invoices', singular: 'Sales Invoice', party: 'CUSTOMER', partyLabel: 'Customer Ledger',
     subtypes: ['Sales', 'Service', 'Cash', 'Credit'], original: null, note: 'credit-notes',
     view: P.SalesView, draft: P.SalesDraft, issue: P.SalesIssue,
   },
   'credit-notes': {
-    kind: 'credit-notes', type: 'CREDIT_NOTE', title: 'Credit notes', singular: 'Credit note', party: 'CUSTOMER', partyLabel: 'Customer',
+    kind: 'credit-notes', type: 'CREDIT_NOTE', title: 'Credit Notes', singular: 'Credit Note', party: 'CUSTOMER', partyLabel: 'Customer Ledger',
     subtypes: ['Return', 'Adjustment'], original: 'sales-invoices', note: null,
     view: P.SalesView, draft: P.SalesDraft, issue: P.SalesIssue,
   },
   'purchase-invoices': {
-    kind: 'purchase-invoices', type: 'PURCHASE_INVOICE', title: 'Purchase invoices', singular: 'Purchase invoice', party: 'VENDOR', partyLabel: 'Vendor',
+    kind: 'purchase-invoices', type: 'PURCHASE_INVOICE', title: 'Purchase Invoices', singular: 'Purchase Invoice', party: 'VENDOR', partyLabel: 'Vendor Ledger',
     subtypes: ['Purchase', 'Service'], original: null, note: 'debit-notes',
     view: P.PurchasesView, draft: P.PurchasesDraft, issue: P.PurchasesIssue,
   },
   'debit-notes': {
-    kind: 'debit-notes', type: 'DEBIT_NOTE', title: 'Debit notes', singular: 'Debit note', party: 'VENDOR', partyLabel: 'Vendor',
+    kind: 'debit-notes', type: 'DEBIT_NOTE', title: 'Debit Notes', singular: 'Debit Note', party: 'VENDOR', partyLabel: 'Vendor Ledger',
     subtypes: ['Return', 'Adjustment'], original: 'purchase-invoices', note: null,
     view: P.PurchasesView, draft: P.PurchasesDraft, issue: P.PurchasesIssue,
   },

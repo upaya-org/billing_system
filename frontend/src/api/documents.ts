@@ -216,4 +216,7 @@ export const tradeApi = {
   update: (kind: TradeKind, docId: Uuid, body: TradeDraftInput) => api.put<TradeDocument>(`${BASE}/${kind}/${id(docId)}`, { body }),
   change: (kind: TradeKind, docId: Uuid, action: 'submit' | 'withdraw' | 'discard' | 'issue', rowVersion: number, idempotencyKey: string) =>
     api.post<TradeDocument>(`${BASE}/${kind}/${id(docId)}/${action}`, { body: { rowVersion }, idempotencyKey }),
+  /** The issued document's print page (not for purchase invoices). */
+  print: (kind: TradeKind, docId: Uuid, lang: 'en' | 'si' | 'ta' = 'en') =>
+    api.get<{ html: string }>(`${BASE}/${kind}/${id(docId)}/print`, { query: { lang } }),
 };

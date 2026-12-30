@@ -44,3 +44,22 @@ table.totals tr.grand td { font-weight: 700; border-top: 2px solid #14213D; bord
 .signatures div { flex: 1; border-top: 1px solid #14213D; padding-top: 4px; text-align: center; font-size: 9pt; }
 
 footer.doc-foot { margin-top: 16px; border-top: 1px solid #E2E7EF; padding-top: 4px; font-size: 8pt; color: #5B6B82; display: flex; justify-content: space-between; }
+
+/* Sri Lanka invoices and notes (lk/invoice.html): the company's sample layout. Serif, black, every cell boxed. */
+@page invoice { size: A4; margin: 25mm 30mm; }
+body.sl-invoice { page: invoice; font: 11pt/1.35 Cambria, "Noto Serif", "Noto Serif Sinhala", "Noto Serif Tamil", Georgia, serif; color: #000; }
+.sl-invoice h1.title { margin: 0 0 16px; text-align: center; font-size: 15pt; letter-spacing: 0; text-transform: none; }
+.sl-invoice .copy-mark { text-align: center; margin-bottom: 8px; }
+.sl-invoice table { width: 100%; border-collapse: collapse; }
+/* Every cell boxed, as in the company's sample. */
+.sl-invoice table td, .sl-invoice table th { border: 1px solid #000; padding: 3px 6px; vertical-align: top; text-align: left; }
+.sl-invoice td.num, .sl-invoice th.num { text-align: right; }
+.sl-invoice table.head td { width: 50%; }
+.sl-invoice .addr { display: flex; gap: 4px; }
+.sl-invoice .addr b { white-space: pre-line; }
+.sl-invoice .lines-area { min-height: 75mm; margin-top: 24px; }
+.sl-invoice table.lines th { background: #F2F2F2; font-size: inherit; vertical-align: bottom; }
+.sl-invoice table.lines th:nth-child(2) { width: 40%; }
+.sl-invoice table.totals { margin: 0; }
+.sl-invoice table.totals td, .sl-invoice table.closing td { padding: 5px 6px; }
+.sl-invoice table.totals td:first-child, .sl-invoice table.closing td:first-child { width: 55%; font-weight: 700; }

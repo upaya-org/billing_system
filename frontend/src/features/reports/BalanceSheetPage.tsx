@@ -16,7 +16,7 @@ import { ReportToolbar, SectionRows, sectionCsv, type ReportFilter } from './Rep
  * earnings show as one equity line, so it balances before the year-end close.
  */
 export default function BalanceSheetPage() {
-  useDocumentTitle('Balance sheet');
+  useDocumentTitle('Balance Sheet');
   const { scale } = useReference();
   const [query, setQuery] = useState<ReportFilter | null>(null);
   const loader = useCallback(
@@ -24,7 +24,7 @@ export default function BalanceSheetPage() {
     [query],
   );
   const { data, error, loading, reload } = useAsync(loader, query !== null);
-  const unclosed = data ? { label: 'Profit and loss not yet closed', amount: data.equity.unclosedProfitAndLoss } : undefined;
+  const unclosed = data ? { label: 'Profit & Loss not yet closed', amount: data.equity.unclosedProfitAndLoss } : undefined;
 
   const exportCsv = () =>
     data &&
@@ -39,7 +39,7 @@ export default function BalanceSheetPage() {
   return (
     <>
       <PageHeader
-        title="Balance sheet"
+        title="Balance Sheet"
         actions={
           data && (
             <>
@@ -62,7 +62,7 @@ export default function BalanceSheetPage() {
           <Table className="report">
             <thead>
               <tr>
-                <th scope="col">Account</th>
+                <th scope="col">Ledger</th>
                 <th scope="col" className="num">
                   Amount
                 </th>
@@ -75,7 +75,7 @@ export default function BalanceSheetPage() {
             </tbody>
             <tfoot>
               <tr className="row-total">
-                <td>Total liabilities and equity</td>
+                <td>Total Liabilities and Equity</td>
                 <td className="num">{formatAmount(data.totalLiabilitiesAndEquity, scale)}</td>
               </tr>
             </tfoot>

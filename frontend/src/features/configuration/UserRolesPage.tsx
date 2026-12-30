@@ -11,7 +11,7 @@ import { MasterTable } from './MasterTable';
 import { screenOf } from './masterSpecs';
 
 /** Administration > Roles: the roles master, plus each role's permission set (replaced as a whole). */
-export default function RolesPage() {
+export default function UserRolesPage() {
   const [role, setRole] = useState<MasterRow | null>(null);
   return (
     <>
@@ -64,7 +64,6 @@ function PermissionForm({ roleId, catalogue, current, onSaved }: { roleId: strin
   };
   return (
     <form className="form" onSubmit={submit}>
-      <p className="muted small">Pairs that break separation of duties (such as raising and approving the same document) are refused when you save.</p>
       <div className="form">
         {[...byModule].map(([module, perms]) => (
           <fieldset key={module} className="checks">

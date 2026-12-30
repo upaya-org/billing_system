@@ -113,16 +113,17 @@ const STATUS: Record<string, { tone: BadgeTone; label?: string }> = {
   Active: { tone: 'good' },
   Inactive: { tone: 'neutral' },
   Open: { tone: 'info' },
-  SoftClosed: { tone: 'warn', label: 'Soft closed' },
+  SoftClosed: { tone: 'warn', label: 'Soft Closed' },
   Closed: { tone: 'neutral' },
   Draft: { tone: 'warn' },
-  Submitted: { tone: 'warn', label: 'Pending approval' },
-  Pending: { tone: 'warn', label: 'Pending approval' },
+  Submitted: { tone: 'warn', label: 'Pending' },
+  Pending: { tone: 'warn', label: 'Pending' },
   Approved: { tone: 'good' },
   Rejected: { tone: 'bad' },
   Issued: { tone: 'good' },
   Discarded: { tone: 'neutral' },
   Reversed: { tone: 'neutral' },
+  Voided: { tone: 'neutral', label: 'Cancelled' },
 };
 
 /** The words for a status, as every screen shows them (filters included). */

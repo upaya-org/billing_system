@@ -11,7 +11,7 @@ import { descendantIds, flattenGroups } from './groupTree';
 import { ModalActions } from '../../components/Modal';
 
 /** Create a group under a parent (nature is inherited), or rename, move within its nature, deactivate. */
-export function GroupForm({ group, onDone }: { group: AccountGroup | null; onDone: () => void }) {
+export function AccountGroupForm({ group, onDone }: { group: AccountGroup | null; onDone: () => void }) {
   const { groups, refresh } = useReference();
   const notify = useToast();
   const [code, setCode] = useState(group?.code ?? '');
@@ -63,9 +63,9 @@ export function GroupForm({ group, onDone }: { group: AccountGroup | null; onDon
       <Field label="Name" error={fe.name}>
         <input value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Parent group" error={fe.parentId} hint="The nature (Asset, Liability, …) comes from the parent.">
+      <Field label="Parent Account Group" error={fe.parentId} hint="The account type (Asset, Liability, …) comes from the parent.">
         <select value={parentId} required={!group || group.parentId !== null} disabled={Boolean(group?.isSystem)} onChange={(e) => setParentId(e.target.value)}>
-          <option value="">{group && group.parentId === null ? 'None (root)' : 'Select a parent'}</option>
+          <option value="">{group && group.parentId === null ? 'None (root)' : 'Select a parent account group'}</option>
           {parents.map(({ group: g, depth }) => (
             <option key={g.id} value={g.id}>
               {'  '.repeat(depth)}

@@ -13,26 +13,26 @@ import { displayValue, FieldControl, toApiValue, toFormValue, useRefOptions, typ
 import type { MasterField } from './masterSpecs';
 
 const FIELDS: MasterField[] = [
-  { key: 'name', label: 'Legal name', kind: 'text', required: true, maxLength: 200 },
-  { key: 'registrationNo', label: 'Registration number', kind: 'text', maxLength: 50 },
-  { key: 'taxRegistrationNo', label: 'Tax registration number', kind: 'text', required: true, maxLength: 50 },
-  { key: 'exciseNo', label: 'Excise number', kind: 'text', maxLength: 50 },
+  { key: 'name', label: 'Legal Name', kind: 'text', required: true, maxLength: 200 },
+  { key: 'registrationNo', label: 'Registration Number', kind: 'text', maxLength: 50 },
+  { key: 'taxRegistrationNo', label: 'Tax Registration Number', kind: 'text', required: true, maxLength: 50 },
+  { key: 'exciseNo', label: 'Excise Number', kind: 'text', maxLength: 50 },
   { key: 'address', label: 'Address', kind: 'textarea', required: true },
   { key: 'phone', label: 'Mobile', kind: 'text', maxLength: 30 },
   { key: 'landline', label: 'Landline', kind: 'text', maxLength: 30 },
   { key: 'email', label: 'Email', kind: 'text', maxLength: 200 },
-  { key: 'billPrefix', label: 'Bill number prefix', kind: 'text', required: true, maxLength: 40 },
+  { key: 'billPrefix', label: 'Bill Number Prefix', kind: 'text', required: true, maxLength: 40 },
   { key: 'country', label: 'Country', kind: 'text', required: true, maxLength: 2, hint: 'Two letters, such as LK or NP.' },
-  { key: 'baseCurrency', label: 'Base currency', kind: 'text', required: true, maxLength: 3, hint: 'Three letters, such as LKR.' },
-  { key: 'timezone', label: 'Time zone', kind: 'text', required: true, maxLength: 60, hint: 'Such as Asia/Colombo.' },
+  { key: 'baseCurrency', label: 'Base Currency', kind: 'text', required: true, maxLength: 3, hint: 'Three letters, such as LKR.' },
+  { key: 'timezone', label: 'Time Zone', kind: 'text', required: true, maxLength: 60, hint: 'Such as Asia/Colombo.' },
   { key: 'calendar', label: 'Calendar', kind: 'enum', options: ['GREGORIAN', 'BIKRAM_SAMBAT'] },
-  { key: 'qtyDecimals', label: 'Quantity decimals', kind: 'int' },
-  { key: 'rateDecimals', label: 'Rate decimals', kind: 'int' },
-  { key: 'openingDays', label: 'Opening days', kind: 'int', hint: 'Days of the week as a bit mask (127: every day).' },
+  { key: 'qtyDecimals', label: 'Quantity Decimals', kind: 'int' },
+  { key: 'rateDecimals', label: 'Rate Decimals', kind: 'int' },
+  { key: 'openingDays', label: 'Opening Days', kind: 'int', hint: 'Days of the week as a bit mask (127: every day).' },
   { key: 'multiBranch', label: 'More than one branch', kind: 'bool' },
   { key: 'branchWiseCustomer', label: 'Customers per branch', kind: 'bool' },
   { key: 'businessWiseCustomer', label: 'Customers per business', kind: 'bool' },
-  { key: 'ledgerSubLedgers', label: 'Sub-ledgers on ledger accounts', kind: 'bool' },
+  { key: 'ledgerSubLedgers', label: 'Sub ledgers on ledgers', kind: 'bool' },
 ];
 
 /** Setup > Company: the one company profile (GET/PUT /v1/configuration/company). */
@@ -100,7 +100,7 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
       ) : (
         <form className="form" onSubmit={submit}>
           <Card>
-            <div className="grid-2">
+            <div className="form-grid">
               {FIELDS.map((f) => (
                 <FieldControl
                   key={f.key}

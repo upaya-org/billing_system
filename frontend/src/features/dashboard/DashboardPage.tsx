@@ -12,6 +12,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { formatDate, todayIso } from '../../lib/dates';
 import { formatAmount, formatBalance } from '../../lib/money';
+import { ledgerRoleLabel } from '../../lib/ledgerRoles';
 import { useReference } from '../reference/ReferenceProvider';
 import { count } from '../../lib/text';
 
@@ -41,7 +42,7 @@ export default function DashboardPage() {
         actions={
           can(P.DocJournalsDraft) && (
             <ButtonLink variant="accent" to="/journals/new">
-              New journal voucher
+              Create Journal Voucher
             </ButtonLink>
           )
         }
@@ -54,7 +55,7 @@ export default function DashboardPage() {
       {canReports && (
         <div className="toolbar">
           <Field label="Branch">
-            <BranchSelect value={branchId} onChange={setBranchId} placeholder="All branches" />
+            <BranchSelect value={branchId} onChange={setBranchId} placeholder="All Branches" />
           </Field>
         </div>
       )}
@@ -62,7 +63,7 @@ export default function DashboardPage() {
       <ErrorAlert error={summary.error} onRetry={summary.reload} />
       {d && d.unmappedRoles.length > 0 && can(P.ChartView) && (
         <Alert tone="info">
-          Some figures show zero because no account is mapped to {d.unmappedRoles.join(', ')}. <Link to="/account-roles">Map account roles</Link>.
+          Some figures show zero because no ledger is mapped to {d.unmappedRoles.map(ledgerRoleLabel).join(', ')}. <Link to="/account-roles">Map ledger roles</Link>.
         </Alert>
       )}
       {d && (
@@ -70,13 +71,13 @@ export default function DashboardPage() {
           <StatTile label="Cash" value={formatAmount(d.cash, scale)} meta={count(d.cashAccounts.filter((a) => a.kind === 'Cash').length, 'cash account')} />
           <StatTile label="Bank" value={formatAmount(d.bank, scale)} meta={count(d.cashAccounts.filter((a) => a.kind === 'Bank').length, 'bank account')} />
           <StatTile label="Receivables" value={formatAmount(d.receivables, scale)} meta="Owed by customers" />
-          <StatTile label="Payables" value={formatAmount(d.payables, scale)} meta="Owed to suppliers" />
-          <StatTile label="Revenue this year" value={formatAmount(d.revenueYearToDate, scale)} meta={`Expenses ${formatAmount(d.expensesYearToDate, scale)}`} />
-          <StatTile label="Profit this year" value={formatAmount(d.profitYearToDate, scale)} meta={d.fiscalYear ? `Since ${formatDate(d.fiscalYear.startDate)}` : 'No fiscal year covers today'} />
-          <StatTile label="Tax due" value={formatAmount(d.tax.netDue, scale)} meta="Payable less recoverable" />
+          <StatTile label="Payables" value={formatAmount(d.payables, scale)} meta="Owed to vendors" />
+          <StatTile label="Revenue This Year" value={formatAmount(d.revenueYearToDate, scale)} meta={`Expenses ${formatAmount(d.expensesYearToDate, scale)}`} />
+          <StatTile label="Profit This Year" value={formatAmount(d.profitYearToDate, scale)} meta={d.fiscalYear ? `Since ${formatDate(d.fiscalYear.startDate)}` : 'No fiscal year covers today'} />
+          <StatTile label="Tax Due" value={formatAmount(d.tax.netDue, scale)} meta="Payable less recoverable" />
           {canPeriods && (
             <StatTile
-              label="Current period"
+              label="Current Period"
               value={current && <StatusBadge status={current.state} />}
               meta={current && `${formatDate(current.startDate)} to ${formatDate(current.endDate)}`}
             >
@@ -92,11 +93,11 @@ export default function DashboardPage() {
       )}
 
       {d && d.cashAccounts.length > 0 && (
-        <Card title="Cash and bank accounts">
+        <Card title="Cash and Bank Accounts">
           <Table>
             <thead>
               <tr>
-                <th scope="col">Account</th>
+                <th scope="col">Ledger</th>
                 <th scope="col">Kind</th>
                 <th scope="col" className="num">
                   Balance
@@ -123,13 +124,13 @@ export default function DashboardPage() {
       {!canReports && (
         <Alert tone="info">Balances need the {P.ReportsView} permission. Ask an administrator if you should see them.</Alert>
       )}
-      <Card title="Quick actions">
+      <Card title="Quick Actions">
         <div className="actions">
           {can(P.ApprovalsDecide) && <ButtonLink to="/approvals">Approvals</ButtonLink>}
-          {can(P.DocJournalsView) && <ButtonLink to="/journals/drafts">Journal drafts</ButtonLink>}
-          {canReports && <ButtonLink to="/reports/profit-and-loss">Profit and loss</ButtonLink>}
-          {canReports && <ButtonLink to="/reports/balance-sheet">Balance sheet</ButtonLink>}
-          {canPeriods && <ButtonLink to="/periods">Periods and close</ButtonLink>}
+          {can(P.DocJournalsView) && <ButtonLink to="/journals/drafts">Journal Drafts</ButtonLink>}
+          {canReports && <ButtonLink to="/reports/profit-and-loss">Profit &amp; Loss</ButtonLink>}
+          {canReports && <ButtonLink to="/reports/balance-sheet">Balance Sheet</ButtonLink>}
+          {canPeriods && <ButtonLink to="/periods">Periods and Close</ButtonLink>}
         </div>
       </Card>
     </>

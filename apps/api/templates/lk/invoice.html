@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!--
+  Sri Lanka Tax Invoice, Invoice (non-tax), Credit Note and Debit Note. One layout for all four, copied
+  from the company's sample templates (26JUNADET00001, 26JUNADEN00002, 26JUNADEC00001, 26JUNADED00003),
+  which follow Gazette 2481/22 (docs/srilanka_mandate.md). Only the title and the number label change,
+  from lk/<lang>.json titles and numberLabels. Data contract: templates/README.md.
+-->
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <title>{{doc.title}} {{doc.number}}</title>
+  <link rel="stylesheet" href="print.css">
+</head>
+<body class="sl-invoice">
+  <h1 class="title">{{doc.title}}</h1>
+  {{#doc.copyLabel}}<div class="copy-mark">{{doc.copyLabel}}</div>{{/doc.copyLabel}}
+
+  <table class="head">
+    <tr>
+      <td>{{t.dateOfInvoice}}: <b>{{doc.date}}</b></td>
+      <td>{{doc.numberLabel}}: <b>{{doc.number}}</b></td>
+    </tr>
+    <tr>
+      <td>
+        <div>{{t.supplierTin}}: <b>{{supplier.taxId}}</b></div>
+        <div>{{t.supplierName}}: <b>{{supplier.name}}</b></div>
+        <div class="addr"><span>{{t.address}}:</span><b>{{supplier.address}}</b></div>
+        <div>{{t.telephoneNo}}: <b>{{supplier.phone}}</b></div>
+      </td>
+      <td>
+        <div>{{t.purchaserTin}}: <b>{{purchaser.taxId}}</b></div>
+        <div>{{t.purchaserName}}: <b>{{purchaser.name}}</b></div>
+        <div class="addr"><span>{{t.address}}:</span><b>{{purchaser.address}}</b></div>
+        <div>{{t.telephoneNo}}: <b>{{purchaser.phone}}</b></div>
+      </td>
+    </tr>
+    <tr>
+      <td>{{t.dateOfSupply}}: <b>{{doc.dateOfSupply}}</b></td>
+      <td>{{t.placeOfSupply}}: <b>{{doc.placeOfSupply}}</b></td>
+    </tr>
+    <tr>
+      <td colspan="2">
+        {{t.additionalInfo}}: <b>{{doc.additionalInfo}}</b>
+        {{#original}}
+        <div>
+          {{#original.vendor}}{{t.suppliersInvoiceNo}}{{/original.vendor}}{{^original.vendor}}{{t.originalNumber}}{{/original.vendor}}: <b>{{original.number}}</b>
+          &nbsp;&nbsp;{{#original.vendor}}{{t.suppliersInvoiceDate}}{{/original.vendor}}{{^original.vendor}}{{t.originalDate}}{{/original.vendor}}: <b>{{original.date}}</b>
+          {{#doc.reason}}&nbsp;&nbsp;{{t.reason}}: <b>{{doc.reason}}</b>{{/doc.reason}}
+        </div>
+        {{/original}}
+      </td>
+    </tr>
+  </table>
+
+  <div class="lines-area">
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>{{t.reference}}</th>
+          <th>{{t.description}}</th>
+          <th class="num">{{t.quantity}}</th>
+          <th class="num">{{t.unitPrice}}</th>
+          <th class="num">{{t.amountExclVat}} ({{doc.currency}})</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#lines}}
+        <tr>
+          <td>{{reference}}</td>
+          <td>{{description}}</td>
+          <td class="num">{{quantity}}</td>
+          <td class="num">{{unitPrice}}</td>
+          <td class="num">{{amount}}</td>
+        </tr>
+        {{/lines}}
+      </tbody>
+    </table>
+  </div>
+
+  <table class="totals">
+    <tr><td>{{t.totalValueOfSupply}}:</td><td class="num">{{doc.netTotal}}</td></tr>
+    {{#taxes}}
+    <tr><td>{{label}} {{t.amount}} ({{t.totalValueOfSupply}} @ {{rate}}%)</td><td class="num">{{amount}}</td></tr>
+    <tr{{^last}} class="sub"{{/last}}><td>{{t.totalIncluding}} {{label}}:</td><td class="num">{{runningTotal}}</td></tr>
+    {{/taxes}}
+  </table>
+
+  <table class="closing">
+    <tr><td>{{t.amountInWords}}:</td><td>{{doc.amountInWords}}</td></tr>
+    <tr><td>{{t.paymentMode}}:</td><td>{{doc.paymentModes}}</td></tr>
+  </table>
+
+  {{#doc.footerText}}<div class="note">{{doc.footerText}}</div>{{/doc.footerText}}
+</body>
+</html>

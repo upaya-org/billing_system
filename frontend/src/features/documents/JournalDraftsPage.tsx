@@ -15,7 +15,7 @@ import { useLabels, useReference } from '../reference/ReferenceProvider';
 
 /** Journal documents in the caller's data scope, newest change first (GET /v1/documents/journals). */
 export default function JournalDraftsPage() {
-  useDocumentTitle('Journal drafts');
+  useDocumentTitle('Journal Drafts');
   const { can } = useAuth();
   const { scale } = useReference();
   const labels = useLabels();
@@ -31,11 +31,11 @@ export default function JournalDraftsPage() {
   return (
     <>
       <PageHeader
-        title="Journal drafts"
+        title="Journal Drafts"
         actions={
           can(P.DocJournalsDraft) && (
             <ButtonLink variant="primary" to="/journals/new">
-              New journal voucher
+              Create Journal Voucher
             </ButtonLink>
           )
         }
@@ -53,7 +53,7 @@ export default function JournalDraftsPage() {
             ))}
           </select>
         </Field>
-        <Checkbox label="Only mine" checked={mine} onChange={setMine} />
+        <Checkbox label="Only Mine" checked={mine} onChange={setMine} />
       </div>
 
       <ErrorAlert error={list.error} onRetry={list.reload} />
@@ -61,15 +61,15 @@ export default function JournalDraftsPage() {
         <Table>
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Journal</th>
+              <th scope="col">Document Date</th>
+              <th scope="col">Document Number</th>
               <th scope="col">Branch</th>
               <th scope="col">Narration</th>
               <th scope="col" className="num">
-                Total
+                Amount
               </th>
               <th scope="col">Status</th>
-              <th scope="col">Last change</th>
+              <th scope="col">Last Change</th>
             </tr>
           </thead>
           <tbody>
@@ -78,7 +78,7 @@ export default function JournalDraftsPage() {
                 <td>{formatDate(d.documentDate)}</td>
                 <td>
                   <Link to={`/journals/drafts/${d.id}`} className={d.number ? 'id' : undefined}>
-                    {d.number ?? (d.type === 'CONTRA' ? 'Contra draft' : 'Journal draft')}
+                    {d.number ?? (d.type === 'CONTRA' ? 'Contra Entry Draft' : 'Journal Draft')}
                   </Link>
                 </td>
                 <td>{labels.branch(d.branchId)}</td>
@@ -94,7 +94,7 @@ export default function JournalDraftsPage() {
         </Table>
       )}
       {!list.loading && !list.error && list.items.length === 0 && (
-        <EmptyState action={can(P.DocJournalsDraft) && <ButtonLink to="/journals/new">New journal voucher</ButtonLink>}>
+        <EmptyState action={can(P.DocJournalsDraft) && <ButtonLink to="/journals/new">Create Journal Voucher</ButtonLink>}>
           No journals match these filters.
         </EmptyState>
       )}

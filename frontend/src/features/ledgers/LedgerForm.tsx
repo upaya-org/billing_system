@@ -41,7 +41,7 @@ const fromAccount = (a: Account | null): FormState => ({
 });
 
 /** Create or edit an account. Edits send only changed fields plus rowVersion (optimistic locking). */
-export function AccountForm({ account, onDone }: { account: Account | null; onDone: () => void }) {
+export function LedgerForm({ account, onDone }: { account: Account | null; onDone: () => void }) {
   const { groups, subLedgerTypes, refresh } = useReference();
   const notify = useToast();
   const [form, setForm] = useState<FormState>(() => fromAccount(account));
@@ -81,15 +81,15 @@ export function AccountForm({ account, onDone }: { account: Account | null; onDo
   return (
     <form className="form" onSubmit={submit}>
       <div className="grid-2">
-        <Field label="Code" error={fe.code} hint="1 to 20 characters, no spaces">
+        <Field label="Ledger Code" error={fe.code} hint="1 to 20 characters, no spaces">
           <input value={form.code} maxLength={20} pattern="\S+" required onChange={(e) => set('code', e.target.value)} />
         </Field>
         <Field label="Name" error={fe.name}>
           <input value={form.name} maxLength={200} required onChange={(e) => set('name', e.target.value)} />
         </Field>
-        <Field label="Group" error={fe.groupId} hint={locked ? 'Posted accounts can move only within the same nature.' : undefined}>
+        <Field label="Account Group" error={fe.groupId} hint={locked ? 'Posted ledgers can move only within the same account type.' : undefined}>
           <select value={form.groupId} required onChange={(e) => set('groupId', e.target.value)}>
-            <option value="">Select a group</option>
+            <option value="">Select an account group</option>
             {tree.map(({ group, depth }) => (
               <option key={group.id} value={group.id}>
                 {'  '.repeat(depth)}
@@ -98,7 +98,7 @@ export function AccountForm({ account, onDone }: { account: Account | null; onDo
             ))}
           </select>
         </Field>
-        <Field label="Sub-ledger type" error={fe.subLedgerTypeId} hint={locked ? 'Locked after the first posting.' : 'Postings then need a sub-ledger of this type.'}>
+        <Field label="Sub Ledger Type" error={fe.subLedgerTypeId} hint={locked ? 'Locked after the first posting.' : 'Postings then need a sub ledger of this type.'}>
           <select value={form.subLedgerTypeId} disabled={locked} onChange={(e) => set('subLedgerTypeId', e.target.value)}>
             <option value="">None</option>
             {subLedgerTypes.map((t) => (
@@ -111,15 +111,15 @@ export function AccountForm({ account, onDone }: { account: Account | null; onDo
       </div>
       <fieldset className="checks">
         <legend>Behaviour</legend>
-        <Checkbox label="Control account" checked={form.isControl} onChange={(v) => set('isControl', v)} />
-        <Checkbox label="Cash account" checked={form.isCash} onChange={(v) => set('isCash', v)} />
-        <Checkbox label="Bank account" checked={form.isBank} onChange={(v) => set('isBank', v)} />
-        <Checkbox label="Contra account" checked={form.isContra} onChange={(v) => set('isContra', v)} />
-        <Checkbox label="Manual journals allowed" checked={effectiveManual} onChange={(v) => set('manualPostingAllowed', v)} />
-        <Checkbox label="Balance may go negative" checked={effectiveNegative} onChange={(v) => set('allowNegative', v)} />
+        <Checkbox label="Control Account" checked={form.isControl} onChange={(v) => set('isControl', v)} />
+        <Checkbox label="Cash Account" checked={form.isCash} onChange={(v) => set('isCash', v)} />
+        <Checkbox label="Bank Account" checked={form.isBank} onChange={(v) => set('isBank', v)} />
+        <Checkbox label="Contra Account" checked={form.isContra} onChange={(v) => set('isContra', v)} />
+        <Checkbox label="Manual Journals Allowed" checked={effectiveManual} onChange={(v) => set('manualPostingAllowed', v)} />
+        <Checkbox label="Balance May Go Negative" checked={effectiveNegative} onChange={(v) => set('allowNegative', v)} />
         {account && <Checkbox label="Active" checked={form.active} disabled={account.isSystem && account.active} onChange={(v) => set('active', v)} />}
       </fieldset>
-      {cashAndBank && <Alert tone="error">An account is cash or bank, not both.</Alert>}
+      {cashAndBank && <Alert tone="error">A ledger is cash or bank, not both.</Alert>}
       <ErrorAlert error={save.error} />
       <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending || cashAndBank}>

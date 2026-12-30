@@ -50,5 +50,13 @@
   "telephone": "தொலைபேசி",
   "total": "மொத்தம்",
   "unitPrice": "அலகு விலை",
-  "voucherNo": "வவுச்சர் இலக்கம்"
+  "voucherNo": "வவுச்சர் இலக்கம்",
+  "supplierTin": "வழங்குநரின் TIN",
+  "supplierName": "வழங்குநரின் பெயர்",
+  "purchaserTin": "கொள்வனவாளரின் TIN",
+  "purchaserName": "கொள்வனவாளரின் பெயர்",
+  "address": "முகவரி",
+  "telephoneNo": "தொலைபேசி இலக்கம்",
+  "totalValueOfSupply": "வழங்கலின் மொத்தப் பெறுமதி",
+  "totalIncluding": "உள்ளடங்கிய மொத்தத் தொகை"
 }

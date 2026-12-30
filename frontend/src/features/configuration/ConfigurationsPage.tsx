@@ -7,7 +7,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { MASTER_GROUPS, screenOf } from './masterSpecs';
 
 /** Setup > Masters: every configuration master, grouped as in docs/menu-structure.md. */
-export default function ConfigurationPage() {
+export default function ConfigurationsPage() {
   useDocumentTitle('Masters');
   const { can } = useAuth();
   return (

@@ -12,6 +12,7 @@ import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
 import { useAsync } from '../../hooks/useAsync';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { voucherTypeLabel } from '../../lib/voucherTypes';
 import { useMutation } from '../../hooks/useMutation';
 import { EMPTY, isIsoDate, todayIso } from '../../lib/dates';
 import { useLabels } from '../reference/ReferenceProvider';
@@ -49,7 +50,7 @@ export function restartError(pattern: string, cycle: RestartCycle): string | und
 
 /** Gap-free number series per voucher type, branch and fiscal year (PRD 3.8). */
 export default function NumberSeriesPage() {
-  useDocumentTitle('Numbering series');
+  useDocumentTitle('Numbering Series');
   const { can } = useAuth();
   const labels = useLabels();
   const series = useAsync(useCallback((s: AbortSignal) => ledgerApi.listNumberSeries(s), []));
@@ -67,11 +68,11 @@ export default function NumberSeriesPage() {
   return (
     <>
       <PageHeader
-        title="Numbering series"
+        title="Numbering Series"
         actions={
           canManage && (
             <Button variant="primary" onClick={() => setEditing('new')}>
-              New series
+              Create Series
             </Button>
           )
         }
@@ -85,9 +86,9 @@ export default function NumberSeriesPage() {
         <Table>
           <thead>
             <tr>
-              <th scope="col">Voucher type</th>
+              <th scope="col">Voucher Type</th>
               <th scope="col">Branch</th>
-              <th scope="col">Fiscal year</th>
+              <th scope="col">Fiscal Year</th>
               <th scope="col">Name</th>
               <th scope="col">Pattern</th>
               <th scope="col">Restart</th>
@@ -100,7 +101,7 @@ export default function NumberSeriesPage() {
           <tbody>
             {sorted.map((s) => (
               <tr key={s.id} className={s.active ? undefined : 'row-inactive'}>
-                <td>{s.voucherType}</td>
+                <td>{voucherTypeLabel(s.voucherType)}</td>
                 <td>{labels.branch(s.branchId)}</td>
                 <td>{s.fiscalYearId ? yearCode.get(s.fiscalYearId) ?? EMPTY : 'All years'}</td>
                 <td>{s.name}</td>
@@ -128,7 +129,7 @@ export default function NumberSeriesPage() {
         </Table>
       )}
 
-      <Modal open={editing !== null} title={editing === 'new' ? 'New number series' : `Edit ${editing?.name ?? ''}`} onClose={() => setEditing(null)} wide>
+      <Modal open={editing !== null} title={editing === 'new' ? 'Create Number Series' : `Edit ${editing?.name ?? ''}`} onClose={() => setEditing(null)} wide>
         {editing === 'new' && (
           <CreateSeriesForm
             years={years.data ?? []}
@@ -188,11 +189,11 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
   return (
     <form className="form" onSubmit={submit}>
       <div className="grid-2">
-        <Field label="Voucher type" error={fe.voucherType}>
+        <Field label="Voucher Type" error={fe.voucherType}>
           <select value={form.voucherType} onChange={(e) => set('voucherType', e.target.value)}>
             {VOUCHER_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {voucherTypeLabel(t)}
               </option>
             ))}
           </select>

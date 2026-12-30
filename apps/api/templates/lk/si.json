@@ -50,5 +50,13 @@
   "telephone": "දුරකථන",
   "total": "එකතුව",
   "unitPrice": "ඒකක මිල",
-  "voucherNo": "වවුචර් අංකය"
+  "voucherNo": "වවුචර් අංකය",
+  "supplierTin": "සැපයුම්කරුගේ TIN",
+  "supplierName": "සැපයුම්කරුගේ නම",
+  "purchaserTin": "මිලදී ගන්නාගේ TIN",
+  "purchaserName": "මිලදී ගන්නාගේ නම",
+  "address": "ලිපිනය",
+  "telephoneNo": "දුරකථන අංකය",
+  "totalValueOfSupply": "සැපයුමේ මුළු වටිනාකම",
+  "totalIncluding": "ඇතුළත් මුළු මුදල"
 }

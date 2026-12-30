@@ -97,3 +97,6 @@ export const ListTrade = z.strictObject({
   q: z.string().trim().min(1).max(100).optional(),
   ...PageQuery,
 });
+
+/** ?lang= on a print: the printed labels' language (templates/lk/<lang>.json). */
+export const PrintQuery = z.object({ lang: z.enum(['en', 'si', 'ta']).default('en') });

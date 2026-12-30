@@ -64,7 +64,7 @@ export class AccessService {
     return this.database.tx(ctx, async (trx) => ({ roleId, permissionIds: await this.permissionIdsOf(trx, roleId) }));
   }
 
-  /** Replaces the role's permission set. Separation-of-duties pairs are checked at commit (iam.sod_check). */
+  /** Replaces the role's permission set. Separation of duties is not enforced (0025): any set is accepted. */
   async setRolePermissions(trx: Tx, ctx: RequestContext, roleId: string, input: z.infer<typeof SetRolePermissions>) {
     const role = await sql`SELECT id FROM iam.role WHERE id = ${roleId}::uuid FOR UPDATE`.execute(trx);
     if (role.rows.length === 0) throw notFound('role');

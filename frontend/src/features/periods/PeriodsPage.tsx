@@ -21,7 +21,7 @@ import { count } from '../../lib/text';
 
 /** Fiscal years and monthly periods; soft close, hard close and reopen (FR-PC-0..3). */
 export default function PeriodsPage() {
-  useDocumentTitle('Periods and close');
+  useDocumentTitle('Periods and Close');
   const { can } = useAuth();
   const years = useAsync(useCallback((s: AbortSignal) => ledgerApi.listFiscalYears(s), []));
   const [yearId, setYearId] = useState('');
@@ -47,11 +47,11 @@ export default function PeriodsPage() {
   return (
     <>
       <PageHeader
-        title="Periods and close"
+        title="Periods and Close"
         actions={
           can(P.FiscalYearsManage) && (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              New fiscal year
+              Create Fiscal Year
             </Button>
           )
         }
@@ -65,7 +65,7 @@ export default function PeriodsPage() {
 
       {years.data && years.data.length > 0 && (
         <div className="toolbar">
-          <Field label="Fiscal year">
+          <Field label="Fiscal Year">
             <select value={yearId} onChange={(e) => setYearId(e.target.value)}>
               {years.data.map((y) => (
                 <option key={y.id} value={y.id}>
@@ -74,8 +74,8 @@ export default function PeriodsPage() {
               ))}
             </select>
           </Field>
-          {can(P.YearEndClose) && yearId && <Button onClick={() => setClosingYear(true)}>Close the year</Button>}
-          {can(P.OpeningBalancesPost) && <ButtonLink to="/periods/opening-balances">Opening balances</ButtonLink>}
+          {can(P.YearEndClose) && yearId && <Button onClick={() => setClosingYear(true)}>Close FY</Button>}
+          {can(P.OpeningBalancesPost) && <ButtonLink to="/periods/opening-balances">Opening Balances</ButtonLink>}
         </div>
       )}
 
@@ -89,7 +89,7 @@ export default function PeriodsPage() {
               <th scope="col">From</th>
               <th scope="col">To</th>
               <th scope="col">State</th>
-              <th scope="col">Last change</th>
+              <th scope="col">Last Change</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
               </th>
@@ -123,7 +123,7 @@ export default function PeriodsPage() {
         </Table>
       )}
 
-      <Modal open={creating} title="New fiscal year" onClose={() => setCreating(false)}>
+      <Modal open={creating} title="Create Fiscal Year" onClose={() => setCreating(false)}>
         <CreateYearForm
           onCreated={(id) => {
             setCreating(false);
@@ -135,7 +135,7 @@ export default function PeriodsPage() {
       <Modal open={change !== null} title={change ? `${change.transition.label}: period ${change.period.periodNo}` : ''} onClose={() => setChange(null)}>
         {change && <ChangeStateForm period={change.period} transition={change.transition} onDone={onStateChanged} />}
       </Modal>
-      <Modal open={closingYear} title="Close the fiscal year" onClose={() => setClosingYear(false)}>
+      <Modal open={closingYear} title="Close FY" onClose={() => setClosingYear(false)}>
         {closingYear && <CloseYearForm fiscalYearId={yearId} />}
       </Modal>
       <Modal open={historyOf !== null} title={historyOf ? `History: period ${historyOf.periodNo}` : ''} onClose={() => setHistoryOf(null)}>
@@ -190,7 +190,7 @@ function CloseYearForm({ fiscalYearId }: { fiscalYearId: string }) {
       <ErrorAlert error={close.error} />
       <ModalActions>
         <Button variant="danger" disabled={close.pending} onClick={() => void run()}>
-          {close.pending ? 'Closing…' : 'Close the year'}
+          {close.pending ? 'Closing…' : 'Close FY'}
         </Button>
       </ModalActions>
     </>
@@ -240,10 +240,10 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
         <input value={form.code} maxLength={20} pattern="\S+" required onChange={(e) => setForm({ ...form, code: e.target.value })} />
       </Field>
       <div className="grid-2">
-        <Field label="Start date">
+        <Field label="Start Date">
           <input type="date" value={form.startDate} required onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </Field>
-        <Field label="End date" error={form.startDate && form.endDate && !datesOk ? 'End date must be after the start date' : undefined}>
+        <Field label="End Date" error={form.startDate && form.endDate && !datesOk ? 'End date must be after the start date' : undefined}>
           <input type="date" value={form.endDate} required onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         </Field>
       </div>
@@ -256,7 +256,7 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
           <Table>
             <thead>
               <tr>
-                <th scope="col">#</th>
+                <th scope="col">SN</th>
                 <th scope="col">Start</th>
                 <th scope="col">End</th>
               </tr>
@@ -324,7 +324,7 @@ function ChangeStateForm({ period, transition, onDone }: { period: Period; trans
         <strong>{transition.to}</strong>.
       </p>
       {transition.to === 'Closed' && <Alert tone="warning">A Closed period accepts no postings. Every earlier period must already be Closed.</Alert>}
-      <Field label={transition.needsReason ? 'Reason (required)' : 'Reason (optional)'}>
+      <Field label={transition.needsReason ? 'Reason (Required)' : 'Reason (Optional)'}>
         <textarea value={reason} maxLength={500} required={transition.needsReason} rows={3} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={change.error} />

@@ -29,14 +29,14 @@ export function ReportToolbar({ asOf, onRun, busy, children }: { asOf?: boolean;
           <input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
         </Field>
       )}
-      <Field label={asOf ? 'As of' : 'To'} error={valid ? undefined : asOf ? 'Pick a date' : 'Pick a valid range'}>
+      <Field label={asOf ? 'As Of' : 'To'} error={valid ? undefined : asOf ? 'Pick a date' : 'Pick a valid range'}>
         <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
       </Field>
       <Field label="Branch">
-        <BranchSelect value={f.branchId ?? ''} onChange={(v) => setF({ ...f, branchId: v })} placeholder="All branches" />
+        <BranchSelect value={f.branchId ?? ''} onChange={(v) => setF({ ...f, branchId: v })} placeholder="All Branches" />
       </Field>
       <Field label="Segment">
-        <SegmentSelect value={f.segmentId ?? ''} onChange={(v) => setF({ ...f, segmentId: v })} placeholder="All segments" />
+        <SegmentSelect value={f.segmentId ?? ''} onChange={(v) => setF({ ...f, segmentId: v })} placeholder="All Segments" />
       </Field>
       {children}
       <Button type="submit" variant="primary" disabled={!valid || busy}>

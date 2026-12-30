@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Account, AccountGroup } from '../../api/types';
-import { AccountForm } from './AccountForm';
+import { LedgerForm } from './LedgerForm';
 
 const api = vi.hoisted(() => ({ createAccount: vi.fn(), updateAccount: vi.fn() }));
 const refresh = vi.fn();
@@ -27,17 +27,17 @@ const account: Account = {
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe('AccountForm', () => {
+describe('LedgerForm', () => {
   it('creates an account, leaving server defaults alone when the flags are untouched', async () => {
     api.createAccount.mockResolvedValue({ ...account, code: '1200' });
     const onDone = vi.fn();
     const user = userEvent.setup();
-    render(<AccountForm account={null} onDone={onDone} />);
+    render(<LedgerForm account={null} onDone={onDone} />);
 
-    await user.type(screen.getByLabelText(/^Code/), '1200');
+    await user.type(screen.getByLabelText(/^Ledger Code/), '1200');
     await user.type(screen.getByLabelText('Name'), ' Petty cash ');
-    await user.selectOptions(screen.getByLabelText(/^Group/), 'g-assets');
-    await user.click(screen.getByLabelText('Cash account'));
+    await user.selectOptions(screen.getByLabelText(/^Account Group/), 'g-assets');
+    await user.click(screen.getByLabelText('Cash Account'));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(api.createAccount).toHaveBeenCalledOnce();
@@ -54,26 +54,26 @@ describe('AccountForm', () => {
 
   it('shows the server default for a cash account: negative balance off', async () => {
     const user = userEvent.setup();
-    render(<AccountForm account={null} onDone={vi.fn()} />);
-    const negative = screen.getByLabelText<HTMLInputElement>('Balance may go negative');
+    render(<LedgerForm account={null} onDone={vi.fn()} />);
+    const negative = screen.getByLabelText<HTMLInputElement>('Balance May Go Negative');
     expect(negative.checked).toBe(true);
-    await user.click(screen.getByLabelText('Cash account'));
+    await user.click(screen.getByLabelText('Cash Account'));
     expect(negative.checked).toBe(false);
   });
 
   it('refuses an account that is both cash and bank', async () => {
     const user = userEvent.setup();
-    render(<AccountForm account={null} onDone={vi.fn()} />);
-    await user.click(screen.getByLabelText('Cash account'));
-    await user.click(screen.getByLabelText('Bank account'));
-    screen.getByText('An account is cash or bank, not both.');
+    render(<LedgerForm account={null} onDone={vi.fn()} />);
+    await user.click(screen.getByLabelText('Cash Account'));
+    await user.click(screen.getByLabelText('Bank Account'));
+    screen.getByText('A ledger is cash or bank, not both.');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create' }).disabled).toBe(true);
   });
 
   it('sends only changed fields plus rowVersion on edit', async () => {
     api.updateAccount.mockResolvedValue({ ...account, name: 'Main cash' });
     const user = userEvent.setup();
-    render(<AccountForm account={account} onDone={vi.fn()} />);
+    render(<LedgerForm account={account} onDone={vi.fn()} />);
     const name = screen.getByLabelText('Name');
     await user.clear(name);
     await user.type(name, 'Main cash');
@@ -84,14 +84,14 @@ describe('AccountForm', () => {
   it('does not call the API when nothing changed', async () => {
     const onDone = vi.fn();
     const user = userEvent.setup();
-    render(<AccountForm account={account} onDone={onDone} />);
+    render(<LedgerForm account={account} onDone={onDone} />);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(api.updateAccount).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalled();
   });
 
   it('locks the sub-ledger type once the account has postings', () => {
-    render(<AccountForm account={{ ...account, hasPostings: true }} onDone={vi.fn()} />);
-    expect(screen.getByLabelText<HTMLSelectElement>(/Sub-ledger type/).disabled).toBe(true);
+    render(<LedgerForm account={{ ...account, hasPostings: true }} onDone={vi.fn()} />);
+    expect(screen.getByLabelText<HTMLSelectElement>(/Sub Ledger Type/).disabled).toBe(true);
   });
 });

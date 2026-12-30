@@ -42,7 +42,7 @@ const savedLines = (d: JournalDocument): SavedLine[] =>
   d.lines.map((l) => ({ accountId: l.account.id, subLedger: l.subLedger, side: l.side, amount: l.amount, narration: l.narration, dimensionValueIds: l.dimensionValueIds }));
 
 function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
-  const title = doc ? 'Edit journal draft' : 'New journal voucher';
+  const title = doc ? 'Edit Journal Draft' : 'Create Journal Voucher';
   useDocumentTitle(title);
   const navigate = useNavigate();
   const notify = useToast();
@@ -174,37 +174,37 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
 
   return (
     <>
-      <PageHeader title={title} back={doc ? { to: `/journals/drafts/${doc.id}`, label: doc.number ?? 'Journal draft' } : { to: '/journals/drafts', label: 'Journal drafts' }}>
+      <PageHeader title={title} back={doc ? { to: `/journals/drafts/${doc.id}`, label: doc.number ?? 'Journal Draft' } : { to: '/journals/drafts', label: 'Journal Drafts' }}>
         Saves a draft. From the draft you submit it for approval, or issue it when no approval rule applies; issuing posts the voucher.
       </PageHeader>
       <form className="journal-form" onSubmit={submit} noValidate>
         <Card>
-          <div className="grid-3">
+          <div className="form-grid">
             <Field label="Type">
               <select value={type} disabled={Boolean(doc)} onChange={(e) => setType(e.target.value as JournalType)}>
-                <option value="JOURNAL">Journal</option>
-                <option value="CONTRA">Contra (cash and bank transfer)</option>
+                <option value="JOURNAL">Journal Voucher</option>
+                <option value="CONTRA">Contra Entry</option>
               </select>
             </Field>
-            <Field label="Document date" error={showErrors ? headerErrors.documentDate : undefined}>
+            <Field label="Document Date" error={showErrors ? headerErrors.documentDate : undefined}>
               <input type="date" value={documentDate} required onChange={(e) => setDocumentDate(e.target.value)} />
             </Field>
-            <Field label="External reference">
+            <Field label="Reference Number">
               <input value={externalReference} maxLength={100} onChange={(e) => setExternalReference(e.target.value)} />
             </Field>
             <Field label="Branch" error={showErrors ? headerErrors.branchId : undefined}>
               <BranchSelect value={branchId} onChange={onBranch} required />
             </Field>
-            <Field label="Business segment" error={showErrors ? headerErrors.segmentId : undefined}>
+            <Field label="Business Segment" error={showErrors ? headerErrors.segmentId : undefined}>
               <SegmentSelect value={segmentId} onChange={setSegmentId} required />
             </Field>
-            <Field label="Narration">
+            <Field label="Narration" className="span-2">
               <input value={narration} maxLength={1000} onChange={(e) => setNarration(e.target.value)} />
             </Field>
             {!doc && activeTemplates.length > 0 && (
-              <Field label="Start from template" hint="Replaces the lines below.">
+              <Field label="Start From Template" hint="Replaces the lines below.">
                 <select value="" onChange={(e) => startFrom(e.target.value)}>
-                  <option value="">Choose a template</option>
+                  <option value="">Choose a Template</option>
                   {activeTemplates.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -243,19 +243,19 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
               save.reset();
             }}
           >
-            Clear lines
+            Clear Lines
           </Button>
           {env.journalTemplates && can(P.TemplatesManage) && (
             <Button disabled={filled.length === 0} onClick={() => setSavingTemplate(true)}>
-              Save lines as template
+              Save Lines as Template
             </Button>
           )}
           <Button type="submit" variant="primary" disabled={save.pending}>
-            {save.pending ? 'Saving…' : 'Save draft'}
+            {save.pending ? 'Saving…' : 'Save Draft'}
           </Button>
         </div>
       </form>
-      <Modal open={savingTemplate} title="Save lines as template" onClose={() => setSavingTemplate(false)}>
+      <Modal open={savingTemplate} title="Save Lines as Template" onClose={() => setSavingTemplate(false)}>
         <TemplateForm
           lines={lines}
           segmentId={segmentId}
@@ -297,7 +297,7 @@ function TemplateForm({ lines, segmentId, onDone }: { lines: LineDraft[]; segmen
   };
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Template name" error={create.error?.fieldErrors?.name}>
+      <Field label="Template Name" error={create.error?.fieldErrors?.name}>
         <input value={name} maxLength={200} required autoFocus onChange={(e) => setName(e.target.value)} />
       </Field>
       <Checkbox label="Keep the amounts (otherwise they are typed each time)" checked={keepAmounts} onChange={setKeepAmounts} />
@@ -305,7 +305,7 @@ function TemplateForm({ lines, segmentId, onDone }: { lines: LineDraft[]; segmen
       <ErrorAlert error={create.error} />
       <ModalActions>
         <Button type="submit" variant="primary" disabled={create.pending || !name.trim()}>
-          {create.pending ? 'Saving…' : 'Save template'}
+          {create.pending ? 'Saving…' : 'Save Template'}
         </Button>
       </ModalActions>
     </form>

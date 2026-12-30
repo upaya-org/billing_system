@@ -19,17 +19,17 @@ import { ReferenceProvider, useReference } from './features/reference/ReferenceP
 // Each screen is its own chunk, loaded on first visit.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'));
 const SetupBooksPage = lazy(() => import('./features/setup/SetupBooksPage'));
-const AccountsPage = lazy(() => import('./features/chart/AccountsPage'));
-const AccountDetailPage = lazy(() => import('./features/chart/AccountDetailPage'));
-const AccountRolesPage = lazy(() => import('./features/chart/AccountRolesPage'));
+const LedgersPage = lazy(() => import('./features/ledgers/LedgersPage'));
+const LedgerDetailPage = lazy(() => import('./features/ledgers/LedgerDetailPage'));
+const LedgerRolesPage = lazy(() => import('./features/ledgers/LedgerRolesPage'));
 const SubLedgersPage = lazy(() => import('./features/subledgers/SubLedgersPage'));
 const PeriodsPage = lazy(() => import('./features/periods/PeriodsPage'));
 const NumberSeriesPage = lazy(() => import('./features/numbering/NumberSeriesPage'));
-const VouchersPage = lazy(() => import('./features/journals/VouchersPage'));
+const PostedVouchersPage = lazy(() => import('./features/journals/PostedVouchersPage'));
 const VoucherDetailPage = lazy(() => import('./features/journals/VoucherDetailPage'));
 const JournalFormPage = lazy(() => import('./features/journals/JournalFormPage'));
 const TrialBalancePage = lazy(() => import('./features/reports/TrialBalancePage'));
-const SubLedgerReportPage = lazy(() => import('./features/reports/SubLedgerReportPage'));
+const LedgerWiseSubLedgerPage = lazy(() => import('./features/reports/LedgerWiseSubLedgerPage'));
 const IntegrityPage = lazy(() => import('./features/reports/IntegrityPage'));
 const ReferenceDataPage = lazy(() => import('./features/reference/ReferenceDataPage'));
 const NotFoundPage = lazy(() => import('./features/system/NotFoundPage'));
@@ -41,12 +41,12 @@ const OpeningBalancesPage = lazy(() => import('./features/periods/OpeningBalance
 const ProfitAndLossPage = lazy(() => import('./features/reports/ProfitAndLossPage'));
 const BalanceSheetPage = lazy(() => import('./features/reports/BalanceSheetPage'));
 const CashFlowPage = lazy(() => import('./features/reports/CashFlowPage'));
-const DayBookPage = lazy(() => import('./features/reports/DayBookPage'));
+const DayBookDetailsPage = lazy(() => import('./features/reports/DayBookDetailsPage'));
 const CashBookPage = lazy(() => import('./features/reports/CashBookPage'));
-const ConfigurationPage = lazy(() => import('./features/configuration/ConfigurationPage'));
+const ConfigurationsPage = lazy(() => import('./features/configuration/ConfigurationsPage'));
 const CompanyPage = lazy(() => import('./features/configuration/CompanyPage'));
 const MasterPage = lazy(() => import('./features/configuration/MasterPage'));
-const RolesPage = lazy(() => import('./features/configuration/RolesPage'));
+const UserRolesPage = lazy(() => import('./features/configuration/UserRolesPage'));
 const RoleAssignmentsPage = lazy(() => import('./features/configuration/RoleAssignmentsPage'));
 const UsersPage = lazy(() => import('./features/configuration/UsersPage'));
 const TradeListPage = lazy(() => import('./features/trade/TradeListPage'));
@@ -60,7 +60,7 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={guard(P.ChartView, <DashboardPage />)} />
-        <Route path="journals" element={guard(P.VouchersView, <VouchersPage />)} />
+        <Route path="journals" element={guard(P.VouchersView, <PostedVouchersPage />)} />
         <Route path="journals/new" element={guard(P.DocJournalsDraft, <JournalFormPage />)} />
         <Route path="journals/drafts" element={guard(P.DocJournalsView, <JournalDraftsPage />)} />
         <Route path="journals/drafts/:docId" element={guard(P.DocJournalsView, <JournalDocumentPage />)} />
@@ -76,27 +76,27 @@ function AppRoutes() {
         <Route path="periods/opening-balances" element={guard(P.OpeningBalancesPost, <OpeningBalancesPage />)} />
         <Route path="journals/:voucherId" element={guard(P.VouchersView, <VoucherDetailPage />)} />
         <Route path="periods" element={guard(P.PeriodsView, <PeriodsPage />)} />
-        <Route path="accounts" element={guard(P.ChartView, <AccountsPage />)} />
-        <Route path="accounts/:accountId" element={guard(P.ChartView, <AccountDetailPage />)} />
-        <Route path="account-roles" element={guard(P.ChartView, <AccountRolesPage />)} />
+        <Route path="accounts" element={guard(P.ChartView, <LedgersPage />)} />
+        <Route path="accounts/:accountId" element={guard(P.ChartView, <LedgerDetailPage />)} />
+        <Route path="account-roles" element={guard(P.ChartView, <LedgerRolesPage />)} />
         <Route path="sub-ledgers" element={guard(P.ChartView, <SubLedgersPage />)} />
         <Route path="numbering" element={guard(P.PeriodsView, <NumberSeriesPage />)} />
         <Route path="reference" element={guard(P.ChartView, <ReferenceDataPage />)} />
         <Route path="reports/trial-balance" element={guard(P.ReportsView, <TrialBalancePage />)} />
-        <Route path="reports/sub-ledger" element={guard(P.ReportsView, <SubLedgerReportPage />)} />
+        <Route path="reports/sub-ledger" element={guard(P.ReportsView, <LedgerWiseSubLedgerPage />)} />
         <Route path="reports/integrity" element={guard(P.IntegrityView, <IntegrityPage />)} />
         <Route path="reports/profit-and-loss" element={guard(P.ReportsView, <ProfitAndLossPage />)} />
         <Route path="reports/balance-sheet" element={guard(P.ReportsView, <BalanceSheetPage />)} />
         <Route path="reports/cash-flow" element={guard(P.ReportsView, <CashFlowPage />)} />
-        <Route path="reports/day-book" element={guard(P.ReportsView, <DayBookPage />)} />
+        <Route path="reports/day-book" element={guard(P.ReportsView, <DayBookDetailsPage />)} />
         <Route path="reports/cash-book" element={guard(P.ReportsView, <CashBookPage kind="cash" />)} />
         <Route path="reports/bank-book" element={guard(P.ReportsView, <CashBookPage kind="bank" />)} />
-        <Route path="setup" element={guard(P.ConfigView, <ConfigurationPage />)} />
+        <Route path="setup" element={guard(P.ConfigView, <ConfigurationsPage />)} />
         <Route path="setup/company" element={guard(P.ConfigView, <CompanyPage />)} />
         <Route path="setup/:resource" element={guard(P.ConfigView, <MasterPage />)} />
         <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
         <Route path="admin/users" element={guard(P.UsersManage, <UsersPage />)} />
-        <Route path="admin/roles" element={guard(P.UsersManage, <RolesPage />)} />
+        <Route path="admin/roles" element={guard(P.UsersManage, <UserRolesPage />)} />
         <Route path="admin/role-assignments" element={guard(P.UsersManage, <RoleAssignmentsPage />)} />
         {/* Where a failed sign-in lands; once signed in, go home. */}
         <Route path="login" element={<Navigate to="/" replace />} />

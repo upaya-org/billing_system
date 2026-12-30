@@ -10,13 +10,13 @@ import { count } from '../../lib/text';
  * Editing screens come with Configuration (Setup > Company, Structure in the menu doc).
  */
 export default function ReferenceDataPage() {
-  useDocumentTitle('Branches and segments');
+  useDocumentTitle('Ledger Reference Data');
   const { reference } = useReference();
   const labels = useLabels();
 
   return (
     <>
-      <PageHeader title="Branches, segments and dimensions">Maintained by the Configuration module; shown here read-only.</PageHeader>
+      <PageHeader title="Ledger Reference Data">Maintained by the Configuration module; shown here read-only.</PageHeader>
 
       <Card title="Branches">
         {reference.branches.length === 0 ? (
@@ -45,7 +45,7 @@ export default function ReferenceDataPage() {
         )}
       </Card>
 
-      <Card title="Business segments">
+      <Card title="Business Segments">
         {reference.segments.length === 0 ? (
           <EmptyState>No segments registered yet.</EmptyState>
         ) : (

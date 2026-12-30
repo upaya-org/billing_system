@@ -15,6 +15,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { formatDate, formatDateTime, isIsoDate, todayIso } from '../../lib/dates';
 import { formatAmount, formatNonZero } from '../../lib/money';
+import { sourceModuleLabel, voucherTypeLabel } from '../../lib/voucherTypes';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
 
 /** Voucher types the ledger itself owns and may reverse (openapi /vouchers/{id}/reverse). */
@@ -31,7 +32,7 @@ export default function VoucherDetailPage() {
   if (error) {
     return (
       <>
-        <PageHeader title="Voucher" back={{ to: '/journals', label: 'Posted vouchers' }} />
+        <PageHeader title="Voucher" back={{ to: '/journals', label: 'Posted Vouchers' }} />
         <ErrorAlert error={error} onRetry={error.status === 404 ? undefined : reload} />
       </>
     );
@@ -62,7 +63,7 @@ function VoucherView({ voucher }: { voucher: Voucher }) {
     <>
       <PageHeader
         title={voucher.number}
-        back={{ to: '/journals', label: 'Posted vouchers' }}
+        back={{ to: '/journals', label: 'Posted Vouchers' }}
         actions={
           <>
             {canReverse && (
@@ -76,7 +77,7 @@ function VoucherView({ voucher }: { voucher: Voucher }) {
           </>
         }
       >
-        {voucher.voucherType} · {voucher.kind}
+        {voucherTypeLabel(voucher.voucherType)} · {voucher.kind}
       </PageHeader>
 
       {voucher.reversedBy && (
@@ -93,19 +94,19 @@ function VoucherView({ voucher }: { voucher: Voucher }) {
 
       <Card>
         <dl className="details">
-          <dt>Posting date</dt>
+          <dt>Posting Date</dt>
           <dd>{formatDate(voucher.postingDate)}</dd>
           <dt>Branch</dt>
           <dd>{labels.branch(voucher.branchId)}</dd>
-          <dt>Business segment</dt>
+          <dt>Business Segment</dt>
           <dd>{labels.segment(voucher.segmentId)}</dd>
           <dt>Source</dt>
           <dd>
-            {voucher.source.module} / {voucher.source.type}
+            {sourceModuleLabel(voucher.source.module)} / {voucherTypeLabel(voucher.source.type)}
           </dd>
           {voucher.externalReference && (
             <>
-              <dt>External reference</dt>
+              <dt>Reference Number</dt>
               <dd>{voucher.externalReference}</dd>
             </>
           )}
@@ -126,10 +127,10 @@ function VoucherView({ voucher }: { voucher: Voucher }) {
         <Table>
           <thead>
             <tr>
-              <th scope="col">#</th>
-              <th scope="col">Account</th>
-              <th scope="col">Sub-ledger</th>
-              <th scope="col">Narration</th>
+              <th scope="col">SN</th>
+              <th scope="col">Ledger</th>
+              <th scope="col">Sub Ledger</th>
+              <th scope="col">Remarks</th>
               <th scope="col" className="num">
                 Debit
               </th>
@@ -199,16 +200,16 @@ function ReverseForm({ voucher }: { voucher: Voucher }) {
   return (
     <form className="form" onSubmit={submit}>
       <p>Posts a mirror voucher with debits and credits swapped. A voucher can be reversed once.</p>
-      <Field label="Reversal date" error={reverse.error?.fieldErrors.postingDate}>
+      <Field label="Reversal Date" error={reverse.error?.fieldErrors.postingDate}>
         <input type="date" value={postingDate} required onChange={(e) => setPostingDate(e.target.value)} />
       </Field>
-      <Field label="Reason (required)" error={reverse.error?.fieldErrors.reason}>
+      <Field label="Reason (Required)" error={reverse.error?.fieldErrors.reason}>
         <textarea value={reason} maxLength={500} rows={3} required onChange={(e) => setReason(e.target.value)} />
       </Field>
       <ErrorAlert error={reverse.error} />
       <ModalActions>
         <Button type="submit" variant="danger" disabled={!valid || reverse.pending}>
-          {reverse.pending ? 'Reversing…' : 'Reverse voucher'}
+          {reverse.pending ? 'Reversing…' : 'Reverse Voucher'}
         </Button>
       </ModalActions>
     </form>

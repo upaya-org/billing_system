@@ -57,7 +57,7 @@ interface AccountSelectProps extends SelectProps {
   filter?: (a: Account) => boolean;
 }
 
-export function AccountSelect({ value, onChange, placeholder, filter, ...rest }: AccountSelectProps) {
+export function LedgerSelect({ value, onChange, placeholder, filter, ...rest }: AccountSelectProps) {
   const { accounts } = useReference();
   const options = useMemo(
     () => accounts.filter((a) => a.id === value || (a.active && (!filter || filter(a)))),
@@ -65,7 +65,7 @@ export function AccountSelect({ value, onChange, placeholder, filter, ...rest }:
   );
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} {...rest}>
-      <option value="">{placeholder ?? 'Select an account'}</option>
+      <option value="">{placeholder ?? 'Select a ledger'}</option>
       {options.map((a) => (
         <option key={a.id} value={a.id}>
           {a.code} · {a.name}
@@ -104,16 +104,16 @@ export function SubLedgerSelect({ typeId, value, onChange, disabled, ...rest }: 
     <div className="sub-ledger-select">
       <input
         type="search"
-        placeholder="Search sub-ledger"
+        placeholder="Search sub ledger"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         disabled={disabled}
-        aria-label={`${rest['aria-label'] ?? 'Sub-ledger'} search`}
+        aria-label={`${rest['aria-label'] ?? 'Sub ledger'} search`}
       />
       <select
         value={value?.id ?? ''}
         disabled={disabled}
-        aria-label={rest['aria-label'] ?? 'Sub-ledger'}
+        aria-label={rest['aria-label'] ?? 'Sub ledger'}
         aria-busy={loading}
         onChange={(e) => onChange(items.find((s) => s.id === e.target.value) ?? null)}
       >
