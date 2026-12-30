@@ -10,6 +10,7 @@ const SCREENS = [
   '/reports/trial-balance', '/reports/sub-ledger', '/reports/integrity', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
   '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments',
+  '/customers', '/vendors',
 ];
 
 // The screens a Viewer may open (the view permissions in global-setup.ts).
@@ -17,7 +18,7 @@ const VIEWER_SCREENS = [
   '/', '/journals', '/journals/drafts', '/periods', '/accounts', '/account-roles', '/sub-ledgers',
   '/numbering', '/reference', '/reports/trial-balance', '/reports/sub-ledger', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
-  '/setup', '/setup/company', '/setup/branches',
+  '/setup', '/setup/company', '/setup/branches', '/customers', '/vendors',
 ];
 
 const WIDTHS = [360, 768, 1280, 1440];

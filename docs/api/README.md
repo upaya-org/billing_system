@@ -21,6 +21,9 @@
 | `GET /permissions` | view: the database permission catalogue (`iam.permission`) |
 | `GET /principals`, `GET`/`PUT /roles/{id}/permissions` | `configuration.users.manage` |
 | `GET`, `POST /role-assignments`, `DELETE /role-assignments/{id}` | `configuration.users.manage`. Scope `All`, `Own`, `Branches` (`branchIds`) or `Nodes` (`nodeIds`) |
+| `GET /customers`, `GET /customers/{id}` (`q`, `active`) | view. The id is the customer's sub-ledger id (a document's `partyId`) |
+| `POST /customers`, `PATCH /customers/{id}` | `configuration.customers.manage`. Body: `code` (create only), `legalName`, `tradeName`, `taxId` (stored normalised), `vatNumber`, `registrationStatus` (`Registered`, `Unregistered`), `address`, `phone`, `email`, `active`, `creditLimit`, `creditDays`; `rowVersion` on `PATCH`. Opens or renames the sub-ledger in the same transaction. A tax id that fails the pack pattern, or a Registered party without one, is 400 `VALIDATION_FAILED` on `taxId` ("TIN must have 9 digits"); the database refuses the same with 422 `TAX_ID_INVALID` |
+| `GET /vendors`, `GET /vendors/{id}`, `POST /vendors`, `PATCH /vendors/{id}` | Same, with `configuration.vendors.manage` and `paymentDays` instead of the credit fields |
 
 | Resource | Write permission | Filters | Notes |
 |---|---|---|---|

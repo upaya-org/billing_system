@@ -13,4 +13,6 @@ export const ConfigurationPermission = {
   BillingManage: 'configuration.billing.manage', // bill terms, payment modes, reason codes, templates
   ApprovalsManage: 'configuration.approvals.manage',
   UsersManage: 'configuration.users.manage', // roles and role assignments
+  CustomersManage: 'configuration.customers.manage',
+  VendorsManage: 'configuration.vendors.manage',
 } as const;

@@ -37,7 +37,7 @@ interface DocRow {
   cash_bank_ledger_id: string | null; ref_document_id: string | null; reason_code_id: string | null; due_date: string | null;
   date_of_supply: string | null; place_of_supply: string | null; supplier_invoice_no: string | null; narration: string | null;
   external_reference: string | null; net_total: string; tax_total: string; gross_total: string; created_by: string;
-  created_at: Date; updated_at: Date; issued_at: Date | null; row_version: number;
+  created_at: Date; updated_at: Date; issued_at: Date | null; row_version: number; number_variant: string;
 }
 interface TaxCode {
   id: string; slug: string; name: string; calc_order: number; is_compound: boolean; is_recoverable: boolean;
@@ -136,7 +136,9 @@ export class TradeDocumentService {
 
       const scale = await moneyScale(trx);
       const taxed = !money(d.taxTotal).isZero();
-      const printKind: PrintKind = kind.type === 'SALES_INVOICE' ? (taxed ? 'TAX_INVOICE' : 'NON_TAX_INVOICE') : (kind.type as 'CREDIT_NOTE' | 'DEBIT_NOTE');
+      // The number's variant (0027) decides the title; without one, whether any tax was charged.
+      const taxInvoice = d.numberVariant ? d.numberVariant === 'TAX' : taxed;
+      const printKind: PrintKind = kind.type === 'SALES_INVOICE' ? (taxInvoice ? 'TAX_INVOICE' : 'NON_TAX_INVOICE') : (kind.type as 'CREDIT_NOTE' | 'DEBIT_NOTE');
       // The document's taxes, plus every other document-level tax of this side at its rate that day, at zero.
       const { rows: codes } = await sql<{ id: string; label: string; calc_order: number; rate: string | null }>`
         SELECT c.id, c.print_label AS label, c.calc_order, r.rate
@@ -149,10 +151,12 @@ export class TradeDocumentService {
                 AND ${kind.tax === 'output' ? sql`c.output_ledger_id` : sql`c.input_ledger_id`} IS NOT NULL)
          ORDER BY c.calc_order, c.print_label`.execute(trx);
       let running = money(d.netTotal);
-      const taxRows = codes.flatMap((code) => {
+      const allTaxRows = codes.flatMap((code) => {
         const used = d.taxSummary.filter((t) => t.taxCodeId === code.id);
         return used.length ? used.map((t) => ({ label: t.label, rate: t.rate, amount: t.amount })) : [{ label: code.label, rate: money(code.rate ?? '0').toFixed(), amount: '0' }];
       });
+      // A non-tax invoice prints only the taxes it charged: no VAT rows (mandate T-11).
+      const taxRows = printKind === 'NON_TAX_INVOICE' ? allTaxRows.filter((t) => !money(t.amount).isZero()) : allTaxRows;
       const taxes = taxRows.map((t, i) => {
         running = running.plus(t.amount);
         return { label: t.label, rate: t.rate, amount: printAmount(money(t.amount).toFixed(scale)), runningTotal: printAmount(running.toFixed(scale)), last: i === taxRows.length - 1 };
@@ -466,6 +470,10 @@ export class TradeDocumentService {
         FROM iam.approval_request q JOIN iam.approval_rule r ON (r.tenant_id, r.id) = (q.tenant_id, q.rule_id)
        WHERE q.document_id = ${id}::uuid ORDER BY q.requested_at DESC LIMIT 1`.execute(trx);
     const a = approvals[0];
+    // What issue will number it as (TAX, NON_TAX or '' for the ordinary counter), and why it cannot be issued as one invoice.
+    const variant = doc.number !== null || doc.doc_type !== 'SALES_INVOICE'
+      ? { variant: doc.number_variant, problem: null }
+      : (await sql<{ variant: string; problem: string | null }>`SELECT * FROM doc.invoice_variant(platform.require_tenant(), ${id}::uuid)`.execute(trx)).rows[0]!;
     // Tax summary per code and rate, as the invoice prints it ("VAT 13%").
     const summaryByRate = new Map<string, { taxCodeId: string; label: string; rate: string; base: Decimal; amount: Decimal }>();
     for (const t of taxes) {
@@ -494,6 +502,8 @@ export class TradeDocumentService {
         taxes: taxes.filter((t) => t.line_id === l.id).map((t) => ({ taxCodeId: t.tax_code_id, slug: t.slug, label: t.print_label, rate: money(t.rate).toFixed(), amount: format(t.amount, scale) })),
       })),
       taxSummary: [...summaryByRate.values()].map((s) => ({ ...s, base: format(s.base, scale), amount: format(s.amount, scale) })),
+      numberVariant: variant.variant,
+      problems: variant.problem ? [{ code: 'MIXED_TAX_LINES', message: variant.problem }] : [],
       approval: a ? { requestId: a.id, status: a.status, level: a.current_level, levels: a.levels, requestedAt: a.requested_at, decidedAt: a.decided_at } : null,
     };
   }

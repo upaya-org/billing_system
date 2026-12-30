@@ -34,6 +34,9 @@ const DONE: Record<Action, string> = {
   issue: "Issued and posted.",
 };
 
+/** A sales invoice's number variant, as the print titles it. */
+const VARIANT_LABEL: Record<string, string> = { TAX: "Tax Invoice", NON_TAX: "Invoice" };
+
 /** One invoice or note, its lines and taxes, and the next steps its status allows. */
 export default function TradeDocumentPage({ kind }: { kind: TradeKind }) {
   const { docId = "" } = useParams();
@@ -184,7 +187,8 @@ function DocumentView({
           </>
         }
       >
-        <StatusBadge status={doc.status} /> {info.singular}
+        <StatusBadge status={doc.status} />{" "}
+        {VARIANT_LABEL[doc.numberVariant] ?? info.singular}
         {doc.subtype ? ` · ${doc.subtype}` : ""} · total{" "}
         {formatAmount(doc.total, scale)}
       </PageHeader>
@@ -203,6 +207,11 @@ function DocumentView({
           <Link to={`/journals/${doc.voucherId}`}>{doc.number}</Link>.
         </Alert>
       )}
+      {doc.problems.map((p) => (
+        <Alert key={p.code} tone="warning">
+          {p.message}
+        </Alert>
+      ))}
       {doc.status === "Submitted" && !approved && (
         <Alert tone="info">
           Waiting for approval. It can be issued once approved.

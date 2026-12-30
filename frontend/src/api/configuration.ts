@@ -68,6 +68,30 @@ export interface NewUser {
   roles: string[];
 }
 
+/** A customer or vendor (docs/api/README.md): the id is its sub-ledger id, a document's partyId. */
+export type PartyKind = 'customers' | 'vendors';
+export type RegistrationStatus = 'Registered' | 'Unregistered';
+export interface Party {
+  id: Uuid;
+  partyId: Uuid;
+  code: string;
+  hasPostings: boolean;
+  legalName: string;
+  tradeName: string | null;
+  taxId: string | null;
+  vatNumber: string | null;
+  registrationStatus: RegistrationStatus;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  active: boolean;
+  rowVersion: number;
+  creditLimit?: string | null;
+  creditDays?: number | null;
+  paymentDays?: number | null;
+}
+export type PartyInput = Partial<Omit<Party, 'id' | 'partyId' | 'hasPostings' | 'rowVersion'>>;
+
 const BASE = '/v1/configuration';
 const id = encodeURIComponent;
 type Sig = AbortSignal | undefined;
@@ -84,6 +108,13 @@ export const configurationApi = {
     api.post<MasterRow>(`${BASE}/${id(resource)}`, { body, idempotencyKey }),
   update: (resource: string, rowId: Uuid, body: Record<string, unknown>) =>
     api.patch<MasterRow>(`${BASE}/${id(resource)}/${id(rowId)}`, { body }),
+
+  listParties: (kind: PartyKind, query: { q?: string; active?: 'true' | 'false' }, signal?: Sig) =>
+    api.get<Items<Party>>(`${BASE}/${kind}`, { query, signal }),
+  createParty: (kind: PartyKind, body: PartyInput & { code: string; legalName: string }, idempotencyKey: string) =>
+    api.post<Party>(`${BASE}/${kind}`, { body, idempotencyKey }),
+  updateParty: (kind: PartyKind, partyId: Uuid, body: PartyInput & { rowVersion: number }) =>
+    api.patch<Party>(`${BASE}/${kind}/${id(partyId)}`, { body }),
 
   permissions: (signal?: Sig) => api.get<Items<PermissionEntry>>(`${BASE}/permissions`, { signal }),
   principals: (signal?: Sig) => api.get<Items<Principal>>(`${BASE}/principals`, { signal }),

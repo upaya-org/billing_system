@@ -52,6 +52,7 @@ const UsersPage = lazy(() => import('./features/configuration/UsersPage'));
 const TradeListPage = lazy(() => import('./features/trade/TradeListPage'));
 const TradeFormPage = lazy(() => import('./features/trade/TradeFormPage'));
 const TradeDocumentPage = lazy(() => import('./features/trade/TradeDocumentPage'));
+const PartiesPage = lazy(() => import('./features/parties/PartiesPage'));
 
 const guard = (permission: Permission, page: ReactNode) => <RequirePermission permission={permission}>{page}</RequirePermission>;
 
@@ -73,6 +74,8 @@ function AppRoutes() {
           <Route key={`${k.kind}-doc`} path={`${k.kind}/:docId`} element={guard(k.view, <TradeDocumentPage kind={k.kind} />)} />,
           <Route key={`${k.kind}-edit`} path={`${k.kind}/:docId/edit`} element={guard(k.draft, <TradeFormPage kind={k.kind} />)} />,
         ])}
+        <Route path="customers" element={guard(P.ConfigView, <PartiesPage key="customers" kind="customers" />)} />
+        <Route path="vendors" element={guard(P.ConfigView, <PartiesPage key="vendors" kind="vendors" />)} />
         <Route path="periods/opening-balances" element={guard(P.OpeningBalancesPost, <OpeningBalancesPage />)} />
         <Route path="journals/:voucherId" element={guard(P.VouchersView, <VoucherDetailPage />)} />
         <Route path="periods" element={guard(P.PeriodsView, <PeriodsPage />)} />

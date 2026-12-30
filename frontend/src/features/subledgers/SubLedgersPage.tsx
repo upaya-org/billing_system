@@ -3,7 +3,7 @@ import { ledgerApi } from '../../api/ledger';
 import type { CreateSubLedgerInput, SubLedger, UpdateSubLedgerInput } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
-import { Button } from '../../components/Button';
+import { Button, ButtonLink } from '../../components/Button';
 import { Checkbox, Field } from '../../components/Field';
 import { EmptyState, ErrorAlert, LoadMore, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal, ModalActions } from '../../components/Modal';
@@ -18,9 +18,14 @@ import { EMPTY } from '../../lib/dates';
 
 /**
  * Sub-ledgers (PRD 3.5): one per customer, vendor, employee, branch or other party.
- * Customer and vendor sub-ledgers will be created by the Parties module; here they can be
- * looked up, and Employee / Other ones managed. Keyset-paged by code.
+ * Customer and vendor sub-ledgers are created and edited under Sales > Customers and
+ * Purchase > Vendors, which keep their TIN and address with them (QA plan 1a); here they
+ * are looked up, and Employee / Other ones managed. Keyset-paged by code.
  */
+const PARTY_PAGE: Record<string, { to: string; label: string }> = {
+  CUSTOMER: { to: '/customers', label: 'Customers' },
+  VENDOR: { to: '/vendors', label: 'Vendors' },
+};
 export default function SubLedgersPage() {
   useDocumentTitle('Sub Ledgers');
   const { subLedgerTypes, subLedgerTypeById, refresh } = useReference();
@@ -38,6 +43,7 @@ export default function SubLedgersPage() {
     [typeId, q, showInactive],
   );
   const list = useCursorList<SubLedger>(fetchPage);
+  const partyPage = (typeId: string) => PARTY_PAGE[subLedgerTypeById.get(typeId)?.code ?? ''];
 
   return (
     <>
@@ -105,9 +111,15 @@ export default function SubLedgersPage() {
                 <td><StatusBadge status={s.active ? "Active" : "Inactive"} /></td>
                 {can(P.SubLedgersManage) && (
                   <td className="row-actions">
-                    <Button size="sm" onClick={() => setEditing(s)}>
-                      Edit
-                    </Button>
+                    {partyPage(s.typeId) ? (
+                      <ButtonLink size="sm" to={`${partyPage(s.typeId)!.to}?q=${encodeURIComponent(s.code)}`}>
+                        Edit Details
+                      </ButtonLink>
+                    ) : (
+                      <Button size="sm" onClick={() => setEditing(s)}>
+                        Edit
+                      </Button>
+                    )}
                   </td>
                 )}
               </tr>
@@ -185,10 +197,11 @@ function SubLedgerForm({ subLedger, defaultTypeId, onDone }: { subLedger: SubLed
   const fe = save.error?.fieldErrors ?? {};
   return (
     <form className="form" onSubmit={submit}>
+      {!subLedger && <p className="muted">Customers and vendors are created under {Object.values(PARTY_PAGE).map((x) => x.label).join(' and ')}, with their TIN and address.</p>}
       <Field label="Ledger Type" error={fe.typeId}>
         <select value={typeId} required disabled={Boolean(subLedger)} onChange={(e) => setTypeId(e.target.value)}>
           <option value="">Select a type</option>
-          {subLedgerTypes.map((t) => (
+          {subLedgerTypes.filter((t) => subLedger || !PARTY_PAGE[t.code]).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
             </option>

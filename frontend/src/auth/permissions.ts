@@ -31,6 +31,8 @@ export const P = {
   BillingManage: 'configuration.billing.manage',
   ApprovalsManage: 'configuration.approvals.manage',
   UsersManage: 'configuration.users.manage',
+  CustomersManage: 'configuration.customers.manage',
+  VendorsManage: 'configuration.vendors.manage',
 
   DocJournalsView: 'documents.journals.view',
   DocJournalsDraft: 'documents.journals.draft',

@@ -41,6 +41,7 @@ const NAV: NavGroup[] = [
           { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
         ],
       },
+      { title: 'Masters', items: [{ to: '/customers', label: 'Customers', permission: P.ConfigView }] },
     ],
   },
   {
@@ -53,6 +54,7 @@ const NAV: NavGroup[] = [
           { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
         ],
       },
+      { title: 'Masters', items: [{ to: '/vendors', label: 'Vendors', permission: P.ConfigView }] },
     ],
   },
   {

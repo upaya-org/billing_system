@@ -175,6 +175,10 @@ export interface TradeDocument extends TradeSummary {
   }[];
   taxSummary: { taxCodeId: Uuid; label: string; rate: string; base: Amount; amount: Amount }[];
   approval: { requestId: Uuid; status: string; level: number; levels: number; requestedAt: IsoDateTime; decidedAt: IsoDateTime | null } | null;
+  /** Sales invoices: the counter issue takes (TAX, NON_TAX) or "" for the ordinary series. */
+  numberVariant: string;
+  /** Why the document cannot be issued as it stands, e.g. MIXED_TAX_LINES. */
+  problems: { code: string; message: string }[];
 }
 
 export interface TradeLineInput {
