@@ -130,6 +130,27 @@ nvm use 24          # or any Node 24 on PATH
 1. As a PostgreSQL superuser, run [`apps/api/db/bootstrap.sql`](apps/api/db/bootstrap.sql) on the new database. It creates the `migrator`, `app_login` and `report_login` roles and the extensions. Then give the logins passwords (`ALTER ROLE migrator PASSWORD '...'`). The migration runner grants `app_rw` to `app_login` and `report_ro` to `report_login` itself.
 2. Use two different logins: `MIGRATION_DATABASE_URL` is the schema owner (`migrator`); `DATABASE_URL` is the application (`app_login`). Running the API as the schema owner skips the grant model in [security 6.1](docs/security.md).
 
+
+# Masters (62 tables): set up once, then changed rarely
+
+- cfg (22): currency, company, branch, company_setting, calendar_month, first_use, hierarchy_level, hierarchy_node, dimension, dimension_value, party, party_bank_account, customer, vendor, employee, service_type, service, bill_term, bill_term_sequence, payment_mode, reason_code, document_template
+- ledger (14): voucher_type, book, segment, branch, dimension, dimension_value, sub_ledger_type, sub_ledger, account_group, account, account_role, fiscal_year, fiscal_period, number_series
+- tax (11): pack, pack_version, tax_type, tax_code, tax_rate, tax_category, party_rule, threshold, withholding_class, service_type_tax_code, service_tax_code
+- iam (9): principal, permission, role, role_permission, role_assignment, role_assignment_scope, sod_conflict, approval_rule, api_client
+- doc (5): document_type, document_subtype, document_type_status, status_transition, journal_template
+- compliance (1): connector_setting
+
+# Transactional (44 tables): rows added by day-to-day work
+
+- ledger (9): voucher, voucher_line (partitioned), voucher_line_dimension (partitioned), balance_delta, period_balance, cash_balance, period_event, number_counter, period_snapshot
+- doc (9): document, document_line (partitioned), document_line_dimension (partitioned), document_tax_line (partitioned), document_term (partitioned), document_link, linked_journal_decision, deferral_schedule, deferral_schedule_event
+- treasury (8): open_item, allocation, cheque, cheque_event, withholding_certificate, withholding_line, withholding_remittance_item, post_difference_detail
+- recon (4): statement, statement_line, match, finalisation
+- iam (3): approval_request, approval_action, session
+- compliance (2): authority_submission, authority_attempt
+- integration (5): outbox_event, idempotency_key, import_job, import_row_error, notification
+- audit (4): entry, chain_pending, chain, anchor
+
 ### 2. Backend (`apps/api`)
 
 ```bash
