@@ -1,6 +1,5 @@
 import { api } from '../api/client';
 import { PERMISSION_NAME } from './permissions';
-import { env } from '../config/env';
 
 export interface SessionUser {
   id: string;
@@ -15,11 +14,23 @@ export interface SessionUser {
 // --- BFF (target design, docs/security.md 2.3) ------------------------------------------------
 /**
  * apps/api/src/platform/auth/bff.controller.ts (docs/api/README.md):
+ *   POST /auth/login {email, password}     -> {status: 'signedIn'} + session cookie | {status: 'mfaRequired', challenge, sentTo}
+ *   POST /auth/mfa {challenge, code}       -> {status: 'signedIn'} + session cookie
+ *   POST /auth/password/forgot {email}     -> 202 always
+ *   POST /auth/password/set {token, password}
  *   GET  /bff/session -> 200 { user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt } | 401
- *   GET  /bff/login?returnTo=/path -> redirect to Keycloak (Authorization Code + PKCE)
- *   POST /bff/logout  -> 204, session revoked
+ *   POST /bff/logout  -> 200, session revoked
  * Any API call slides the server's idle timeout; GET /bff/session is the keep-alive.
  */
+export type LoginResult = { status: 'signedIn' } | { status: 'mfaRequired'; challenge: string; sentTo: string };
+
+export const signInApi = {
+  login: (email: string, password: string) => api.post<LoginResult>('/auth/login', { body: { email, password } }),
+  verifyCode: (challenge: string, code: string) => api.post<{ status: 'signedIn' }>('/auth/mfa', { body: { challenge, code } }),
+  forgot: (email: string) => api.post<{ status: string }>('/auth/password/forgot', { body: { email } }),
+  setPassword: (token: string, password: string) => api.post<{ status: string }>('/auth/password/set', { body: { token, password } }),
+};
+
 interface BffSession {
   user: { id: string; name: string };
   permissions: string[];
@@ -40,14 +51,10 @@ export async function loadBffSession(signal?: AbortSignal): Promise<SessionUser>
   };
 }
 
-export function bffLoginUrl(returnTo: string): string {
-  return `${env.apiBase}/bff/login?returnTo=${encodeURIComponent(returnTo)}`;
-}
-
-/** Ends the app session; resolves with Keycloak's sign-out page, where the browser goes next. */
-export async function bffLogout(): Promise<string | null> {
+/** Ends the app session. */
+export async function bffLogout(): Promise<void> {
   try {
-    return (await api.post<{ logoutUrl: string | null }>('/bff/logout')).logoutUrl;
+    await api.post('/bff/logout');
   } finally {
     api.setCsrfToken(null);
   }
@@ -64,11 +71,9 @@ const DEV_TOKEN_KEY = 'cfp.devToken';
 interface Claims {
   sub?: string;
   name?: string;
-  preferred_username?: string;
   exp?: number;
   aud?: string | string[];
   realm_access?: { roles?: string[] };
-  resource_access?: Record<string, { roles?: string[] }>;
 }
 
 /** Reads the payload for display and menu gating only; the API does the verification. */
@@ -86,15 +91,11 @@ export function decodeDevToken(token: string): SessionUser {
   const expiresAt = typeof claims.exp === 'number' ? claims.exp * 1000 : null;
   if (expiresAt !== null && expiresAt <= Date.now()) throw new Error('The token has expired.');
 
-  // Same sources as the API guard: realm roles plus the audience client's roles.
-  const audiences = Array.isArray(claims.aud) ? claims.aud : claims.aud ? [claims.aud] : [];
-  const roles = [
-    ...(claims.realm_access?.roles ?? []),
-    ...audiences.flatMap((a) => claims.resource_access?.[a]?.roles ?? []),
-  ];
+  // Same source as the API's development token check: realm_access.roles.
+  const roles = claims.realm_access?.roles ?? [];
   return {
     id: claims.sub,
-    name: claims.name ?? claims.preferred_username ?? claims.sub,
+    name: claims.name ?? claims.sub,
     permissions: new Set(roles.filter((r) => PERMISSION_NAME.test(r))),
     expiresAt,
     idleMs: null,

@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { LedgerModule } from '../ledger';
 import { ConfigurationController } from './api/configuration.controller';
+import { PartiesController } from './api/parties.controller';
 import { AccessService } from './application/access.service';
 import { CompanyService } from './application/company.service';
 import { MasterService } from './application/master.service';
+import { PartyService } from './application/party.service';
 import { ReferenceSync } from './application/reference-sync';
 import { UsersService } from './application/users.service';
 
@@ -14,7 +16,7 @@ import { UsersService } from './application/users.service';
  */
 @Module({
   imports: [LedgerModule],
-  controllers: [ConfigurationController],
-  providers: [MasterService, CompanyService, AccessService, ReferenceSync, UsersService],
+  controllers: [PartiesController, ConfigurationController],
+  providers: [MasterService, PartyService, CompanyService, AccessService, ReferenceSync, UsersService],
 })
 export class ConfigurationModule {}

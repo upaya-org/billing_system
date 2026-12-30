@@ -1,5 +1,5 @@
 /**
- * Documents permissions (PRD 5, maker-checker). Keycloak roles, like the ledger's.
+ * Documents permissions (PRD 5, maker-checker). Granted by app roles, like the ledger's.
  * Who may approve a particular journal is decided in the database: the approver must
  * hold the approval rule's role (iam.role_assignment) and cannot approve their own.
  */

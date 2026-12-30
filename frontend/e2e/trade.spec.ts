@@ -149,14 +149,14 @@ test.beforeAll(async () => {
 });
 
 async function pickParty(page: Page, label: string, name: string) {
-  await page.getByLabel(`${label} search`).fill(run);
+  await page.getByLabel(`${label} Ledger search`).fill(run);
   await page
-    .getByLabel(label, { exact: true })
+    .getByLabel(`${label} Ledger`, { exact: true })
     .selectOption({ label: `${label[0]}${run} · ${name}` });
 }
 
 async function issueAndOpenVoucher(page: Page, prefix: string) {
-  await page.getByRole("button", { name: "Issue and post" }).click();
+  await page.getByRole("button", { name: "Issue and Post" }).click();
   const posted = page.getByText("Posted as voucher");
   await expect(posted).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -175,7 +175,7 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   await page.goto("/sales-invoices/new");
   await pickParty(page, "Customer", names.customer);
   await page.getByLabel("Branch").selectOption({ value: branch.id });
-  await expect(page.getByLabel("Business segment")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Business Segment")).toHaveValue(/.+/);
   await page
     .getByLabel("Line 1 service")
     .selectOption({ label: names.service });
@@ -183,7 +183,7 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   await page.getByLabel("Line 1 quantity").fill("2");
   await page.getByLabel("Line 1 discount").fill("100");
   await page.getByLabel("Line 1 tax").selectOption({ label: names.vat });
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Save Draft" }).click();
   await expect(page).toHaveURL(/\/sales-invoices\/[^/]+$/);
   await expect(
     page.getByRole("row", { name: /^Total 2,242\.00/ }),
@@ -191,11 +191,11 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   const invoiceUrl = await issueAndOpenVoucher(page, "SA");
 
   // Credit note from the invoice page: return 1 of the 2 at the net unit price 950, VAT 171.
-  await page.getByRole("link", { name: "New credit note" }).click();
+  await page.getByRole("link", { name: "Create Credit Note" }).click();
   await expect(page.getByText(names.service)).toBeVisible();
   await page.getByLabel("Reason").selectOption({ label: names.reason });
   await page.getByLabel("Quantity to credit, line 1").fill("1");
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Save Draft" }).click();
   await expect(page).toHaveURL(/\/credit-notes\/[^/]+$/);
   await expect(
     page.getByRole("row", { name: /^Total 1,121\.00/ }),
@@ -208,7 +208,7 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   await page.goto("/purchase-invoices/new");
   await pickParty(page, "Vendor", names.vendor);
   await page.getByLabel("Branch").selectOption({ value: branch.id });
-  await page.getByLabel("Supplier invoice no.").fill(`INV-${run}`);
+  await page.getByLabel("Vendor Invoice Number").fill(`INV-${run}`);
   await page
     .getByLabel("Line 1 service")
     .selectOption({ label: names.service });
@@ -218,16 +218,16 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   await page.getByLabel("Line 2 ledger").selectOption({ label: "5301 · Rent" });
   await page.getByLabel("Line 2 rate").fill("300");
   await page.getByLabel("Line 2 tax").selectOption("none");
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Save Draft" }).click();
   await expect(page).toHaveURL(/\/purchase-invoices\/[^/]+$/);
   await expect(page.getByRole("row", { name: /^Total 890\.00/ })).toBeVisible();
   await issueAndOpenVoucher(page, "PU");
 
   // Debit note: send back the service line, 500 + 90.
-  await page.getByRole("link", { name: "New debit note" }).click();
+  await page.getByRole("link", { name: "Create Debit Note" }).click();
   await page.getByLabel("Reason").selectOption({ label: names.reason });
   await page.getByLabel("Quantity to credit, line 1").fill("1");
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Save Draft" }).click();
   await expect(page.getByRole("row", { name: /^Total 590\.00/ })).toBeVisible();
   await issueAndOpenVoucher(page, "DE");
 

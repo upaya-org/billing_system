@@ -1,6 +1,6 @@
 /**
- * Ledger permissions (PRD 5). Each is a Keycloak role; business roles such as
- * Accountant or Auditor are composite roles that include the ones they need.
+ * Ledger permissions (PRD 5). App roles (Administration > User Roles) grant them by
+ * name (iam.permission, 0028); business roles such as Accountant hold the ones they need.
  * Names marked (db) are also checked inside the ledger's SQL functions.
  */
 export const LedgerPermission = {

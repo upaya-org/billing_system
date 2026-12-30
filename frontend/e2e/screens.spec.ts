@@ -9,7 +9,8 @@ const SCREENS = [
   '/periods/opening-balances', '/accounts', '/account-roles', '/sub-ledgers', '/numbering', '/reference',
   '/reports/trial-balance', '/reports/sub-ledger', '/reports/integrity', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
-  '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments',
+  '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments', '/admin/users', '/admin/api-keys',
+  '/customers', '/vendors',
 ];
 
 // The screens a Viewer may open (the view permissions in global-setup.ts).
@@ -17,7 +18,7 @@ const VIEWER_SCREENS = [
   '/', '/journals', '/journals/drafts', '/periods', '/accounts', '/account-roles', '/sub-ledgers',
   '/numbering', '/reference', '/reports/trial-balance', '/reports/sub-ledger', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
-  '/setup', '/setup/company', '/setup/branches',
+  '/setup', '/setup/company', '/setup/branches', '/customers', '/vendors',
 ];
 
 const WIDTHS = [360, 768, 1280, 1440];
@@ -90,8 +91,8 @@ test('a viewer sees no actions they cannot use', async ({ page }) => {
 test('a modal form has Cancel on the left and closes with it', async ({ page }) => {
   await signIn(page);
   await page.goto('/sub-ledgers');
-  await page.getByRole('button', { name: 'New sub-ledger', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'New sub-ledger' });
+  await page.getByRole('button', { name: 'Create Sub Ledger', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create Sub Ledger' });
   const buttons = dialog.locator('.actions button');
   await expect(buttons.first()).toHaveText('Cancel');
   await buttons.first().click();

@@ -17,7 +17,7 @@ const ALL = [
   'ledger.opening_balances.post', 'ledger.year_end.close',
   'configuration.masters.view', 'configuration.company.manage', 'configuration.structure.manage',
   'configuration.services.manage', 'configuration.tax.manage', 'configuration.billing.manage',
-  'configuration.approvals.manage', 'configuration.users.manage',
+  'configuration.approvals.manage', 'configuration.users.manage', 'configuration.customers.manage', 'configuration.vendors.manage',
   'documents.journals.view', 'documents.journals.draft', 'documents.journals.issue',
   'documents.approvals.decide', 'documents.journal_templates.manage',
   'documents.sales.view', 'documents.sales.draft', 'documents.sales.issue',

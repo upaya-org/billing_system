@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { audit } from '../../../platform/audit/audit';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
+import { AppError } from '../../../platform/http/errors';
 import { PutBranch, PutDimension, PutDimensionValue, PutSegment } from '../api/schemas';
 
 /**
@@ -111,6 +112,25 @@ export class ReferenceService {
       .executeTakeFirstOrThrow();
     await this.record(trx, 'dimension_value', id, before, after);
     return { id, dimensionId, code: after.code, name: after.name, segmentId: after.segment_id, active: after.active };
+  }
+
+  /**
+   * A customer or vendor sub-ledger, opened or renamed by Configuration in the same transaction
+   * as its party (QA plan 1a). The type is given by code; the code is fixed once opened.
+   */
+  async putSubLedgerIn(trx: Tx, ctx: RequestContext, id: string, input: { typeCode: 'CUSTOMER' | 'VENDOR'; code: string; name: string; active: boolean }) {
+    const type = await trx.selectFrom('ledger.sub_ledger_type').select('id').where('code', '=', input.typeCode).executeTakeFirst();
+    if (!type) throw new AppError(422, 'SUB_LEDGER_TYPE_MISSING', `the books have no ${input.typeCode} sub-ledger type; finish Setup > Books first`);
+    const before = await trx.selectFrom('ledger.sub_ledger').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
+    if (before && before.type_id !== type.id) throw new AppError(422, 'SUB_LEDGER_TYPE_MISMATCH', `this sub-ledger is not a ${input.typeCode.toLowerCase()}`);
+    const after = await trx
+      .insertInto('ledger.sub_ledger')
+      .values({ tenant_id: ctx.tenantId, id, type_id: type.id, code: input.code, name: input.name, active: input.active, created_by: ctx.principalId })
+      .onConflict((oc) => oc.columns(['tenant_id', 'id']).doUpdateSet({ name: input.name, active: input.active }))
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.record(trx, 'sub_ledger', id, before, after);
+    return { id, code: after.code, name: after.name, active: after.active, hasPostings: after.has_postings };
   }
 
   private async record(trx: Tx, type: string, id: string, before: unknown, after: unknown) {

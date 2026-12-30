@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import { isApiError } from '../api/errors';
 import { env } from '../config/env';
 import { P, type Permission } from './permissions';
-import { bffLoginUrl, bffLogout, decodeDevToken, devTokenStore, loadBffSession, type SessionUser } from './session';
+import { bffLogout, decodeDevToken, devTokenStore, loadBffSession, type SessionUser } from './session';
 
 type AuthState =
   | { status: 'loading' }
@@ -15,7 +15,7 @@ interface AuthContextValue {
   state: AuthState;
   user: SessionUser | null;
   can: (permission: Permission) => boolean;
-  /** dev-token mode: validates and stores the token. bff mode: redirects to the login. */
+  /** dev-token mode: validates and stores the token. bff mode: loads the session the sign-in page just opened. */
   signIn: (devToken?: string) => void;
   signOut: (reason?: string) => void;
   retry: () => void;
@@ -71,9 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** User-initiated (or idle) sign-out: also revokes the server session in bff mode. */
   const signOut = useCallback(
     (reason?: string) => {
-      // Started before endSession, which clears the CSRF token this call sends. Then the browser goes to
-      // Keycloak's sign-out page, so the Keycloak session ends too and the next sign-in asks for the password.
-      if (env.authMode === 'bff') void bffLogout().then((url) => url && window.location.assign(url)).catch(() => undefined);
+      // Started before endSession, which clears the CSRF token this call sends.
+      if (env.authMode === 'bff') void bffLogout().catch(() => undefined);
       endSession(reason);
     },
     [endSession],
@@ -98,8 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback((devToken?: string) => {
     if (env.authMode === 'bff') {
-      const here = window.location.pathname === '/login' ? '/' : window.location.pathname + window.location.search;
-      window.location.assign(bffLoginUrl(here));
+      setState({ status: 'loading' });
+      setAttempt((a) => a + 1);
       return;
     }
     try {

@@ -3,10 +3,10 @@
 For the DevOps engineer. The backend runs as one Docker image (API, worker and migration runner) next to a PostgreSQL database. The web app is static files on S3, served through CloudFront. Checked on 18 Dec 2026: the image builds, runs migrations, starts the API and worker in production mode, and answers `/health/ready`.
 
 ```
-Browser ──https──> CloudFront ──/v1/*, /bff/*, /health/*──> API (container, port 3010) ──> PostgreSQL 17
+Browser ──https──> CloudFront ──/v1/*, /auth/*, /bff/*, /health/*──> API (container, port 3010) ──> PostgreSQL 17
                       │                                       worker (same image)  ──┘
                       └──everything else──> S3 bucket (frontend/dist)
-API and browser ──https──> Keycloak (staging realm)
+API ──https──> AWS SES (sign-in codes, invites, password resets)
 ```
 
 **Why one CloudFront distribution for both:** the API has no CORS on purpose, and the sign-in session is a cookie. Both only work when the browser sees the web app and the API on **one origin**. Do not give the API its own public domain for the browser.
@@ -19,8 +19,8 @@ API and browser ──https──> Keycloak (staging realm)
 | 2 | PostgreSQL 17 (RDS is fine) with the `btree_gist`, `ltree` and `pg_trgm` extensions available. Automated backups and point-in-time restore on | DevOps | `select * from pg_available_extensions where name in ('btree_gist','ltree','pg_trgm')` |
 | 3 | The database is reachable from the API host only, not from the internet | DevOps | security group / firewall |
 | 4 | TLS in front of the API (ALB or reverse proxy). The API speaks plain HTTP on 3010; never expose 3010 to the internet | DevOps | |
-| 5 | Keycloak staging realm set up (section 3). The API host can reach the Keycloak URL (it fetches keys and swaps the sign-in code there) | DevOps + backend | `curl <AUTH_ISSUER>/.well-known/openid-configuration` from the API host |
-| 6 | Secrets generated and stored in the secret store, not in git: two database passwords, `AUTH_CLIENT_SECRET`, `SESSION_SECRET` | DevOps | `openssl rand -base64 48` for `SESSION_SECRET` |
+| 5 | SES set up (section 3): the `MAIL_FROM` address or domain verified, out of the SES sandbox (or staff addresses verified), and the API host's role may `ses:SendEmail` | DevOps | `aws sesv2 get-account` from the API host |
+| 6 | Secrets generated and stored in the secret store, not in git: two database passwords, `SESSION_SECRET` | DevOps | `openssl rand -base64 48` for `SESSION_SECRET` |
 | 7 | CloudFront domain decided (for example `https://billing-staging.example.com`). It becomes `PUBLIC_ORIGIN` | DevOps | |
 
 ## 2. Database, once
@@ -36,9 +36,13 @@ This creates three logins: `migrator` (owns the schema, runs migrations), `app_l
 
 **Do not** make the application login a superuser or the database owner, whatever a local note says. The API must run as `app_login` so that the database's grants and row-level security apply (security 6.1). Run `bootstrap.sql` only once: a second run stops at `CREATE ROLE`.
 
-## 3. Keycloak staging realm
+## 3. Email and the first admin
 
-Follow [keycloak.md](keycloak.md): create the realm, generate and import the client and roles with `apps/api/scripts/keycloak-import.mjs <PUBLIC_ORIGIN>`, copy the client secret, then create the first admin and sign in once. Create at least two admins for staging, because nobody may approve their own journal.
+People sign in with an email and password (security 2). The API emails 2FA codes, invites and reset links through AWS SES v2:
+
+1. In SES (the `AWS_REGION` below), verify the sender domain or address used in `MAIL_FROM`. While the account is in the SES sandbox, verify each staff address too, or request production access.
+2. Give the API host's instance role `ses:SendEmail` on that identity. No access keys in `.env`: the SDK uses the instance role.
+3. After migrations and the company profile exist, create the first admin: `docker compose run --rm api node dist/src/create-admin.js --email <you> --name "<Your Name>"`. It prints and emails a set-password link (48 hours). Create at least two admins for staging, because nobody may approve their own journal; add the second on Administration > Users.
 
 ## 4. Settings (`apps/api/.env` on the host)
 
@@ -50,12 +54,12 @@ Copy `apps/api/.env.example` and fill it in. Single-quote URLs; percent-encode s
 | `TENANT_ID` | One UUID for this deployment. Never change it after the first data |
 | `DATABASE_URL` | `postgres://app_login:<pw>@<db-host>:5432/billing` |
 | `MIGRATION_DATABASE_URL` | `postgres://migrator:<pw>@<db-host>:5432/billing` |
-| `AUTH_ISSUER` | `https://auth-staging.upaya.com.np/realms/<realm>` |
-| `AUTH_AUDIENCE` | `cfp-api` |
-| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET` | `cfp-web` and its secret |
+| `MAIL_TRANSPORT` | `ses` (required in production with sign-in on) |
+| `MAIL_FROM` | `'Upaya Billing <no-reply@<verified domain>>'` |
+| `AWS_REGION` | The SES region, e.g. `ap-south-1` |
 | `PUBLIC_ORIGIN` | The CloudFront URL, https |
 | `SESSION_SECRET` | 32+ random characters |
-| `AUTH_DISABLED`, `AUTH_DEV_SHARED_SECRET` | Leave out |
+| `AUTH_DISABLED`, `AUTH_DEV_SHARED_SECRET`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | Leave out (development tokens only) |
 
 Check the file before starting anything. It prints nothing when the settings are valid, and names each bad setting otherwise:
 
@@ -97,7 +101,7 @@ CloudFront distribution:
 |---|---|
 | Origin 1 | The S3 bucket, private, through Origin Access Control |
 | Origin 2 | The API's TLS endpoint (ALB or proxy), HTTPS only |
-| Behaviours `/v1/*`, `/bff/*`, `/health/*` | Origin 2. All HTTP methods. Cache policy **CachingDisabled**. Origin request policy **AllViewerExceptHostHeader**, so cookies, query strings and the `Authorization`, `X-CSRF-Token` and `Idempotency-Key` headers reach the API |
+| Behaviours `/v1/*`, `/auth/*`, `/bff/*`, `/health/*` | Origin 2. All HTTP methods. Cache policy **CachingDisabled**. Origin request policy **AllViewerExceptHostHeader**, so cookies, query strings and the `Authorization`, `X-CSRF-Token` and `Idempotency-Key` headers reach the API |
 | Default behaviour | Origin 1, GET and HEAD, cached. A CloudFront Function on viewer request sends app routes to `/index.html` (below) |
 | Response headers policy (default behaviour) | `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, plus HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()` |
 
@@ -117,7 +121,7 @@ function handler(event) {
 |---|---|
 | `curl https://<origin>/health/ready` | `{"status":"ok"}` through CloudFront |
 | `curl -i https://<origin>/v1/ledger/book` | `401` with a JSON problem body, not the web page |
-| Open `https://<origin>/journals` | The sign-in page loads; "Sign in" goes to Keycloak and comes back signed in |
+| Open `https://<origin>/journals` | The sign-in page asks for email and password; with Email 2FA on, a code arrives by email and signs you in |
 | `docker compose logs worker` | `Worker connected and looking for jobs` |
 | `select name from migration.schema_migration order by name desc limit 1` | The newest file in `apps/api/db/migrations` |
 
@@ -129,6 +133,6 @@ function handler(event) {
 
 ## 9. Known limits on staging
 
-- Access is decided only by Keycloak roles. Administration, Roles and permissions in the app saves permissions that the API does not read yet; do not rely on it.
-- No user-management screen in the app yet; users are created in Keycloak.
+- Access is decided by app roles (Administration > User Roles, Users, Role Assignments); changes apply at once.
+- Sign-in has account lockout but no per-IP limit; add a rate limit on `/auth/*` at CloudFront or a WAF.
 - Sales, purchases, receipts and payments, tax and reconciliation have no API yet (`frontend/PROGRESS.md`, PRD coverage).

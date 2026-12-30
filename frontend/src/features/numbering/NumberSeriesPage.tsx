@@ -235,8 +235,16 @@ function CreateSeriesForm({ years, onDone }: { years: { id: string; code: string
             onChange={(e) => set('code', e.target.value || null)}
           />
         </Field>
-        <Field label="Variant" hint="Leave empty for the ordinary series. TAX and NON_TAX keep separate counters for one voucher type" error={fe.variant}>
-          <input value={form.variant} maxLength={30} pattern="[A-Z_]{0,30}" onChange={(e) => set('variant', e.target.value.toUpperCase())} />
+        <Field
+          label="Variant"
+          hint="Sales invoices only: once a branch has TAX and NON_TAX series, invoices with VAT take the TAX counter and the rest NON_TAX"
+          error={fe.variant}
+        >
+          <select value={form.variant} onChange={(e) => set('variant', e.target.value)}>
+            <option value="">None (ordinary series)</option>
+            <option value="TAX">TAX: tax invoices</option>
+            <option value="NON_TAX">NON_TAX: invoices without VAT</option>
+          </select>
         </Field>
         <Field label="Restart cycle" error={fe.restartCycle}>
           <select value={form.restartCycle} onChange={(e) => set('restartCycle', e.target.value as RestartCycle)}>

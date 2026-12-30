@@ -101,7 +101,8 @@ export class ApiClient {
 
     if (!response.ok) {
       const error = new ApiError(toProblem(response, payload));
-      if (error.status === 401) this.unauthorizedListener?.();
+      // A wrong password at /auth/login is not the end of a session.
+      if (error.status === 401 && !path.startsWith('/auth/')) this.unauthorizedListener?.();
       throw error;
     }
     // A 200 that is not JSON is the web page served for an API path (proxy or CDN routing).

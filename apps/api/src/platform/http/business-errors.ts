@@ -17,6 +17,8 @@ export const BUSINESS_DB_ERRORS: Record<string, DbErrorMapping> = {
   BL040: { status: 422, code: 'SEGMENT_OR_DIMENSION_INVALID' },
   BL041: { status: 422, code: 'LEDGER_RULE_BROKEN' },
   BL042: { status: 422, code: 'MASTER_INACTIVE' },
+  BL043: { status: 422, code: 'TAX_ID_INVALID' },
+  BL044: { status: 422, code: 'MIXED_TAX_LINES' },
   BL050: { status: 422, code: 'ALLOCATION_INVALID' },
   BL060: { status: 422, code: 'BALANCE_WOULD_GO_NEGATIVE' },
   BL070: { status: 403, code: 'APPROVAL_NOT_ALLOWED' },

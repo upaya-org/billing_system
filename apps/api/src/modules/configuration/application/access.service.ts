@@ -11,7 +11,7 @@ import { toJson } from './master.service';
 /**
  * Database-side access control (0007): which roles carry which business permissions
  * (approve journal, post without approval, ...), who holds which role, and with what
- * data scope. Keycloak roles still decide which API routes a person may call; these
+ * data scope. Since 0028 these roles also decide which API routes a person may call; these
  * decide approvals and which documents they see (docs/security.md 3).
  */
 export const SetRolePermissions = z.strictObject({ permissionIds: z.array(z.number().int().min(1).max(32767)).max(200) });
@@ -43,16 +43,18 @@ export class AccessService {
 
   permissionCatalog(ctx: RequestContext) {
     return this.database.tx(ctx, async (trx) => {
-      const { rows } = await sql<{ id: number; module: string; action: string; is_special: boolean }>`
-        SELECT id, module, action, is_special FROM iam.permission ORDER BY module, action`.execute(trx);
+      const { rows } = await sql<{ id: number; module: string; action: string; is_special: boolean; name: string }>`
+        SELECT id, split_part(name, '.', 1) || '.' || split_part(name, '.', 2) AS module, split_part(name, '.', 3) AS action,
+               is_special, name
+          FROM iam.permission ORDER BY name`.execute(trx);
       return {
         items: rows.map((r) => ({
           id: r.id,
           module: r.module,
           action: r.action,
-          /** The stable name, as stored: module.action. */
-          name: `${r.module}.${r.action}`,
-          moduleLabel: permissionLabel(r.module),
+          /** The name the API checks (0028). */
+          name: r.name,
+          moduleLabel: r.module.split('.').map(permissionLabel).join(': '), // "Documents: Sales"
           label: permissionLabel(r.action),
           isSpecial: r.is_special,
         })),

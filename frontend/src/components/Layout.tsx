@@ -41,6 +41,7 @@ const NAV: NavGroup[] = [
           { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
         ],
       },
+      { title: 'Masters', items: [{ to: '/customers', label: 'Customers', permission: P.ConfigView }] },
     ],
   },
   {
@@ -53,6 +54,7 @@ const NAV: NavGroup[] = [
           { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
         ],
       },
+      { title: 'Masters', items: [{ to: '/vendors', label: 'Vendors', permission: P.ConfigView }] },
     ],
   },
   {
@@ -126,6 +128,7 @@ const NAV: NavGroup[] = [
           { to: '/admin/users', label: 'Users', permission: P.UsersManage },
           { to: '/admin/roles', label: 'User Roles', permission: P.UsersManage },
           { to: '/admin/role-assignments', label: 'Role Assignments', permission: P.UsersManage },
+          { to: '/admin/api-keys', label: 'API Keys', permission: P.UsersManage },
         ],
       },
       { title: 'Workflow', items: [{ to: '/admin/approval-rules', label: 'Approval Rules', permission: P.ConfigView }] },
@@ -274,6 +277,7 @@ export function Layout() {
             type="button"
             id="nav-user-button"
             className="user-chip"
+            aria-label={`Signed in as ${user?.name ?? ''}`}
             aria-expanded={open === 'user'}
             aria-controls="nav-user-menu"
             onClick={() => toggle('user')}

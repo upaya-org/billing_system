@@ -7,7 +7,7 @@ Source: `beta_prd_updated.md` (sections 5, 7, 8.3, 8.4, 9, 10), the Technical Pl
 
 The goal is that no one reads or changes a customer's books without being allowed to, and that any attempt is seen and can be proved afterwards. With 2 to 5 engineers we get there by pushing the hard rules down into the layers that cannot forget them, not by adding more tools.
 
-1. **One cloud account per customer stack.** Each customer gets its own account (or project/subscription) with its own network, database, keys and backups. A bug or a stolen credential in one stack cannot reach another. Shared services (Keycloak, CI/CD, monitoring, log archive) live in separate accounts.
+1. **One cloud account per customer stack.** Each customer gets its own account (or project/subscription) with its own network, database, keys and backups. A bug or a stolen credential in one stack cannot reach another. Shared services (CI/CD, monitoring, log archive) live in separate accounts.
 2. **PostgreSQL is the last line of defence.** The app connects as a role that cannot bypass row-level security, cannot update or delete issued documents, vouchers or audit rows, and cannot change the schema. A bug in NestJS then fails closed instead of leaking or rewriting data.
 3. **Deny by default in the API.** Every endpoint declares the permission it needs (action on module, PRD 5); an endpoint without a declaration does not start. Data scope is applied in SQL and backed by row-level security.
 4. **Tokens never live in the browser.** The web app uses a backend-for-frontend session (HttpOnly, Secure, SameSite cookie); integrators use OAuth 2.0 client credentials with short-lived tokens, preferably signed with a private key instead of a shared secret.
@@ -35,8 +35,8 @@ Section 16 lists what must be in place for the Sri Lanka pilot and what can wait
 | Ledger and issued documents | The legal books; tampering is fraud, loss is an audit failure | PostgreSQL, PDFs in object storage |
 | Party data (customers, vendors, contacts, tax IDs, bank details) | Personal and commercial data; bank details enable payment fraud | PostgreSQL, bank details field-encrypted |
 | Tax authority credentials (RAMIS, later CBMS) | Let someone file or alter returns in the customer's name | Secret store, field-encrypted in DB |
-| User identities and sessions | Every other control depends on them | Keycloak |
-| API client credentials | Machine access to post documents | Keycloak |
+| User identities and sessions | Every other control depends on them | `iam.principal`, `iam.credential`, `iam.session` (2.1) |
+| API client credentials | Machine access to post documents | `iam.api_client` (hashed keys) |
 | Audit log and anchors | Proof of who did what | PostgreSQL plus write-once storage |
 | Encryption keys | Unlock all of the above | Cloud key service |
 | Source code, CI/CD, Terraform state | A compromise here reaches every customer at once | GitHub, CI, state bucket |
@@ -46,7 +46,7 @@ Section 16 lists what must be in place for the Sri Lanka pilot and what can wait
 
 | Actor | Example | Main controls |
 |---|---|---|
-| External attacker on the internet | Credential stuffing, API abuse, injection, scanning for exposed admin consoles | MFA, Keycloak brute-force lockout, WAF and rate limits, private admin endpoints, input validation (sections 2, 5, 9) |
+| External attacker on the internet | Credential stuffing, API abuse, injection, scanning for exposed admin consoles | email 2FA, account lockout, WAF and rate limits, private admin endpoints, input validation (sections 2, 5, 9) |
 | Authenticated user overreaching | Reading another branch's data by changing an id in the URL; approving own invoice | Permission guard, data scope in SQL plus RLS, no self-approval in the DB (sections 3, 6) |
 | Malicious insider at the customer | Changing a vendor's bank details then approving a payment; voiding to hide a sale | Segregation of duties, approval on bank-detail change, step-up MFA, hash-chained audit, alerts (sections 3, 7, 11) |
 | Malicious or careless operator (us) | Engineer editing data in production; leaked cloud key | No standing access, two-person data access, no long-lived keys, separate log archive (sections 10, 12) |
@@ -54,53 +54,53 @@ Section 16 lists what must be in place for the Sri Lanka pilot and what can wait
 | Supply-chain attacker | Malicious npm package, poisoned base image or GitHub Action | Lockfiles, pinning, scanning, review, least-privilege CI (section 8) |
 | Cross-tenant leak (future pooled mode) | Query without tenant filter | `tenant_id` on every key plus RLS on `tenant_id` from day one, isolation tests in CI (section 6) |
 
-## 2. Identity and authentication (Keycloak)
+## 2. Identity and authentication (own sign-in)
 
-Decided: one central Keycloak that we run, one realm per customer (Technical Plan 5, 11). OIDC for users, OAuth 2.0 client credentials for API clients, SAML or OIDC federation to a customer's own identity provider in Phase 2.
+Changed 30 Dec 2026 (QA plan item 4): Keycloak is removed. Each deployment signs people in itself, with an email and password and email 2FA, and integrations use API keys. Identity data stays in the customer's own database, so there is no shared identity service to harden. SSO with a customer's identity provider (SAML or OIDC) is a later option.
 
-### 2.1 Hardening the shared Keycloak
+### 2.1 What is stored
 
-A shared Keycloak is the one component that, if taken over, reaches every customer. So it gets the strictest treatment.
-
-- **Admin console is not on the internet.** The `master` realm and `/admin` paths are reachable only from our operations network (VPN or zero-trust access), never through the public hostname. Customer realms expose only the login and token endpoints.
-- **Master realm users** are our named operators only, with hardware-key MFA (WebAuthn), no shared accounts. Customer Tenant Admins manage users through our app's Users screen, which calls the Keycloak admin API with a service account limited to that one realm; they never get Keycloak console access.
-- Keycloak runs in the shared-services account, with its own PostgreSQL, encrypted at rest, backed up like a customer stack.
-- Upgrade Keycloak within 14 days of a security release (section 12).
-- **Recommendation (S-2):** keep the shared instance for the pilot, as decided. If a customer's contract or residency rules require identity data in-country or isolated, the Terraform module can deploy a Keycloak per stack; the app does not change.
+| Data | Where | How |
+|---|---|---|
+| Users | `iam.principal` (kind `User`), sign-in email unique per tenant (case-insensitive) | Created on Administration > Users or with `npm run users:create-admin` |
+| Passwords | `iam.credential.password_hash` | scrypt (N=2^15, r=8, p=1, 16-byte salt), parameters stored with the hash; constant-time compare; a missing password costs the same time as a wrong one |
+| Invite and reset links, 2FA challenges | `iam.auth_token` | Random 256-bit values, stored as sha256 only, single use: invite 48 hours, reset 1 hour, 2FA code 10 minutes and 5 tries |
+| API keys | `iam.api_client` | `upk_<prefix>_<secret>`; the prefix and the sha256 of the secret are kept, the key is shown once |
+| Rights | `iam.role_permission` by name (`iam.permission.name`, 0028) | Read on every request through `iam.permissions_of`, so role changes apply at once |
 
 ### 2.2 User sign-in
 
-| Control | Setting (proposal) |
+| Control | Setting |
 |---|---|
-| MFA | Required for every user from first login. TOTP app at minimum; WebAuthn (passkeys or security keys) offered. No SMS OTP as the only factor |
-| Password policy | Minimum 12 characters, checked against a breached-password list; no forced periodic change (current NIST guidance favours length and breach checks over rotation) |
-| Brute force | Keycloak brute-force detection on: temporary lockout after 5 failures, growing wait, alert on spikes (section 11) |
-| Account recovery | Reset link by email plus MFA; MFA reset only by the Tenant Admin, logged and alerted |
-| Joiners and leavers | Disabling a user in our app disables them in Keycloak and revokes all sessions immediately |
-| Quarterly access review | Report per customer: users, roles, last login, API clients, unused for 90 days. Tenant Admin signs it off (PRD 8.3) |
+| Password | 10 to 128 characters, not the email, at least 4 different characters. No forced periodic change. Breached-password check: not done yet |
+| Email 2FA | A 6-digit code emailed after the password. On for everyone with the company switch (Administration > Users, Sign-in Security; `cfg.company.mfa_email`), or per user (Require Email 2FA) |
+| Brute force | 5 wrong passwords lock the account for 15 minutes (audited). The error never says whether the email exists. Per-IP limits: at the proxy or WAF (section 9) |
+| Account recovery | "Forgot password" emails a reset link; the answer is the same whether or not the email has an account. Admins can send an invite or reset link from Users |
+| Joiners and leavers | Disabling a user, changing their roles or email, or setting a new password ends all their sessions at once |
+| First admin | `npm run users:create-admin -- --email ... --name ...` gives SUPER_ADMIN and prints and emails a set-password link; also the way back in if every admin is locked out |
+| Email | AWS SES v2 (`MAIL_TRANSPORT=ses`, `MAIL_FROM`, `AWS_REGION`, credentials from the AWS chain). `MAIL_TRANSPORT=log` prints emails to the API log and is refused in production when sign-in is on |
+| Quarterly access review | Report per customer: users, roles, last seen, API keys and last use. Tenant Admin signs it off (PRD 8.3) |
 
 ### 2.3 Web sessions
 
-**Recommendation:** backend-for-frontend (BFF). The NestJS app is a confidential OIDC client; it does the Authorization Code + PKCE flow, keeps the tokens server-side and gives the browser only a session cookie. Access and refresh tokens are never in `localStorage` or JavaScript, so an XSS bug cannot steal them.
+Backend-for-frontend: the browser holds only an HttpOnly session cookie; there are no tokens in `localStorage` or JavaScript.
 
 | Setting | Value |
 |---|---|
-| Cookie | `HttpOnly`, `Secure`, `SameSite=Lax` (or `Strict` if SSO redirects allow), `__Host-` prefix, no `Domain` attribute |
-| Session store | PostgreSQL table (no Redis needed); session id is random 256-bit, stored hashed |
-| Idle timeout | 30 minutes (proposal; finance apps often use 15 to 30) |
-| Absolute lifetime | 12 hours, then full sign-in with MFA |
-| CSRF | SameSite cookie plus a CSRF token header on every state-changing request; the API rejects state-changing requests without it |
-| Session list | "Devices and sessions" screen (PRD 5, menu Admin) shows active sessions; user and Tenant Admin can revoke |
-| Logout | Ends the app session and the Keycloak session (back-channel logout) |
+| Cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix, no `Domain` attribute (plain `cfp_session` only when `PUBLIC_ORIGIN` is http, for local work) |
+| Session store | `iam.session`; session id is random 256-bit, stored as sha256 |
+| Idle timeout | 30 minutes (`SESSION_IDLE_MINUTES`) |
+| Absolute lifetime | 12 hours (`SESSION_ABSOLUTE_HOURS`), then sign in again |
+| CSRF | SameSite cookie plus `X-CSRF-Token` (HMAC of the session id with `SESSION_SECRET`) on every request other than GET, HEAD and OPTIONS |
+| Logout | Ends the session |
 
-**Implemented (17 Dec 2026)** in `apps/api/src/platform/auth` (`bff.controller.ts`, `sessions.ts`, `oidc.ts`, `auth.guard.ts`), switched on by `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `PUBLIC_ORIGIN` and `SESSION_SECRET`:
+In `apps/api/src/platform/auth` (`bff.controller.ts`, `sign-in.service.ts`, `sessions.ts`, `api-keys.ts`, `auth.guard.ts`), switched on by `PUBLIC_ORIGIN` and `SESSION_SECRET`:
 
-- `GET /bff/login?returnTo=/path` sets a signed 10-minute login cookie (state, nonce, PKCE verifier) and redirects to the realm. `returnTo` must be a same-origin path; anything else becomes `/`.
-- `GET /bff/callback` checks state, swaps the code (client_secret_basic, PKCE S256), verifies the ID token (audience = client id, nonce) and the access token (audience = `AUTH_AUDIENCE`), upserts `iam.principal`, stores the session (`iam.session`, sha256 of a 256-bit id) and sets `__Host-cfp_session` (plain `cfp_session` only when `PUBLIC_ORIGIN` is http, for local work).
-- `GET /bff/session` returns `{ user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt }` or 401. `POST /bff/logout` needs the CSRF token, revokes the session and returns 204.
-- The guard accepts either a bearer token or the session cookie. With the cookie, every request other than GET, HEAD and OPTIONS must send `X-CSRF-Token` (HMAC of the session id with `SESSION_SECRET`).
-- Permissions are taken from the access token at sign-in and kept on the session (0021), so a role change in Keycloak applies at the next sign-in (12 hours at most). Revoking the session or deactivating the principal applies at once. Tokens are not stored.
-- Not done yet: ending the Keycloak session on logout (needs the stored ID token or refresh token, or a front-channel redirect), the "Devices and sessions" screen, step-up MFA (2.4).
+- `POST /auth/login {email, password}` gives `{status: 'signedIn'}` and the cookie, or `{status: 'mfaRequired', challenge, sentTo}` after emailing a code; `POST /auth/mfa {challenge, code}` then sets the cookie. Wrong password, unknown email and locked account all answer 401 `INVALID_CREDENTIALS`.
+- `POST /auth/password/forgot {email}` (always 202) and `POST /auth/password/set {token, password}` (invite or reset link; ends other links and all sessions).
+- `GET /bff/session` returns `{ user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt }` or 401. `POST /bff/logout` needs the CSRF token.
+- The guard accepts the session cookie, an API key (`Authorization: Bearer upk_...`), or outside production a development HS256 token (`AUTH_DEV_SHARED_SECRET`; its permissions come from the token).
+- Not done yet: the "Devices and sessions" screen, step-up MFA (2.4), TOTP or passkeys as a second factor.
 
 ### 2.4 Step-up authentication
 
@@ -170,7 +170,7 @@ Decided: OAuth 2.0 client credentials; API clients carry roles and scopes like u
 | Risk | Where it is handled |
 |---|---|
 | API1 Broken object level authorization | Scoped repositories plus RLS (3.1 items 2 and 4); automated tests that try every id-based route with a user from another scope |
-| API2 Broken authentication | Keycloak, MFA, BFF sessions, short-lived client tokens (2, 4) |
+| API2 Broken authentication | scrypt passwords, email 2FA, lockout, BFF sessions, hashed API keys (2, 4) |
 | API3 Broken object property level authorization | Explicit request and response DTOs; unknown fields rejected; no mass assignment (5.2) |
 | API4 Unrestricted resource consumption | Rate limits, page size caps, body size limits, report and export run as background jobs with quotas (5.5) |
 | API5 Broken function level authorization | Deny-by-default route guard with CI check (3.1 item 1) |
@@ -211,7 +211,7 @@ Gotenberg runs headless Chromium on HTML that contains user-entered text. That i
 | Layer | Limit (proposal, tune after load test) |
 |---|---|
 | Edge (WAF or load balancer) | Per-IP request rate; managed rule sets for common attacks; geo or IP restrictions only if a customer asks |
-| Keycloak | Brute-force detection on login and token endpoints |
+| `/auth/login`, `/auth/mfa` | Account lockout (2.2); add a per-IP rate limit at the proxy |
 | App, per user | For example 20 requests/s burst, lower for exports and reports |
 | App, per API client | Set per client; default sized to the PRD burst (500 documents/s for 10 minutes) only for clients that need it |
 | Expensive work | Reports, exports and imports run as Graphile Worker jobs with per-tenant concurrency limits |
@@ -251,12 +251,12 @@ The database has no public endpoint, lives in isolated subnets, accepts only TLS
 | Data | Protection |
 |---|---|
 | In transit, public | TLS 1.2 minimum, TLS 1.3 preferred; HSTS; certificates from the cloud's certificate service, auto-renewed |
-| In transit, internal | TLS from app to PostgreSQL (`sslmode=verify-full`), to object storage, to Keycloak; Gotenberg on a private network only |
+| In transit, internal | TLS from app to PostgreSQL (`sslmode=verify-full`), to object storage, to SES; Gotenberg on a private network only |
 | At rest, database and backups | Cloud storage encryption with a customer-managed key per customer stack |
 | At rest, object storage | Server-side encryption with the stack's key; object lock for issued PDFs, authority payloads and audit anchors (decided) |
 | Bank details, tax authority credentials, webhook secrets | Field-level envelope encryption: a data key per record type wrapped by the stack's key in the key service; AES-256-GCM; key id stored with the ciphertext so keys can rotate |
 | API client secrets, session ids | Stored as hashes only (decided for client secrets) |
-| Passwords | Only in Keycloak (its hashing); never in our database |
+| Passwords | scrypt hashes in `iam.credential`; never logged, never returned |
 
 Key management:
 
@@ -301,7 +301,7 @@ Key management:
 | Account | Holds | Who can reach it |
 |---|---|---|
 | Organization root | Billing and account guardrails only | Two named owners, hardware MFA, no daily use |
-| Shared services | Keycloak, CI/CD runners if self-hosted, monitoring, container registry | Operators through SSO |
+| Shared services | CI/CD runners if self-hosted, monitoring, container registry | Operators through SSO |
 | Log archive | Cloud audit logs, database audit logs, audit anchors copy; object lock | Write from all accounts, read by security owner; nobody can delete |
 | Backup vault | Cross-account backup copies with lock | Restore role only |
 | One per customer stack | Network, app containers, PostgreSQL, storage, keys, secrets | Pipeline and time-limited operator access |
@@ -376,7 +376,7 @@ Under the technology transfer agreement we operate the Sri Lanka pilot, so our o
 | Application logs | Requests (method, route, status, latency, user or client id, correlation id), errors | 90 days hot, 1 year archive | Grafana Loki, then log archive |
 | Cloud audit logs | Every control-plane action in every account | 1 year hot, longer in archive | Log archive account, object lock |
 | Database audit | DDL, role changes, all `ops_ro` and `break_glass` statements | 1 year | Log archive |
-| Keycloak events | Logins, failures, MFA changes, admin events | 1 year | Log archive |
+| Sign-in events | Lockouts, password sets, user and role changes (`audit.entry`) | 1 year | Log archive |
 
 Logs must never contain: passwords, tokens, session ids, full bank account numbers, tax authority credentials or full request bodies. A logging helper redacts known fields, and a test checks it.
 
@@ -409,7 +409,6 @@ Security alerts page the on-call engineer and are also visible to the customer's
 | Medium and low | Next regular update |
 | Node.js | Supported LTS only; upgrade before end of life |
 | PostgreSQL | Managed minor versions applied within 30 days; major version before end of support |
-| Keycloak | Security releases within 14 days |
 | Base images | Rebuilt and redeployed weekly |
 
 A vulnerability register (a simple tracked list) records each finding, its owner, due date and closure, so an auditor can see the history.
@@ -449,12 +448,12 @@ Roles: incident commander (one of the senior engineers), communicator (Subash or
 | ZAP baseline DAST | Nightly on staging |
 | Terraform policy checks and drift detection | Every PR and nightly |
 | Restore test | Monthly per stack (decided) |
-| External penetration test (web app, API, Keycloak, cloud configuration) | Before pilot go-live, then yearly and after major changes (PRD 8.3) |
+| External penetration test (web app, API, sign-in, cloud configuration) | Before pilot go-live, then yearly and after major changes (PRD 8.3) |
 | Access review | Quarterly (PRD 8.3) |
 | Incident tabletop | Before pilot go-live, then yearly |
 | ISO 27001 readiness | After the pilot (Technical Plan 10) |
 
-The penetration test brief should name the highest-value targets: object-level authorization, segregation-of-duties bypass, void and bank-detail flows, API client token handling, Keycloak admin exposure, PDF rendering SSRF, and cross-tenant access.
+The penetration test brief should name the highest-value targets: object-level authorization, segregation-of-duties bypass, void and bank-detail flows, API key handling, sign-in and password reset flows, PDF rendering SSRF, and cross-tenant access.
 
 ## 16. Pilot must-haves versus later
 
@@ -463,7 +462,7 @@ Keeping this achievable for 2 to 5 engineers. Effort is in addition to the Techn
 | Control | Pilot (Sri Lanka) | Later |
 |---|---|---|
 | Account per stack, log archive, backup vault, org guardrails | Yes | - |
-| Private Keycloak admin, MFA for all, brute-force detection | Yes | WebAuthn as default factor |
+| Email 2FA (company switch or per user), lockout | Yes | TOTP or WebAuthn as a stronger factor |
 | BFF sessions, CSRF, security headers, step-up MFA | Yes | - |
 | Deny-by-default guard, scoped repositories, RLS (scope and tenant), DB roles and triggers | Yes | - |
 | SoD conflict warnings in role editor | Warning in access review report | Warning in role editor |
@@ -479,14 +478,14 @@ Keeping this achievable for 2 to 5 engineers. Effort is in addition to the Techn
 | Penetration test, restore test, tabletop | Yes, go-live gates | Yearly |
 | ISO 27001 or SOC 2 | - | After pilot |
 
-Rough added effort: about 4 to 6 engineer-weeks across Phase 0 and Phase 1 (account setup and guardrails, Keycloak hardening, authorization test suite, logging and alerts), plus the external penetration test as a purchase. This is an estimate to confirm when the build plan is made.
+Rough added effort: about 4 to 6 engineer-weeks across Phase 0 and Phase 1 (account setup and guardrails, sign-in hardening, authorization test suite, logging and alerts), plus the external penetration test as a purchase. This is an estimate to confirm when the build plan is made.
 
 ## 17. Decisions needed
 
 | ID | Question | Recommendation | Who |
 |---|---|---|---|
 | S-1 | Which cloud for the Sri Lanka pilot? | Decide after S-3; any major cloud fits this design | Subash |
-| S-2 | Keep one shared Keycloak with a realm per customer? | Keep for the pilot with the hardening in 2.1; per-stack Keycloak only if a contract requires it | Subash |
+| S-2 | ~~Keep one shared Keycloak with a realm per customer?~~ | Closed 30 Dec 2026: Keycloak removed; each deployment signs people in itself (2) | Subash |
 | S-3 | Data residency for the Sri Lanka tenant, including backups, logs and the DR region | Confirm before choosing the cloud; **verify with local adviser** and the TTA | Subash, Sri Lanka adviser |
 | S-4 | Keys held by us in the cloud key service, or by the customer? | Cloud key service per stack for the pilot | Subash |
 | S-5 | Which of our staff may access the pilot's data, from where, and what the customer is told | Named operators only, time-limited, masked by default; put it in the TTA | Subash, legal |

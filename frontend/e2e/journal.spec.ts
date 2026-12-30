@@ -8,18 +8,18 @@ test('draft a journal, issue it, and see it in the ledger', async ({ page }) => 
 
   await page.goto('/journals/new');
   await page.getByLabel('Branch').selectOption({ label: 'CMB · Colombo' });
-  await expect(page.getByLabel('Business segment')).toHaveValue(/.+/); // filled from the branch default
+  await expect(page.getByLabel('Business Segment')).toHaveValue(/.+/); // filled from the branch default
   await page.getByLabel('Narration', { exact: true }).fill(narration);
-  await page.getByLabel('Line 1 account').selectOption({ label: '1101 · Cash in Hand' });
+  await page.getByLabel('Line 1 ledger').selectOption({ label: '1101 · Cash in Hand' });
   await page.getByLabel('Line 1 debit').fill('2500');
-  await page.getByLabel('Line 2 account').selectOption({ label: '3101 · Stated Capital' });
+  await page.getByLabel('Line 2 ledger').selectOption({ label: '3101 · Stated Capital' });
   await page.getByLabel('Line 2 credit').fill('2500');
   await expect(page.getByText('Balanced')).toBeVisible();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save Draft' }).click();
 
   await expect(page).toHaveURL(/\/journals\/drafts\/[^/]+$/);
   await expect(page.getByText('Draft', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Issue and post' }).click();
+  await page.getByRole('button', { name: 'Issue and Post' }).click();
   const posted = page.getByText('Posted as voucher');
   await expect(posted).toBeVisible();
   await posted.getByRole('link').click();
