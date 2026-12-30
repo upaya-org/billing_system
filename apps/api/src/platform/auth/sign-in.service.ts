@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { APP_CONFIG, AppConfig } from '../../config';
@@ -43,6 +43,8 @@ export function maskEmail(email: string): string {
  */
 @Injectable()
 export class SignInService {
+  private readonly logger = new Logger(SignInService.name);
+
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly database: DatabaseService,
@@ -87,7 +89,7 @@ export class SignInService {
     });
     // The failure counter is committed before the error goes back.
     if ('failed' in mail) throw bad();
-    if (!('challenge' in mail) || !mail.challenge) return { status: 'signedIn', session: await this.open(mail.user.id, mail.user.display_name, client) };
+    if (!('challenge' in mail) || !mail.challenge) return { status: 'signedIn', session: await this.open(mail.user.id, mail.user.display_name, client, false) };
     await this.mailer.send({
       to: mail.user.email,
       subject: `Your Upaya sign-in code: ${mail.code}`,
@@ -115,18 +117,37 @@ export class SignInService {
       return t;
     });
     if (!result) throw new AppError(401, 'INVALID_CODE', 'the code is wrong or has expired; sign in again for a new one');
-    return this.open(result.principal_id, result.display_name, client);
+    return this.open(result.principal_id, result.display_name, client, true);
   }
 
-  /** Always succeeds, so the answer does not tell whether the email has an account. */
+  /**
+   * Always succeeds, and the email goes out after the answer, so neither the answer nor its timing
+   * tells whether the email has an account. At most one reset email a minute per account.
+   */
   async forgot(email: string): Promise<void> {
     const found = await this.database.tx(this.ctx('signin:forgot'), async (trx) => {
-      const { rows } = await sql<{ id: string; email: string; display_name: string }>`
-        SELECT id, email, display_name FROM iam.principal WHERE kind = 'User' AND active AND lower(email) = lower(${email})`.execute(trx);
+      const { rows } = await sql<{ id: string; email: string; display_name: string; recent: boolean }>`
+        SELECT p.id, p.email, p.display_name,
+               EXISTS (SELECT 1 FROM iam.auth_token t WHERE t.principal_id = p.id AND t.purpose = 'Reset'
+                          AND t.created_at > now() - interval '1 minute') AS recent
+          FROM iam.principal p WHERE p.kind = 'User' AND p.active AND lower(p.email) = lower(${email})`.execute(trx);
       const u = rows[0];
-      return u ? { ...u, link: await this.createLink(trx, u.id, 'Reset') } : null;
+      return u && !u.recent ? { ...u, link: await this.createLink(trx, u.id, 'Reset') } : null;
     });
-    if (found) await this.sendLink(found.email, found.display_name, 'Reset', found.link);
+    if (found) {
+      void this.sendLink(found.email, found.display_name, 'Reset', found.link).catch((e: unknown) =>
+        this.logger.error(`reset email to ${maskEmail(found.email)} failed: ${(e as Error).message}`),
+      );
+    }
+  }
+
+  /** Tells the old address that the sign-in email changed, so a takeover by an admin does not go unseen. */
+  async sendEmailChanged(oldEmail: string, name: string, newEmail: string): Promise<void> {
+    await this.mailer.send({
+      to: oldEmail,
+      subject: 'Your Upaya Billing sign-in email was changed',
+      text: `Hello ${name},\n\nAn administrator changed the email you sign in with to ${maskEmail(newEmail)}. If you did not ask for this, tell your administrator or manager now.`,
+    });
   }
 
   /** An invite or reset link sets the password; it then works no more, nor do other open links. Sessions end. */
@@ -185,8 +206,8 @@ export class SignInService {
     );
   }
 
-  private open(principalId: string, displayName: string, client: Client) {
-    return this.sessions.create({ principalId, displayName, ...client });
+  private open(principalId: string, displayName: string, client: Client, mfa: boolean) {
+    return this.sessions.create({ principalId, displayName, mfa, ...client });
   }
 
   private ctx(what: string) {

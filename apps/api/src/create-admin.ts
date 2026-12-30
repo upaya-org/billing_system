@@ -14,8 +14,8 @@ import { DatabaseService } from './platform/database/database.service';
  *
  *   npm run users:create-admin -w apps/api -- --email admin@example.com --name "Admin Name"
  *
- * Creates (or reuses) the user, gives them the SUPER_ADMIN role (created with every permission
- * except the second half of each separation-of-duties pair, as 0024, when missing), and prints and
+ * Creates (or reuses) the user, gives them the SUPER_ADMIN role (created when missing; it holds
+ * every permission, as 0025, since separation of duties is not enforced), and prints and
  * emails a link to set the password. Needs the company profile to exist. Safe to run again.
  */
 async function main() {
@@ -37,7 +37,6 @@ async function main() {
     const role = (await sql<{ id: string }>`SELECT id FROM iam.role WHERE code = 'SUPER_ADMIN'`.execute(trx)).rows[0]!.id;
     await sql`INSERT INTO iam.role_permission (tenant_id, role_id, permission_id)
               SELECT ${t}::uuid, ${role}::uuid, p.id FROM iam.permission p
-               WHERE p.id NOT IN (SELECT permission_b FROM iam.sod_conflict)
               ON CONFLICT DO NOTHING`.execute(trx);
     const found = await sql<{ id: string }>`SELECT id FROM iam.principal WHERE kind = 'User' AND lower(email) = ${email}`.execute(trx);
     const id = found.rows[0]?.id ?? (await sql<{ id: string }>`

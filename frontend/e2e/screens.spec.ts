@@ -91,8 +91,8 @@ test('a viewer sees no actions they cannot use', async ({ page }) => {
 test('a modal form has Cancel on the left and closes with it', async ({ page }) => {
   await signIn(page);
   await page.goto('/sub-ledgers');
-  await page.getByRole('button', { name: 'New sub-ledger', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'New sub-ledger' });
+  await page.getByRole('button', { name: 'Create Sub Ledger', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create Sub Ledger' });
   const buttons = dialog.locator('.actions button');
   await expect(buttons.first()).toHaveText('Cancel');
   await buttons.first().click();

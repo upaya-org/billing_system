@@ -63,6 +63,8 @@ export interface User {
   createdAt: string;
   roles: RoleRef[];
   rowVersion: number;
+  /** Create only: false when the user was saved but the invite email failed. */
+  inviteSent?: boolean;
 }
 export interface NewUser {
   name: string;

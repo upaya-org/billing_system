@@ -2,7 +2,7 @@
 --
 --   * iam.permission gets a name: the permission names the API checks on every route
 --     (documents.sales.issue ...). The 21 old module/action rows keep their ids (role grants
---     and iam.sod_conflict point at them) and get a name; seven of them are the same right as
+--     and iam.sod_conflict point at them) and get a name; ten of them are the same right as
 --     an API name and take that name. API names with no old row are added (ids from 100).
 --   * iam.permissions_of: a principal's names, from its active roles. The API reads it for
 --     every browser session request and API key call, so role changes apply at once.
@@ -11,8 +11,8 @@
 --   * iam.auth_token: invite and reset links and email 2FA challenges, stored as sha256 only.
 --   * iam.api_client: API keys (prefix plus sha256 of the secret) instead of Keycloak clients.
 --   * cfg.company.mfa_email: the company switch for email 2FA (default off).
---   * SUPER_ADMIN roles get every name, less the second half of each separation-of-duties pair
---     (as 0024).
+--   * SUPER_ADMIN roles get every new name (0025: separation of duties is not enforced, so
+--     SUPER_ADMIN holds every permission).
 --
 -- Safe on a live database: new tables, nullable or defaulted columns, seed rows.
 SET LOCAL lock_timeout = '5s';
@@ -66,6 +66,8 @@ SELECT 99 + row_number() OVER (ORDER BY n), split_part(n, '.', 1) || '.' || spli
  WHERE NOT EXISTS (SELECT 1 FROM iam.permission p WHERE p.name = n);
 
 ALTER TABLE iam.permission ALTER COLUMN name SET NOT NULL;
+-- Void is a special permission, like the old sales_invoice.void and credit_note.void rows.
+UPDATE iam.permission SET is_special = true WHERE name = 'ledger.vouchers.void';
 
 -- A principal's permission names from its active role assignments (any scope: data scope
 -- narrows rows, not rights).
@@ -156,8 +158,6 @@ SELECT r.tenant_id, r.id, p.id
   FROM iam.role r
  CROSS JOIN iam.permission p
  WHERE r.code = 'SUPER_ADMIN'
-   AND p.id NOT IN (SELECT permission_b FROM iam.sod_conflict)
 ON CONFLICT DO NOTHING;
-SET CONSTRAINTS ALL IMMEDIATE;
 ALTER TABLE iam.role            FORCE ROW LEVEL SECURITY;
 ALTER TABLE iam.role_permission FORCE ROW LEVEL SECURITY;

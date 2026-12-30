@@ -142,7 +142,16 @@ export default function UsersPage() {
 
       <Modal open={dialog?.kind === 'add'} title="Add User" onClose={close} wide>
         {dialog?.kind === 'add' && data.data && (
-          <UserForm roles={data.data.roles} onDone={(u) => done(`${u.name} added. An invite to set their password was emailed to ${u.email}.`)} />
+          <UserForm
+            roles={data.data.roles}
+            onDone={(u) =>
+              done(
+                u.inviteSent === false
+                  ? `${u.name} added, but the invite email could not be sent. Check the mail settings, then use Resend Invite.`
+                  : `${u.name} added. An invite to set their password was emailed to ${u.email}.`,
+              )
+            }
+          />
         )}
       </Modal>
       <Modal open={dialog?.kind === 'edit'} title={dialog?.kind === 'edit' ? `Edit ${dialog.user.name}` : ''} onClose={close} wide>

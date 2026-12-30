@@ -39,7 +39,7 @@ export class SessionStore {
   }
 
   /** A new session for a principal who has just signed in (password, and the email code when 2FA applies). */
-  async create(input: { principalId: string; displayName: string; ip?: string; userAgent?: string }) {
+  async create(input: { principalId: string; displayName: string; mfa: boolean; ip?: string; userAgent?: string }) {
     const bff = this.bff();
     const id = randomBytes(32).toString('base64url');
     const now = Date.now();
@@ -48,7 +48,7 @@ export class SessionStore {
     await this.database.tx(systemContext(this.config.tenantId, 'bff:login'), (trx) =>
       sql`INSERT INTO iam.session (id_hash, tenant_id, principal_id, idle_expires_at, absolute_expires_at, last_mfa_at,
                                    ip, user_agent, display_name, permissions)
-          VALUES (${hash(id)}, ${this.config.tenantId}::uuid, ${input.principalId}::uuid, ${idle}, ${absolute}, now(),
+          VALUES (${hash(id)}, ${this.config.tenantId}::uuid, ${input.principalId}::uuid, ${idle}, ${absolute}, ${input.mfa ? sql`now()` : null},
                   ${input.ip ?? null}::inet, ${input.userAgent?.slice(0, 512) ?? null}, ${input.displayName},
                   '{}'::text[])`.execute(trx),
     );

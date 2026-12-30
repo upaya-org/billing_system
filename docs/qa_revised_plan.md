@@ -168,7 +168,7 @@ User's answers (30 Dec 2026):
 - Development HS256 tokens (`AUTH_DEV_SHARED_SECRET`, `dev-token.mjs`) stay for local work and e2e only, never in production.
 
 **Step 4.1: database (`0028_own_auth.sql`; later steps move up one number)** ✅ Done 30 Dec 2026
-> As planned, with the 2FA company switch as `cfg.company.mfa_email` (a plain column: an effective-dated setting does not suit an on/off switch). The 21 old rows kept their ids (SoD pairs point at them); eight map to API names (`sales_invoice.create` to `documents.sales.draft`, `period.*` to `ledger.periods.*`, `users.manage`, `tax.manage_masters`, `vendor.create`), the rest get names such as `documents.sales_invoice.void`; 32 API names added: 53 in all. `permission-catalog.spec.ts` fails if a name the API checks is not seeded.
+> As planned, with the 2FA company switch as `cfg.company.mfa_email` (a plain column: an effective-dated setting does not suit an on/off switch). The 21 old rows kept their ids (SoD pairs point at them); ten map to API names (`sales_invoice.create` and `.issue` to `documents.sales.draft` and `.issue`, `journal.create` to `documents.journals.draft`, four `period.*` to `ledger.periods.*`, `users.manage`, `tax.manage_masters`, `vendor.create`), the rest get names such as `documents.sales_invoice.void`; 32 API names added: 53 in all. `permission-catalog.spec.ts` fails if a name the API checks is not seeded.
 1. `iam.permission.name` (unique): every API permission name seeded; the 21 old rows mapped onto names so existing role grants carry over.
 2. `iam.principal`: `keycloak_subject` becomes optional for users (check relaxed); unique sign-in email per tenant (lower case).
 3. `iam.credential`: password hash, set at, failed count, locked until, `mfa_required` (per user).

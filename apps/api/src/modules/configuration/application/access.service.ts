@@ -33,7 +33,7 @@ const WORDS: Record<string, string> = { recon: 'Bank reconciliation', users: 'Us
 /** "post_without_approval" -> "Post without approval" (UI rules 2.2: sentence case). */
 export function permissionLabel(code: string): string {
   if (WORDS[code]) return WORDS[code];
-  const words = code.replace(/[._]/g, ' ').trim();
+  const words = code.replace(/_/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -54,7 +54,7 @@ export class AccessService {
           action: r.action,
           /** The name the API checks (0028). */
           name: r.name,
-          moduleLabel: permissionLabel(r.module),
+          moduleLabel: r.module.split('.').map(permissionLabel).join(': '), // "Documents: Sales"
           label: permissionLabel(r.action),
           isSpecial: r.is_special,
         })),

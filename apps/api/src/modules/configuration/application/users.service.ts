@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { audit } from '../../../platform/audit/audit';
@@ -48,6 +48,8 @@ interface UserRow {
  */
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly database: DatabaseService,
     private readonly signIn: SignInService,
@@ -76,12 +78,16 @@ export class UsersService {
       await audit(trx, 'System', 'user.created', 'principal', id, null, { name: input.name, email: input.email, roleIds: input.roleIds, mfaRequired: input.mfaRequired });
       return { user: await this.one(trx, id), link: await this.signIn.createLink(trx, id, 'Invite') };
     });
-    await this.signIn.sendLink(input.email, input.name, 'Invite', link);
-    return user;
+    // The user exists either way: a failed email must not look like a failed create (a retry would say USER_EXISTS).
+    const inviteSent = await this.signIn.sendLink(input.email, input.name, 'Invite', link).then(
+      () => true,
+      (e: unknown) => (this.logger.error(`invite email failed for user ${user.id}: ${(e as Error).message}`), false),
+    );
+    return { ...user, inviteSent };
   }
 
   async update(ctx: RequestContext, id: string, input: z.infer<typeof UpdateUser>) {
-    return this.database.tx(ctx, async (trx) => {
+    const { after, before } = await this.database.tx(ctx, async (trx) => {
       const before = await this.one(trx, id, true);
       if (before.rowVersion !== input.rowVersion) throw new AppError(409, 'STALE_ROW_VERSION', 'this user changed since you loaded it; reload and try again');
       const self = ctx.principalId.toLowerCase() === id;
@@ -104,8 +110,14 @@ export class UsersService {
       if (input.active === false || (input.email && input.email !== before.email) || rolesChanged) await SessionStore.revokeAll(trx, id);
       const after = await this.one(trx, id);
       await audit(trx, 'System', 'user.updated', 'principal', id, before, after);
-      return after;
+      return { after, before };
     });
+    if (before.email && after.email && before.email !== after.email) {
+      await this.signIn.sendEmailChanged(before.email, after.name, after.email).catch((e: unknown) =>
+        this.logger.error(`email-changed notice for user ${id} failed: ${(e as Error).message}`),
+      );
+    }
+    return after;
   }
 
   /** A new invite (no password yet) or reset link, emailed; earlier links stay valid until they expire or one is used. */
@@ -117,7 +129,12 @@ export class UsersService {
       await audit(trx, 'System', 'user.link_sent', 'principal', id, null, { purpose });
       return { user, purpose, link: await this.signIn.createLink(trx, id, purpose) };
     });
-    await this.signIn.sendLink(user.email!, user.name, purpose, link);
+    try {
+      await this.signIn.sendLink(user.email!, user.name, purpose, link);
+    } catch (e) {
+      this.logger.error(`link email failed for user ${id}: ${(e as Error).message}`);
+      throw new AppError(502, 'MAIL_FAILED', 'the email could not be sent; check the mail settings and try again');
+    }
     return { id, sent: purpose };
   }
 
