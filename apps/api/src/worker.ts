@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AppModule } from './app.module';
-import { loadConfig } from './config';
+import { loadConfig } from './env';
 import { LedgerTasks } from './modules/ledger';
 import { systemContext } from './platform/context';
 import { DatabaseService } from './platform/database/database.service';

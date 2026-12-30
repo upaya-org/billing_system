@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
-import { APP_CONFIG, AppConfig } from '../../config';
+import { APP_CONFIG, AppConfig } from '../../env';
 import { systemContext } from '../context';
 import { DatabaseService, Tx } from '../database/database.service';
 import { cookieName, hmac } from './cookies';

@@ -1,6 +1,6 @@
 import { Global, Module, OnModuleInit } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { APP_CONFIG, loadConfig } from '../config';
+import { APP_CONFIG, loadConfig } from '../env';
 import { AuthGuard } from './auth/auth.guard';
 import { BffController } from './auth/bff.controller';
 import { ApiKeyVerifier } from './auth/api-keys';

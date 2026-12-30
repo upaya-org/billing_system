@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { JWTPayload, jwtVerify } from 'jose';
-import { APP_CONFIG, AppConfig } from '../../config';
+import { APP_CONFIG, AppConfig } from '../../env';
 import { AppError } from '../http/errors';
 
 export const PERMISSION_NAME = /^[a-z_]+(\.[a-z_]+){2}$/;

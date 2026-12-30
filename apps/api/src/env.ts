@@ -1,9 +1,18 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 
 /**
- * Environment configuration, validated once at start-up. A missing or malformed
- * value stops the process instead of failing later on a request.
+ * Every environment variable the backend reads, in one place, validated once at start-up.
+ * A missing or malformed value stops the process instead of failing later on a request.
+ *
+ * Values come from the process environment first (Docker, systemd, the shell), then from the
+ * file ENV_FILE names, else `.env` in the current folder. A value already in the environment is
+ * never replaced by the file, so `node dist/src/<anything>.js` works with or without a `.env`.
  */
+const envFile = resolve(process.env.ENV_FILE ?? '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+else if (process.env.ENV_FILE) throw new Error(`ENV_FILE ${envFile} does not exist`);
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -121,3 +130,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** Schema owner login, for `npm run migrate` only (the API and worker never get it). */
+export function migrationDatabaseUrl(): string {
+  return z.string({ error: 'MIGRATION_DATABASE_URL is not set' }).min(1).parse(process.env.MIGRATION_DATABASE_URL);
+}
+
+/** users:create-admin only: sets this password directly instead of emailing a link (test servers). */
+export function adminPassword(): string | undefined {
+  return process.env.ADMIN_PASSWORD || undefined;
+}

@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Kysely, PostgresDialect, sql, Transaction } from 'kysely';
 import { Pool, types } from 'pg';
-import { APP_CONFIG, AppConfig } from '../../config';
+import { APP_CONFIG, AppConfig } from '../../env';
 import { RequestContext } from '../context';
 import { Database } from './db-types';
 
