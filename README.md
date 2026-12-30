@@ -162,7 +162,7 @@ npm run start -w apps/api                  # HTTP API on PORT (default 3010)
 npm run start:worker -w apps/api           # background jobs, in a second terminal
 ```
 
-The `start`, `start:worker` and `migrate` scripts read `apps/api/.env` themselves (`node --env-file-if-exists`). Variables already set in the shell win over the file.
+Every backend entry point (API, worker, `migrate`, `users:create-admin`) reads `.env` from the folder it runs in, or the file `ENV_FILE` names, through `apps/api/src/env.ts`, so plain `node dist/src/<file>.js` works too. Variables already set in the shell win over the file. All variables are listed and checked in `src/env.ts`.
 
 **Passwords with special characters.** The database settings are URLs, so percent-encode the password: `@` is `%40`, `#` is `%23`, `$` is `%24`, `:` is `%3A`, `/` is `%2F`, `%` is `%25`. Wrap the value in single quotes so neither Node nor Docker Compose rewrites `$`:
 

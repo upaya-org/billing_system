@@ -3,7 +3,7 @@ import { Logger, Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { randomUUID } from 'node:crypto';
-import { loadConfig } from './config';
+import { loadConfig } from './env';
 
 /** Starts an HTTP server for the given root module. Shared by main.ts and main.ledger.ts. */
 export async function bootstrapHttp(root: Type<unknown>, name: string): Promise<void> {

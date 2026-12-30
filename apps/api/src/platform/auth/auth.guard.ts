@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Inject, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
-import { APP_CONFIG, AppConfig } from '../../config';
+import { APP_CONFIG, AppConfig } from '../../env';
 import { DEV_PRINCIPAL_ID, RequestContext } from '../context';
 import { AppError } from '../http/errors';
 import { ApiKeyVerifier } from './api-keys';

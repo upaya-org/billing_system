@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runMigrations } from 'graphile-worker';
 import { Client, Pool } from 'pg';
+import { migrationDatabaseUrl } from '../src/env';
 
 // Works from source (db/migrate.ts) and from the build (dist/db/migrate.js).
 const MIGRATIONS_DIR = [join(__dirname, 'migrations'), join(__dirname, '..', '..', 'db', 'migrations')].find((d) => existsSync(d))!;
@@ -59,8 +60,7 @@ async function status(connectionString: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const connectionString = process.env.MIGRATION_DATABASE_URL;
-  if (!connectionString) throw new Error('MIGRATION_DATABASE_URL is not set');
+  const connectionString = migrationDatabaseUrl();
   if (process.argv.includes('--status')) return status(connectionString);
 
   const pool = new Pool({ connectionString, max: 2 });

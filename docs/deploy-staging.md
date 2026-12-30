@@ -64,7 +64,7 @@ Copy `apps/api/.env.example` and fill it in. Single-quote URLs; percent-encode s
 Check the file before starting anything. It prints nothing when the settings are valid, and names each bad setting otherwise:
 
 ```bash
-docker run --rm --env-file apps/api/.env billing-api:latest node -e "require('./dist/src/config').loadConfig()"
+docker run --rm --env-file apps/api/.env billing-api:latest node -e "require('./dist/src/env').loadConfig()"
 ```
 
 ## 5. Build and start the backend

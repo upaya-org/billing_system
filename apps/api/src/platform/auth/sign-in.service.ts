@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { APP_CONFIG, AppConfig } from '../../config';
+import { APP_CONFIG, AppConfig } from '../../env';
 import { audit } from '../audit/audit';
 import { systemContext } from '../context';
 import { DatabaseService, Tx } from '../database/database.service';

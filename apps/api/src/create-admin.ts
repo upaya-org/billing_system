@@ -4,7 +4,7 @@ import { sql } from 'kysely';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { AppModule } from './app.module';
-import { loadConfig } from './config';
+import { adminPassword, loadConfig } from './env';
 import { hashPassword, passwordProblem } from './platform/auth/passwords';
 import { SignInService } from './platform/auth/sign-in.service';
 import { systemContext } from './platform/context';
@@ -28,7 +28,7 @@ async function main() {
   const { values } = parseArgs({ options: { email: { type: 'string' }, name: { type: 'string' } } });
   const email = z.email().parse(values.email?.trim().toLowerCase());
   const name = z.string().trim().min(1).max(200).parse(values.name ?? email);
-  const password = process.env.ADMIN_PASSWORD;
+  const password = adminPassword();
   const problem = password === undefined ? null : passwordProblem(password, email);
   if (problem) throw new Error(`ADMIN_PASSWORD: ${problem}`);
   const config = loadConfig();
