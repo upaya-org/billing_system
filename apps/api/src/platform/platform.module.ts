@@ -3,7 +3,9 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { APP_CONFIG, loadConfig } from '../config';
 import { AuthGuard } from './auth/auth.guard';
 import { BffController } from './auth/bff.controller';
-import { OidcClient } from './auth/oidc';
+import { ApiKeyVerifier } from './auth/api-keys';
+import { SignInService } from './auth/sign-in.service';
+import { Mailer } from './mail/mailer';
 import { PrincipalDirectory } from './auth/principals';
 import { SessionStore } from './auth/sessions';
 import { TokenVerifier } from './auth/token-verifier';
@@ -30,11 +32,13 @@ import { HealthController } from './health.controller';
     TokenVerifier,
     SessionStore,
     PrincipalDirectory,
-    OidcClient,
+    ApiKeyVerifier,
+    SignInService,
+    Mailer,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
-  exports: [APP_CONFIG, DatabaseService, IdempotentWriter, EventBus],
+  exports: [APP_CONFIG, DatabaseService, IdempotentWriter, EventBus, SignInService],
 })
 export class PlatformModule implements OnModuleInit {
   onModuleInit(): void {

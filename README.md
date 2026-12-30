@@ -36,7 +36,7 @@ If you read only two things, read the [open questions](docs/open-questions.md) (
 | [docs/migrations.md](docs/migrations.md) | Design record for the merged migrations (start with its Merge status section): DDL, triggers, issue and void functions, RLS, grants, partitions, the index choice for fast search and fetch, an edge-case register and open questions (MG-n) | You are writing or reviewing the schema, or adding a migration |
 | [docs/srilanka_mandate.md](docs/srilanka_mandate.md) | Sri Lanka Tax Invoice gazette 2481/22: each requirement, where the app stands, the gaps, and the plan for a configurable document specification | You work on sales invoices, numbering, print or the Sri Lanka pack |
 | [docs/nepal_mandate.md](docs/nepal_mandate.md) | The Nepal tax invoice (Upaya City Cargo sample): what it shows, how it differs from Sri Lanka, where the app stands and the plan | You work on sales invoices, print or the Nepal pack |
-| [docs/keycloak.md](docs/keycloak.md) | How sign-in works, setting up a Keycloak realm (import file from `apps/api/scripts/keycloak-import.mjs`), creating the first users, fixing sign-in problems | You set up an environment or add users |
+| [docs/security.md](docs/security.md) 2.3 | How sign-in works: email and password, email 2FA, API keys, creating the first admin (`npm run users:create-admin`) | You set up an environment or add users |
 | [docs/security.md](docs/security.md) | Application and infrastructure security: identity, authorization, API, database, encryption, operations, pilot must-haves, and decisions needed (S-n) | You are working on access, hosting, deployment or the TTA |
 | [docs/ledger-engine.md](docs/ledger-engine.md) | How the ledger engine is built: module boundary, posting flow, rules the database enforces, performance, security, decisions taken, extraction plan | You are working on or calling the ledger |
 | [docs/api/ledger.openapi.yaml](docs/api/ledger.openapi.yaml) | Ledger REST API (journals, reversal, chart, periods, numbering, balances, trial balance) | You are building a client or another module |
@@ -196,7 +196,7 @@ npm ci
 npm run dev                       # http://localhost:5173, proxies /v1 and /health to the API
 ```
 
-Sign in for development without Keycloak: set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`, restart the API, then make a token and paste it into the login screen:
+Sign in for development without a password: set `AUTH_DEV_SHARED_SECRET` (32+ characters) in `apps/api/.env`, restart the API, then make a token and paste it into the login screen:
 
 ```bash
 node scripts/dev-token.mjs --secret "<AUTH_DEV_SHARED_SECRET>" --issuer "<AUTH_ISSUER>" --audience cfp-api
@@ -225,7 +225,7 @@ Run these before every push or deploy.
 
 ### 5. Deploy with Docker Compose (backend)
 
-For a server, follow [docs/deploy-staging.md](docs/deploy-staging.md): checklist, database bootstrap, Keycloak client, settings, backend, frontend on S3 and CloudFront, checks and rollback. The summary below is the backend part.
+For a server, follow [docs/deploy-staging.md](docs/deploy-staging.md): checklist, database bootstrap, first admin, email (SES), settings, backend, frontend on S3 and CloudFront, checks and rollback. The summary below is the backend part.
 
 One image (`apps/api/Dockerfile`, Node 24 Alpine, runs as the non-root `node` user) serves the API, the worker and the migration runner. [`docker-compose.yml`](docker-compose.yml) reads `apps/api/.env` and does not include a database: point `DATABASE_URL` at your PostgreSQL server.
 
@@ -242,12 +242,5 @@ Update a server: `git pull`, `docker compose build`, run the migrate step if the
 
 Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3010; the API speaks plain HTTP.
 
-
-
-```
-
-One-time Keycloak setup (needed before the page works)
-1. Go to Clients, open cfp-web, then Settings. Under Capability config, tick Service accounts roles and keep Client authentication on and Standard flow ticked. This undoes the "untick Service accounts" step I gave you earlier.
-2. On cfp-web's Service accounts roles tab, click Assign role, then Filter by clients. Pick these realm-management roles: manage-users, view-users, query-users and view-realm.
-3. Redeploy the API (docker compose up -d --build) and the frontend (build, upload to S3, invalidate).
+First administrator, once per server (after migrations and the company profile): `docker compose run --rm api node dist/src/create-admin.js --email you@example.com --name "Your Name"`. It prints and emails a link to set the password. Run it again if every admin is locked out.
 ```

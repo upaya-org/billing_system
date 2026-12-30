@@ -1,238 +1,268 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { APP_CONFIG, AppConfig } from '../../../config';
 import { audit } from '../../../platform/audit/audit';
+import { newApiKey } from '../../../platform/auth/api-keys';
+import { SessionStore } from '../../../platform/auth/sessions';
+import { SignInService } from '../../../platform/auth/sign-in.service';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
-import { AppError } from '../../../platform/http/errors';
+import { AppError, notFound } from '../../../platform/http/errors';
+import { RowVersion, Uuid } from '../../../platform/http/validation';
 
-/** Realm roles the app never hands out: Keycloak's own defaults. */
-const HIDDEN_ROLE = /^(default-roles-.*|offline_access|uma_authorization)$/;
-
-const Password = z.string().min(8).max(128);
-const RoleNames = z.array(z.string().min(1).max(255)).max(200);
+const Name = z.string().trim().min(1).max(200).transform((v) => v.normalize('NFC'));
+const Email = z.email().max(254).transform((v) => v.trim().toLowerCase());
+const RoleIds = z.array(Uuid).max(50);
 
 export const CreateUser = z.strictObject({
-  username: z.string().trim().min(3).max(100).regex(/^[a-zA-Z0-9._@-]+$/, 'letters, digits and . _ @ - only'),
-  email: z.email().max(254),
-  firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().max(100).default(''),
-  temporaryPassword: Password,
-  roles: RoleNames.min(1, 'give the user at least one role'),
+  name: Name,
+  email: Email,
+  roleIds: RoleIds.min(1, 'give the user at least one role'),
+  mfaRequired: z.boolean().default(false),
 });
-export const SetUserRoles = z.strictObject({ roles: RoleNames });
-export const SetUserEnabled = z.strictObject({ enabled: z.boolean() });
-export const ResetPassword = z.strictObject({ temporaryPassword: Password });
+export const UpdateUser = z.strictObject({
+  name: Name.optional(),
+  email: Email.optional(),
+  active: z.boolean().optional(),
+  mfaRequired: z.boolean().optional(),
+  roleIds: RoleIds.optional(),
+  rowVersion: RowVersion,
+});
+export const CreateApiKey = z.strictObject({
+  name: Name.pipe(z.string().max(100)),
+  roleIds: RoleIds.min(1, 'give the key at least one role'),
+  ipAllowlist: z.array(z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()])).max(20).default([]),
+});
 
-interface KcUser {
-  id: string;
-  username: string;
-  email?: string;
-  firstName?: string;
-  lastName?: string;
-  enabled: boolean;
-  createdTimestamp?: number;
-}
-interface KcRole {
-  id: string;
-  name: string;
-  description?: string;
-  composite: boolean;
+interface UserRow {
+  id: string; display_name: string; email: string | null; active: boolean; row_version: number; created_at: Date;
+  mfa_required: boolean | null; password_set: boolean; locked: boolean; last_sign_in: Date | null;
+  roles: { id: string; code: string; name: string }[];
 }
 
 /**
- * People and their Keycloak roles, managed from the app (Administration > Users) so nobody
- * needs the Keycloak console. The API calls the realm's admin REST API as the cfp-web
- * client's service account (docs/keycloak.md, "Manage users from the app"); the browser
- * never talks to Keycloak's admin API.
- *
- * Keycloak roles decide what a person can do; role assignments (AccessService) decide which
- * data they see. Permissions are copied into the session at sign-in, so a role change or a
- * disable ends the person's sessions: they sign in again with the new set.
+ * The users master (QA plan item 4): people who sign in with an email and password, their
+ * roles and email 2FA. Roles here are role assignments with scope All; narrower scopes are
+ * made on Role Assignments and are kept when roles are set here. A role change, a disable or
+ * an email change ends the person's sessions. API keys are principals of kind ApiClient.
  */
 @Injectable()
 export class UsersService {
-  private token?: { value: string; exp: number };
-
   constructor(
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly database: DatabaseService,
+    private readonly signIn: SignInService,
   ) {}
 
-  async roles() {
-    const roles = (await this.kc<KcRole[]>('GET', '/roles?briefRepresentation=false')).filter((r) => !HIDDEN_ROLE.test(r.name));
-    return { items: roles.map((r) => ({ name: r.name, description: r.description ?? null, composite: r.composite })).sort((a, b) => a.name.localeCompare(b.name)) };
+  list(ctx: RequestContext) {
+    return this.database.tx(ctx, async (trx) => ({ items: (await this.rows(trx, null)).map(toJson) }));
   }
 
-  async list() {
-    // ponytail: first 1000 users, one call per role for the mappings; page both when a realm outgrows it.
-    const [users, { items: roles }] = await Promise.all([this.kc<KcUser[]>('GET', '/users?max=1000&briefRepresentation=true'), this.roles()]);
-    const byUser = new Map<string, string[]>();
-    await Promise.all(
-      roles.map(async (r) => {
-        for (const u of await this.kc<KcUser[]>('GET', `/roles/${encodeURIComponent(r.name)}/users?max=1000&briefRepresentation=true`)) {
-          byUser.set(u.id, [...(byUser.get(u.id) ?? []), r.name]);
-        }
-      }),
-    );
-    return {
-      items: users
-        // The API's own service account: disabling it would break this page.
-        .filter((u) => !u.username.startsWith('service-account-'))
-        .map((u) => ({
-          id: u.id.toLowerCase(),
-          username: u.username,
-          email: u.email ?? null,
-          firstName: u.firstName ?? '',
-          lastName: u.lastName ?? '',
-          enabled: u.enabled,
-          createdAt: u.createdTimestamp ? new Date(u.createdTimestamp).toISOString() : null,
-          roles: (byUser.get(u.id) ?? []).sort(),
-        }))
-        .sort((a, b) => a.username.localeCompare(b.username)),
-    };
+  get(ctx: RequestContext, id: string) {
+    return this.database.tx(ctx, (trx) => this.one(trx, id));
   }
 
-  /** Keycloak user (must change the password at first sign-in), its roles, and its iam.principal row. */
+  /** The principal, an empty credential, its roles and an invite link (emailed after commit). */
   async create(ctx: RequestContext, input: z.infer<typeof CreateUser>) {
-    const wanted = await this.assignable(input.roles); // a bad role name fails before anything is created
-    const res = await this.kcRaw('POST', '/users', {
-      username: input.username,
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      enabled: true,
-      emailVerified: true,
-      requiredActions: ['UPDATE_PASSWORD'],
-      credentials: [{ type: 'password', value: input.temporaryPassword, temporary: true }],
+    const { user, link } = await this.database.tx(ctx, async (trx) => {
+      await this.assertRoles(trx, input.roleIds);
+      const { rows } = await sql<{ id: string }>`
+        INSERT INTO iam.principal (tenant_id, id, kind, display_name, email, created_by)
+        VALUES (${ctx.tenantId}::uuid, platform.uuid_v7(), 'User', ${input.name}, ${input.email}, ${ctx.principalId}::uuid)
+        RETURNING id`.execute(trx).catch(duplicateEmail);
+      const id = rows[0]!.id;
+      await sql`INSERT INTO iam.credential (tenant_id, principal_id, mfa_required, created_by)
+                VALUES (${ctx.tenantId}::uuid, ${id}::uuid, ${input.mfaRequired}, ${ctx.principalId}::uuid)`.execute(trx);
+      await this.setRoles(trx, ctx, id, input.roleIds);
+      await audit(trx, 'System', 'user.created', 'principal', id, null, { name: input.name, email: input.email, roleIds: input.roleIds, mfaRequired: input.mfaRequired });
+      return { user: await this.one(trx, id), link: await this.signIn.createLink(trx, id, 'Invite') };
     });
-    const id = (res.headers.get('location') ?? '').split('/').pop()?.toLowerCase() ?? '';
-    if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError(502, 'KEYCLOAK_ERROR', 'Keycloak created the user but did not say its id; reload the list');
-    await this.kc('POST', `/users/${id}/role-mappings/realm`, wanted);
-    const name = [input.firstName, input.lastName].filter(Boolean).join(' ');
-    await this.database.tx(ctx, async (trx) => {
-      // The same row the API writes at first sign-in (PrincipalDirectory), so role assignments can be made now.
-      await sql`
-        INSERT INTO iam.principal (tenant_id, id, kind, keycloak_subject, display_name, email, created_by)
-        VALUES (${ctx.tenantId}::uuid, ${id}::uuid, 'User', ${id}, ${name}, ${input.email}, ${ctx.principalId}::uuid)
-        ON CONFLICT (tenant_id, id) DO UPDATE SET display_name = EXCLUDED.display_name, email = EXCLUDED.email`.execute(trx);
-      await audit(trx, 'System', 'user.created', 'principal', id, null, { username: input.username, email: input.email, roles: input.roles });
-    });
-    return { id, username: input.username, roles: wanted.map((r) => r.name) };
+    await this.signIn.sendLink(input.email, input.name, 'Invite', link);
+    return user;
   }
 
-  /** Replaces the user's app roles (realm roles other than Keycloak's defaults). */
-  async setRoles(ctx: RequestContext, id: string, input: z.infer<typeof SetUserRoles>) {
-    this.notSelf(ctx, id, 'change your own roles');
-    const wanted = await this.assignable(input.roles);
-    const current = (await this.kc<KcRole[]>('GET', `/users/${id}/role-mappings/realm`)).filter((r) => !HIDDEN_ROLE.test(r.name));
-    const add = wanted.filter((w) => !current.some((c) => c.id === w.id));
-    const remove = current.filter((c) => !wanted.some((w) => w.id === c.id));
-    if (add.length) await this.kc('POST', `/users/${id}/role-mappings/realm`, add);
-    if (remove.length) await this.kc('DELETE', `/users/${id}/role-mappings/realm`, remove);
-    await this.database.tx(ctx, async (trx) => {
-      await this.endSessions(trx, id);
-      await audit(trx, 'System', 'user.roles_set', 'principal', id, { roles: current.map((r) => r.name) }, { roles: wanted.map((r) => r.name) });
-    });
-    return { id, roles: wanted.map((r) => r.name).sort() };
-  }
-
-  async setEnabled(ctx: RequestContext, id: string, input: z.infer<typeof SetUserEnabled>) {
-    this.notSelf(ctx, id, 'disable yourself');
-    // Whole user back, only enabled changed: Keycloak checks updates against the realm's user profile.
-    const current = await this.kc<Record<string, unknown>>('GET', `/users/${id}`);
-    await this.kc('PUT', `/users/${id}`, { ...current, enabled: input.enabled });
-    if (!input.enabled) await this.kc('POST', `/users/${id}/logout`);
-    await this.database.tx(ctx, async (trx) => {
-      await sql`UPDATE iam.principal SET active = ${input.enabled}, updated_at = now(), updated_by = ${ctx.principalId}::uuid
-                 WHERE id = ${id}::uuid`.execute(trx);
-      if (!input.enabled) await this.endSessions(trx, id);
-      await audit(trx, 'System', input.enabled ? 'user.enabled' : 'user.disabled', 'principal', id, null, { enabled: input.enabled });
-    });
-    return { id, enabled: input.enabled };
-  }
-
-  /** A new temporary password; the person must choose their own at next sign-in. */
-  async resetPassword(ctx: RequestContext, id: string, input: z.infer<typeof ResetPassword>) {
-    await this.kc('PUT', `/users/${id}/reset-password`, { type: 'password', value: input.temporaryPassword, temporary: true });
-    await this.database.tx(ctx, (trx) => audit(trx, 'System', 'user.password_reset', 'principal', id, null, { by: ctx.principalId }));
-    return { id, passwordReset: true };
-  }
-
-  // ---------------------------------------------------------------------------------
-
-  private notSelf(ctx: RequestContext, id: string, what: string) {
-    if (ctx.principalId.toLowerCase() === id) throw new AppError(409, 'SELF_CHANGE', `you cannot ${what}; ask another administrator`);
-  }
-
-  private async endSessions(trx: Tx, id: string) {
-    await sql`UPDATE iam.session SET revoked_at = now() WHERE principal_id = ${id}::uuid AND revoked_at IS NULL`.execute(trx);
-  }
-
-  /** The realm roles for these names, refusing Keycloak's defaults and unknown names. */
-  private async assignable(names: string[]): Promise<KcRole[]> {
-    const all = await this.kc<KcRole[]>('GET', '/roles?briefRepresentation=true');
-    return [...new Set(names)].map((n) => {
-      const role = all.find((r) => r.name === n && !HIDDEN_ROLE.test(r.name));
-      if (!role) throw new AppError(422, 'VALIDATION_FAILED', `role "${n}" does not exist in Keycloak`);
-      return { id: role.id, name: role.name, composite: role.composite };
+  async update(ctx: RequestContext, id: string, input: z.infer<typeof UpdateUser>) {
+    return this.database.tx(ctx, async (trx) => {
+      const before = await this.one(trx, id, true);
+      if (before.rowVersion !== input.rowVersion) throw new AppError(409, 'STALE_ROW_VERSION', 'this user changed since you loaded it; reload and try again');
+      const self = ctx.principalId.toLowerCase() === id;
+      if (self && input.active === false) throw new AppError(409, 'SELF_CHANGE', 'you cannot disable yourself; ask another administrator');
+      if (self && input.roleIds) throw new AppError(409, 'SELF_CHANGE', 'you cannot change your own roles; ask another administrator');
+      await sql`UPDATE iam.principal
+                   SET display_name = ${input.name ?? before.name}, email = ${input.email ?? before.email},
+                       active = ${input.active ?? before.active}, updated_by = ${ctx.principalId}::uuid
+                 WHERE id = ${id}::uuid`.execute(trx).catch(duplicateEmail);
+      if (input.mfaRequired !== undefined) {
+        await sql`INSERT INTO iam.credential (tenant_id, principal_id, mfa_required, created_by)
+                  VALUES (${ctx.tenantId}::uuid, ${id}::uuid, ${input.mfaRequired}, ${ctx.principalId}::uuid)
+                  ON CONFLICT (tenant_id, principal_id) DO UPDATE SET mfa_required = EXCLUDED.mfa_required, updated_by = EXCLUDED.created_by`.execute(trx);
+      }
+      if (input.roleIds) {
+        await this.assertRoles(trx, input.roleIds);
+        await this.setRoles(trx, ctx, id, input.roleIds);
+      }
+      const rolesChanged = input.roleIds && [...input.roleIds].sort().join() !== before.roles.map((r) => r.id).sort().join();
+      if (input.active === false || (input.email && input.email !== before.email) || rolesChanged) await SessionStore.revokeAll(trx, id);
+      const after = await this.one(trx, id);
+      await audit(trx, 'System', 'user.updated', 'principal', id, before, after);
+      return after;
     });
   }
 
-  private realm() {
-    const bff = this.config.bff;
-    const m = this.config.auth.issuer.replace(/\/$/, '').match(/^(https?:\/\/.+)\/realms\/([^/]+)$/);
-    if (!bff || !m) throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', 'user management needs browser sign-in (AUTH_CLIENT_ID) and a Keycloak AUTH_ISSUER');
-    return { base: m[1]!, realm: m[2]!, clientId: bff.clientId, clientSecret: bff.clientSecret };
+  /** A new invite (no password yet) or reset link, emailed; earlier links stay valid until they expire or one is used. */
+  async sendLink(ctx: RequestContext, id: string) {
+    const { user, link, purpose } = await this.database.tx(ctx, async (trx) => {
+      const user = await this.one(trx, id);
+      if (!user.active || !user.email) throw new AppError(409, 'USER_INACTIVE', 'only an active user with an email can get a link');
+      const purpose = user.passwordSet ? ('Reset' as const) : ('Invite' as const);
+      await audit(trx, 'System', 'user.link_sent', 'principal', id, null, { purpose });
+      return { user, purpose, link: await this.signIn.createLink(trx, id, purpose) };
+    });
+    await this.signIn.sendLink(user.email!, user.name, purpose, link);
+    return { id, sent: purpose };
   }
 
-  /** Service-account token (client credentials), reused until shortly before it expires. */
-  private async accessToken(): Promise<string> {
-    if (this.token && this.token.exp > Date.now() + 30_000) return this.token.value;
-    const { base, realm, clientId, clientSecret } = this.realm();
-    const res = await fetch(`${base}/realms/${realm}/protocol/openid-connect/token`, {
-      method: 'POST',
-      headers: { Authorization: `Basic ${Buffer.from(`${encodeURIComponent(clientId)}:${encodeURIComponent(clientSecret)}`).toString('base64')}` },
-      body: new URLSearchParams({ grant_type: 'client_credentials' }),
-      signal: AbortSignal.timeout(10_000),
+  async endSessions(ctx: RequestContext, id: string) {
+    return this.database.tx(ctx, async (trx) => {
+      await this.one(trx, id);
+      await SessionStore.revokeAll(trx, id);
+      await audit(trx, 'System', 'user.sessions_ended', 'principal', id, null, null);
+      return { id, sessionsEnded: true };
     });
-    if (!res.ok) {
-      // Keycloak's reason tells a switched-off service account from a wrong secret; it holds no secret itself.
-      const why = ((await res.json().catch(() => ({}))) as { error?: string; error_description?: string }) ?? {};
-      const hint = why.error === 'invalid_client' ? `AUTH_CLIENT_SECRET does not match ${clientId}'s secret in Keycloak` : `turn on Service accounts roles for ${clientId}`;
-      throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', `Keycloak refused the service account (${res.status} ${why.error_description ?? why.error ?? ''}): ${hint} (docs/keycloak.md)`);
+  }
+
+  /** Company switch: email 2FA for everyone. */
+  async setCompanyMfa(ctx: RequestContext, enabled: boolean) {
+    return this.database.tx(ctx, async (trx) => {
+      await sql`UPDATE cfg.company SET mfa_email = ${enabled} WHERE tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
+      await audit(trx, 'System', enabled ? 'security.mfa_email_on' : 'security.mfa_email_off', 'company', ctx.tenantId, null, { mfaEmail: enabled });
+      return { mfaEmail: enabled };
+    });
+  }
+
+  companyMfa(ctx: RequestContext) {
+    return this.database.tx(ctx, async (trx) => {
+      const { rows } = await sql<{ mfa_email: boolean }>`SELECT mfa_email FROM cfg.company WHERE tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
+      return { mfaEmail: rows[0]?.mfa_email ?? false };
+    });
+  }
+
+  // API keys ---------------------------------------------------------------------------
+
+  apiKeys(ctx: RequestContext) {
+    return this.database.tx(ctx, async (trx) => {
+      const { rows } = await sql<{
+        principal_id: string; name: string | null; key_prefix: string | null; ip_allowlist: string[]; active: boolean;
+        created_at: Date; last_used_at: Date | null; roles: { id: string; code: string; name: string }[];
+      }>`
+        SELECT k.principal_id, k.name, k.key_prefix, k.ip_allowlist::text[] AS ip_allowlist, k.active, k.created_at, k.last_used_at,
+               ${rolesOf(sql`k.principal_id`)} AS roles
+          FROM iam.api_client k WHERE k.key_hash IS NOT NULL ORDER BY k.created_at DESC`.execute(trx);
+      return {
+        items: rows.map((r) => ({
+          id: r.principal_id, name: r.name, prefix: r.key_prefix, ipAllowlist: r.ip_allowlist, active: r.active,
+          createdAt: r.created_at, lastUsedAt: r.last_used_at, roles: r.roles,
+        })),
+      };
+    });
+  }
+
+  /** The key is in the answer once; it cannot be read again. */
+  async createApiKey(ctx: RequestContext, input: z.infer<typeof CreateApiKey>) {
+    const k = newApiKey();
+    return this.database.tx(ctx, async (trx) => {
+      await this.assertRoles(trx, input.roleIds);
+      const { rows } = await sql<{ id: string }>`
+        INSERT INTO iam.principal (tenant_id, id, kind, display_name, created_by)
+        VALUES (${ctx.tenantId}::uuid, platform.uuid_v7(), 'ApiClient', ${input.name}, ${ctx.principalId}::uuid)
+        RETURNING id`.execute(trx);
+      const id = rows[0]!.id;
+      await sql`INSERT INTO iam.api_client (tenant_id, principal_id, name, key_prefix, key_hash, ip_allowlist, created_by)
+                VALUES (${ctx.tenantId}::uuid, ${id}::uuid, ${input.name}, ${k.prefix}, ${k.hash}, ${input.ipAllowlist}::cidr[], ${ctx.principalId}::uuid)`.execute(trx);
+      await this.setRoles(trx, ctx, id, input.roleIds);
+      await audit(trx, 'System', 'api_key.created', 'principal', id, null, { name: input.name, prefix: k.prefix, roleIds: input.roleIds, ipAllowlist: input.ipAllowlist });
+      return { id, name: input.name, prefix: k.prefix, key: k.key };
+    });
+  }
+
+  async revokeApiKey(ctx: RequestContext, id: string) {
+    return this.database.tx(ctx, async (trx) => {
+      const { rows } = await sql<{ principal_id: string }>`
+        UPDATE iam.api_client SET active = false, updated_by = ${ctx.principalId}::uuid
+         WHERE principal_id = ${id}::uuid AND active RETURNING principal_id`.execute(trx);
+      if (!rows[0]) throw notFound('active API key');
+      await sql`UPDATE iam.principal SET active = false WHERE id = ${id}::uuid`.execute(trx);
+      await audit(trx, 'System', 'api_key.revoked', 'principal', id, null, null);
+      return { id, revoked: true };
+    });
+  }
+
+  // ------------------------------------------------------------------------------------
+
+  /** All-scope assignments for roles newly given; every assignment of a role taken away is revoked. */
+  private async setRoles(trx: Tx, ctx: RequestContext, principalId: string, roleIds: string[]) {
+    await sql`UPDATE iam.role_assignment SET revoked_at = now(), revoked_by = ${ctx.principalId}::uuid
+               WHERE principal_id = ${principalId}::uuid AND revoked_at IS NULL AND NOT (role_id = ANY (${roleIds}::uuid[]))`.execute(trx);
+    await sql`INSERT INTO iam.role_assignment (tenant_id, id, principal_id, role_id, scope_kind, granted_by)
+              SELECT ${ctx.tenantId}::uuid, platform.uuid_v7(), ${principalId}::uuid, r, 'All', ${ctx.principalId}::uuid
+                FROM unnest(${[...new Set(roleIds)]}::uuid[]) r
+               WHERE NOT EXISTS (SELECT 1 FROM iam.role_assignment a
+                                  WHERE a.principal_id = ${principalId}::uuid AND a.role_id = r AND a.revoked_at IS NULL)`.execute(trx);
+  }
+
+  private async assertRoles(trx: Tx, roleIds: string[]) {
+    const { rows } = await sql<{ n: number }>`
+      SELECT count(*)::int AS n FROM iam.role WHERE active AND id = ANY (${[...new Set(roleIds)]}::uuid[])`.execute(trx);
+    if (rows[0]!.n !== new Set(roleIds).size) {
+      throw new AppError(400, 'VALIDATION_FAILED', 'a role does not exist or is inactive', [{ path: 'roleIds', message: 'pick active roles' }]);
     }
-    const body = (await res.json()) as { access_token: string; expires_in: number };
-    this.token = { value: body.access_token, exp: Date.now() + body.expires_in * 1000 };
-    return body.access_token;
   }
 
-  private async kc<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await this.kcRaw(method, path, body);
-    const text = await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+  private async one(trx: Tx, id: string, lock = false) {
+    const row = (await this.rows(trx, id, lock))[0];
+    if (!row) throw notFound('user');
+    return toJson(row);
   }
 
-  private async kcRaw(method: string, path: string, body?: unknown): Promise<Response> {
-    const { base, realm } = this.realm();
-    const res = await fetch(`${base}/admin/realms/${realm}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${await this.accessToken()}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (res.ok) return res;
-    // Keycloak's own words help here (password policy, duplicate username); never its token or our secret.
-    const detail = ((await res.json().catch(() => ({}))) as { errorMessage?: string; error?: string }) ?? {};
-    const message = detail.errorMessage ?? detail.error ?? res.statusText;
-    if (res.status === 404) throw new AppError(404, 'NOT_FOUND', 'user not found');
-    if (res.status === 409) throw new AppError(409, 'USER_EXISTS', message || 'a user with this username or email exists');
-    if (res.status === 400) throw new AppError(422, 'VALIDATION_FAILED', message);
-    if (res.status === 401 || res.status === 403) {
-      this.token = undefined; // its roles may be stale: Retry gets a fresh token once roles are granted
-      throw new AppError(503, 'USER_ADMIN_UNAVAILABLE', 'the service account may not manage users: give it manage-users, view-users, query-users and view-realm (docs/keycloak.md)');
-    }
-    throw new AppError(502, 'KEYCLOAK_ERROR', `Keycloak ${method} failed: ${res.status} ${message}`);
+  private async rows(trx: Tx, id: string | null, lock = false) {
+    const { rows } = await sql<UserRow>`
+      SELECT p.id, p.display_name, p.email, p.active, p.row_version, p.created_at,
+             c.mfa_required, c.password_hash IS NOT NULL AS password_set, coalesce(c.locked_until > now(), false) AS locked,
+             (SELECT max(s.last_seen_at) FROM iam.session s WHERE s.principal_id = p.id) AS last_sign_in,
+             ${rolesOf(sql`p.id`)} AS roles
+        FROM iam.principal p
+        LEFT JOIN iam.credential c ON (c.tenant_id, c.principal_id) = (p.tenant_id, p.id)
+       WHERE p.kind = 'User' AND (${id}::uuid IS NULL OR p.id = ${id}::uuid)
+       ORDER BY p.display_name
+       LIMIT 2000 ${lock ? sql`FOR UPDATE OF p` : sql``}`.execute(trx);
+    return rows;
   }
+}
+
+function rolesOf(principal: ReturnType<typeof sql>) {
+  return sql`coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('id', ro.id, 'code', ro.code, 'name', ro.name))
+                         FROM iam.role_assignment ra JOIN iam.role ro ON (ro.tenant_id, ro.id) = (ra.tenant_id, ra.role_id)
+                        WHERE ra.principal_id = ${principal} AND ra.revoked_at IS NULL), '[]'::jsonb)`;
+}
+
+function toJson(r: UserRow) {
+  return {
+    id: r.id,
+    name: r.display_name,
+    email: r.email,
+    active: r.active,
+    mfaRequired: r.mfa_required ?? false,
+    passwordSet: r.password_set,
+    locked: r.locked,
+    lastSeenAt: r.last_sign_in,
+    createdAt: r.created_at,
+    roles: [...r.roles].sort((a, b) => a.name.localeCompare(b.name)),
+    rowVersion: r.row_version,
+  };
+}
+
+function duplicateEmail(error: unknown): never {
+  if ((error as { code?: string; constraint?: string }).constraint === 'principal_email_uq') {
+    throw new AppError(409, 'USER_EXISTS', 'another user has this email', [{ path: 'email', message: 'another user has this email' }]);
+  }
+  throw error;
 }

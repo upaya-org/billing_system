@@ -27,9 +27,6 @@ build/
 # Claude Code local settings
 .claude/settings.local.json
 
-# Real user lists for scripts/keycloak-users.mjs (names and emails)
 apps/api/scripts/users.csv
-keycloak/upaya-theme.jar
-keycloak/keycloak-roles-import.json
 # Public build settings (no secrets): the production API URL baked into the web app.
 !frontend/.env.production

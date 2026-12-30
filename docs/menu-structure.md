@@ -128,7 +128,7 @@ Setup is configuration, so it uses the **Configure** action (5). Hidden for role
 
 | Item | Ref | Roles | Phase | Notes |
 |---|---|---|---|---|
-| Users | 5 | TA | P1 | Identity in Keycloak; roles and scopes assigned here |
+| Users | 5 | TA | P1 | Email and password sign-in, email 2FA, roles; API keys beside it. Narrower data scopes in Role Assignments |
 | Roles and permissions | 5 | TA | P1 | Action on module with data scope; default roles editable |
 | Devices and sessions | 5 | TA | P1 | |
 | Audit: Entry log | FR-AU-1 | AU, TA, AC | P1 | Document history, exportable |

@@ -10,7 +10,7 @@ import { IdempotentWriter } from '../../../platform/idempotency/idempotency.serv
 import { AccessService, CreateAssignment, SetRolePermissions } from '../application/access.service';
 import { CompanyService, PutCompany } from '../application/company.service';
 import { MasterService } from '../application/master.service';
-import { CreateUser, ResetPassword, SetUserEnabled, SetUserRoles, UsersService } from '../application/users.service';
+import { CreateApiKey, CreateUser, UpdateUser, UsersService } from '../application/users.service';
 import { ConfigurationPermission as P } from '../domain/configuration-permissions';
 
 const Resource = z.string().regex(/^[a-z-]{2,40}$/);
@@ -105,17 +105,17 @@ export class ConfigurationController {
     return this.database.tx(ctx, (trx) => this.access.revoke(trx, ctx, parse(Uuid, id)));
   }
 
-  // Users (Keycloak, through the API's service account) ----------------------------
+  // Users, API keys and email 2FA (own sign-in, QA plan item 4) -------------------
   @Get('users')
   @RequirePermission(P.UsersManage)
-  listUsers() {
-    return this.users.list();
+  listUsers(@Ctx() ctx: RequestContext) {
+    return this.users.list(ctx);
   }
 
-  @Get('user-roles')
+  @Get('users/:id')
   @RequirePermission(P.UsersManage)
-  userRoles() {
-    return this.users.roles();
+  getUser(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.users.get(ctx, parse(Uuid, id).toLowerCase());
   }
 
   @Post('users')
@@ -125,22 +125,56 @@ export class ConfigurationController {
     return this.users.create(ctx, parse(CreateUser, body));
   }
 
-  @Put('users/:id/roles')
+  @Patch('users/:id')
   @RequirePermission(P.UsersManage)
-  setUserRoles(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.users.setRoles(ctx, parse(Uuid, id).toLowerCase(), parse(SetUserRoles, body));
+  updateUser(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.users.update(ctx, parse(Uuid, id).toLowerCase(), parse(UpdateUser, body));
   }
 
-  @Put('users/:id/enabled')
+  /** Invite link when no password is set yet, else a reset link. */
+  @Post('users/:id/send-link')
+  @HttpCode(200)
   @RequirePermission(P.UsersManage)
-  setUserEnabled(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.users.setEnabled(ctx, parse(Uuid, id).toLowerCase(), parse(SetUserEnabled, body));
+  sendUserLink(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.users.sendLink(ctx, parse(Uuid, id).toLowerCase());
   }
 
-  @Post('users/:id/reset-password')
+  @Post('users/:id/end-sessions')
+  @HttpCode(200)
   @RequirePermission(P.UsersManage)
-  resetPassword(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.users.resetPassword(ctx, parse(Uuid, id).toLowerCase(), parse(ResetPassword, body));
+  endUserSessions(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.users.endSessions(ctx, parse(Uuid, id).toLowerCase());
+  }
+
+  @Get('security')
+  @RequirePermission(P.UsersManage)
+  security(@Ctx() ctx: RequestContext) {
+    return this.users.companyMfa(ctx);
+  }
+
+  @Put('security')
+  @RequirePermission(P.UsersManage)
+  setSecurity(@Ctx() ctx: RequestContext, @Body() body: unknown) {
+    return this.users.setCompanyMfa(ctx, parse(z.strictObject({ mfaEmail: z.boolean() }), body).mfaEmail);
+  }
+
+  @Get('api-keys')
+  @RequirePermission(P.UsersManage)
+  apiKeys(@Ctx() ctx: RequestContext) {
+    return this.users.apiKeys(ctx);
+  }
+
+  @Post('api-keys')
+  @HttpCode(201)
+  @RequirePermission(P.UsersManage)
+  createApiKey(@Ctx() ctx: RequestContext, @Body() body: unknown) {
+    return this.users.createApiKey(ctx, parse(CreateApiKey, body));
+  }
+
+  @Delete('api-keys/:id')
+  @RequirePermission(P.UsersManage)
+  revokeApiKey(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.users.revokeApiKey(ctx, parse(Uuid, id).toLowerCase());
   }
 
   // Masters -----------------------------------------------------------------------

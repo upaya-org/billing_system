@@ -18,13 +18,26 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } }, testIgnore: /signin\.spec\.ts/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /screens\.spec\.ts/ },
+    // Password sign-in and email 2FA through the real session cookie (production build on 5174).
+    { name: 'signin', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5174' }, testMatch: /signin\.spec\.ts/ },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    env: { VITE_API_PROXY_TARGET: apiUrl, VITE_AUTH_MODE: 'dev-token' },
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      env: { VITE_API_PROXY_TARGET: apiUrl, VITE_AUTH_MODE: 'dev-token' },
+    },
+    {
+      // A production build (always password sign-in) served with the same proxy; Vite allows one dev server.
+      // --mode e2e skips .env.production (its VITE_API_BASE points at a deployed API); same origin here.
+      command: 'npx vite build --mode e2e --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port 5174 --strictPort',
+      url: 'http://localhost:5174',
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: { VITE_API_PROXY_TARGET: apiUrl, VITE_API_BASE: '' },
+    },
+  ],
 });

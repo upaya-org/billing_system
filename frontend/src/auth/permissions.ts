@@ -2,7 +2,7 @@
  * Permission names, mirrored from the API's ledger-permissions.ts, configuration-permissions.ts
  * and document-permissions.ts (apps/api/src/modules/<module>/domain).
  * The API is the real control (deny by default); the UI only hides what a user cannot do.
- * Business roles (Accountant, Auditor, ...) are Keycloak composite roles holding these.
+ * Business roles (Accountant, Auditor, ...) are app roles holding these (Administration > User Roles).
  */
 export const P = {
   BooksSetup: 'ledger.books.setup',

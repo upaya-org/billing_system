@@ -15,9 +15,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
-      proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy },
+      proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy, '/auth': proxy },
     },
-    preview: { port: 4173, proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy } },
+    preview: { port: 4173, proxy: { '/v1': proxy, '/health': proxy, '/bff': proxy, '/auth': proxy } },
     build: {
       target: 'es2022',
       sourcemap: true,

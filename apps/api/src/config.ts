@@ -11,16 +11,12 @@ const EnvSchema = z
     TENANT_ID: z.uuid(),
     DATABASE_URL: z.string().min(1),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
-    AUTH_ISSUER: z.url(),
-    AUTH_AUDIENCE: z.string().min(1),
-    AUTH_JWKS_URI: z.url().optional(),
+    // Development tokens only (scripts, e2e): HS256 signed with AUTH_DEV_SHARED_SECRET, never in production.
+    AUTH_ISSUER: z.string().min(1).default('http://localhost/dev-issuer'),
+    AUTH_AUDIENCE: z.string().min(1).default('cfp-api'),
     AUTH_DEV_SHARED_SECRET: z.string().min(32).optional(),
     AUTH_DISABLED: z.enum(['true', 'false']).default('false'),
-    // Backend-for-frontend (security 2.3): the API is a confidential OIDC client of the realm.
-    // Leave AUTH_CLIENT_ID unset to run without browser sessions (bearer tokens only).
-    AUTH_CLIENT_ID: z.string().min(1).optional(),
-    AUTH_CLIENT_SECRET: z.string().min(16).optional(),
-    /** Public URL the browser reaches /bff on, e.g. https://books.example.com. The callback is <url>/bff/callback. */
+    /** Public URL the browser reaches the API (/auth, /bff) on, e.g. https://books.example.com. */
     PUBLIC_ORIGIN: z.url().optional(),
     /**
      * Origin of the web app when it is served from another host than the API, e.g. https://qa-ubs.upaya.com.np.
@@ -28,10 +24,14 @@ const EnvSchema = z
      * Both hosts must share a registrable domain, so the SameSite=Lax session cookie is sent.
      */
     WEB_ORIGIN: z.url().optional(),
-    /** 32+ random characters: signs the login cookie, derives CSRF tokens, encrypts stored tokens. */
+    /** 32+ random characters: derives CSRF tokens. With PUBLIC_ORIGIN, turns on browser sign-in. */
     SESSION_SECRET: z.string().min(32).optional(),
     SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
     SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(24).default(12),
+    /** Email (2FA codes, invites, password resets): ses sends through AWS SES v2; log prints to the API log. */
+    MAIL_TRANSPORT: z.enum(['ses', 'log']).default('log'),
+    MAIL_FROM: z.string().min(3).max(200).optional(), // e.g. "Upaya Billing <no-reply@example.com>", a verified SES identity
+    AWS_REGION: z.string().min(1).optional(),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.AUTH_DEV_SHARED_SECRET), {
@@ -42,9 +42,17 @@ const EnvSchema = z
     message: 'AUTH_DISABLED must not be true in production',
     path: ['AUTH_DISABLED'],
   })
-  .refine((env) => !env.AUTH_CLIENT_ID || (env.AUTH_CLIENT_SECRET && env.PUBLIC_ORIGIN && env.SESSION_SECRET), {
-    message: 'AUTH_CLIENT_ID needs AUTH_CLIENT_SECRET, PUBLIC_ORIGIN and SESSION_SECRET',
-    path: ['AUTH_CLIENT_ID'],
+  .refine((env) => !env.SESSION_SECRET || env.PUBLIC_ORIGIN, {
+    message: 'SESSION_SECRET needs PUBLIC_ORIGIN',
+    path: ['PUBLIC_ORIGIN'],
+  })
+  .refine((env) => env.MAIL_TRANSPORT !== 'ses' || (env.MAIL_FROM && env.AWS_REGION), {
+    message: 'MAIL_TRANSPORT=ses needs MAIL_FROM and AWS_REGION',
+    path: ['MAIL_TRANSPORT'],
+  })
+  .refine((env) => !(env.NODE_ENV === 'production' && env.SESSION_SECRET && env.MAIL_TRANSPORT !== 'ses'), {
+    message: 'production sign-in sends email: set MAIL_TRANSPORT=ses',
+    path: ['MAIL_TRANSPORT'],
   })
   .refine((env) => !env.WEB_ORIGIN || new URL(env.WEB_ORIGIN).origin === env.WEB_ORIGIN.replace(/\/$/, ''), {
     message: 'WEB_ORIGIN must be an origin only, such as https://app.example.com',
@@ -64,16 +72,14 @@ export type AppConfig = {
   port: number;
   tenantId: string;
   database: { url: string; poolMax: number };
-  auth: { issuer: string; audience: string; jwksUri: string; devSharedSecret?: string; disabled: boolean };
+  auth: { issuer: string; audience: string; devSharedSecret?: string; disabled: boolean };
+  mail: { transport: 'ses' | 'log'; from: string; region?: string };
   /** Cross-origin web app allowed by CORS; unset when the web app and API share one origin. */
   webOrigin?: string;
   /** Present when browser sessions are configured. */
   bff?: {
-    clientId: string;
-    clientSecret: string;
     publicOrigin: string;
-    redirectUri: string;
-    /** Where the browser goes after sign-in: WEB_ORIGIN, else PUBLIC_ORIGIN. */
+    /** The web app: WEB_ORIGIN, else PUBLIC_ORIGIN. Email links point here. */
     webOrigin: string;
     sessionSecret: string;
     idleMinutes: number;
@@ -94,19 +100,15 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     auth: {
       issuer: env.AUTH_ISSUER,
       audience: env.AUTH_AUDIENCE,
-      // Keycloak publishes its keys here.
-      jwksUri: env.AUTH_JWKS_URI ?? `${env.AUTH_ISSUER.replace(/\/$/, '')}/protocol/openid-connect/certs`,
       devSharedSecret: env.AUTH_DEV_SHARED_SECRET,
       disabled: env.AUTH_DISABLED === 'true' && env.NODE_ENV !== 'production',
     },
+    mail: { transport: env.MAIL_TRANSPORT, from: env.MAIL_FROM ?? 'Upaya Billing <no-reply@localhost>', region: env.AWS_REGION },
     webOrigin: env.WEB_ORIGIN?.replace(/\/$/, ''),
     bff:
-      env.AUTH_CLIENT_ID && env.AUTH_CLIENT_SECRET && env.PUBLIC_ORIGIN && env.SESSION_SECRET
+      env.PUBLIC_ORIGIN && env.SESSION_SECRET
         ? {
-            clientId: env.AUTH_CLIENT_ID,
-            clientSecret: env.AUTH_CLIENT_SECRET,
             publicOrigin: env.PUBLIC_ORIGIN.replace(/\/$/, ''),
-            redirectUri: `${env.PUBLIC_ORIGIN.replace(/\/$/, '')}/bff/callback`,
             webOrigin: (env.WEB_ORIGIN ?? env.PUBLIC_ORIGIN).replace(/\/$/, ''),
             sessionSecret: env.SESSION_SECRET,
             idleMinutes: env.SESSION_IDLE_MINUTES,

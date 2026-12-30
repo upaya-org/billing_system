@@ -9,7 +9,7 @@ const SCREENS = [
   '/periods/opening-balances', '/accounts', '/account-roles', '/sub-ledgers', '/numbering', '/reference',
   '/reports/trial-balance', '/reports/sub-ledger', '/reports/integrity', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
-  '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments',
+  '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments', '/admin/users', '/admin/api-keys',
   '/customers', '/vendors',
 ];
 

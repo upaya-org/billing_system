@@ -42,30 +42,52 @@ export interface RoleAssignment {
   nodeIds: Uuid[];
 }
 
-/** A Keycloak user, with the realm roles the app hands out (Administration > Users). */
+export interface RoleRef {
+  id: Uuid;
+  code: string;
+  name: string;
+}
+/** A person who signs in with an email and password (Administration > Users). */
 export interface User {
   id: Uuid;
-  username: string;
-  email: string | null;
-  firstName: string;
-  lastName: string;
-  enabled: boolean;
-  createdAt: string | null;
-  roles: string[];
-}
-/** A realm role. Composite roles are business roles (Tenant admin, Viewer); the rest are single permissions. */
-export interface UserRole {
   name: string;
-  description: string | null;
-  composite: boolean;
+  email: string | null;
+  active: boolean;
+  /** Email 2FA for this user even when the company switch is off. */
+  mfaRequired: boolean;
+  /** False until they use their invite link. */
+  passwordSet: boolean;
+  /** Locked for 15 minutes after 5 wrong passwords. */
+  locked: boolean;
+  lastSeenAt: string | null;
+  createdAt: string;
+  roles: RoleRef[];
+  rowVersion: number;
 }
 export interface NewUser {
-  username: string;
+  name: string;
   email: string;
-  firstName: string;
-  lastName: string;
-  temporaryPassword: string;
-  roles: string[];
+  roleIds: Uuid[];
+  mfaRequired: boolean;
+}
+export interface UserChange {
+  name?: string;
+  email?: string;
+  active?: boolean;
+  mfaRequired?: boolean;
+  roleIds?: Uuid[];
+  rowVersion: number;
+}
+/** An integration's key. The secret is shown once, at creation. */
+export interface ApiKey {
+  id: Uuid;
+  name: string;
+  prefix: string;
+  ipAllowlist: string[];
+  active: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  roles: RoleRef[];
 }
 
 /** A customer or vendor (docs/api/README.md): the id is its sub-ledger id, a document's partyId. */
@@ -125,12 +147,17 @@ export const configurationApi = {
   assignments: (signal?: Sig) => api.get<Items<RoleAssignment>>(`${BASE}/role-assignments`, { signal }),
   assign: (body: { principalId: Uuid; roleId: Uuid; scopeKind: ScopeKind; branchIds: Uuid[]; nodeIds: Uuid[] }, idempotencyKey: string) =>
     api.post<{ id: Uuid }>(`${BASE}/role-assignments`, { body, idempotencyKey }),
+  roles: (signal?: Sig) => api.get<Items<RoleRef & { active: boolean }>>(`${BASE}/roles`, { signal }),
   users: (signal?: Sig) => api.get<Items<User>>(`${BASE}/users`, { signal }),
-  userRoles: (signal?: Sig) => api.get<Items<UserRole>>(`${BASE}/user-roles`, { signal }),
-  createUser: (body: NewUser, idempotencyKey: string) => api.post<{ id: Uuid }>(`${BASE}/users`, { body, idempotencyKey }),
-  setUserRoles: (userId: Uuid, roles: string[]) => api.put<{ id: Uuid; roles: string[] }>(`${BASE}/users/${id(userId)}/roles`, { body: { roles } }),
-  setUserEnabled: (userId: Uuid, enabled: boolean) => api.put<{ id: Uuid; enabled: boolean }>(`${BASE}/users/${id(userId)}/enabled`, { body: { enabled } }),
-  resetPassword: (userId: Uuid, temporaryPassword: string) =>
-    api.post<{ id: Uuid }>(`${BASE}/users/${id(userId)}/reset-password`, { body: { temporaryPassword } }),
+  createUser: (body: NewUser, idempotencyKey: string) => api.post<User>(`${BASE}/users`, { body, idempotencyKey }),
+  updateUser: (userId: Uuid, body: UserChange) => api.patch<User>(`${BASE}/users/${id(userId)}`, { body }),
+  sendUserLink: (userId: Uuid) => api.post<{ id: Uuid; sent: 'Invite' | 'Reset' }>(`${BASE}/users/${id(userId)}/send-link`),
+  endUserSessions: (userId: Uuid) => api.post<{ id: Uuid }>(`${BASE}/users/${id(userId)}/end-sessions`),
+  security: (signal?: Sig) => api.get<{ mfaEmail: boolean }>(`${BASE}/security`, { signal }),
+  setSecurity: (mfaEmail: boolean) => api.put<{ mfaEmail: boolean }>(`${BASE}/security`, { body: { mfaEmail } }),
+  apiKeys: (signal?: Sig) => api.get<Items<ApiKey>>(`${BASE}/api-keys`, { signal }),
+  createApiKey: (body: { name: string; roleIds: Uuid[]; ipAllowlist: string[] }, idempotencyKey: string) =>
+    api.post<{ id: Uuid; name: string; prefix: string; key: string }>(`${BASE}/api-keys`, { body, idempotencyKey }),
+  revokeApiKey: (keyId: Uuid) => api.request<{ id: Uuid; revoked: boolean }>('DELETE', `${BASE}/api-keys/${id(keyId)}`),
   revoke: (assignmentId: Uuid) => api.request<{ id: Uuid; revoked: boolean }>('DELETE', `${BASE}/role-assignments/${id(assignmentId)}`),
 };

@@ -2,14 +2,18 @@
 
 `ledger.openapi.yaml` is the full contract of the ledger engine. The endpoints below were added on 17 Dec 2026 and are not in an OpenAPI file yet (follow-up). Conventions are the ledger's: JSON bodies are validated strictly (unknown fields are refused), amounts are decimal strings, every `POST` that creates something needs an `Idempotency-Key` header, edits send the `rowVersion` they loaded (409 `STALE_ROW_VERSION` otherwise), errors are `application/problem+json` with a stable `code`.
 
-## Browser sessions (`/bff`, docs/security.md 2.3)
+## Sign-in and browser sessions (`/auth`, `/bff`, docs/security.md 2.3)
 
 | Method and path | Result |
 |---|---|
-| `GET /bff/login?returnTo=/path` | 302 to the realm |
-| `GET /bff/callback` | 302 to `returnTo`, session cookie set |
-| `GET /bff/session` | `{ user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt }` or 401 |
-| `POST /bff/logout` | 204; needs `X-CSRF-Token` |
+| `POST /auth/login` `{email, password}` | `{status: 'signedIn'}` with the session cookie, or `{status: 'mfaRequired', challenge, sentTo}` after emailing a 6-digit code. 401 `INVALID_CREDENTIALS` for a wrong password, an unknown email or a locked account (5 tries, 15 minutes) |
+| `POST /auth/mfa` `{challenge, code}` | `{status: 'signedIn'}` with the cookie; 401 `INVALID_CODE` (10 minutes, 5 tries, single use) |
+| `POST /auth/password/forgot` `{email}` | 202 always; emails a reset link (1 hour) when the email has an account |
+| `POST /auth/password/set` `{token, password}` | Invite or reset link: sets the password, ends every session. 400 `LINK_INVALID`, or `VALIDATION_FAILED` on `password` |
+| `GET /bff/session` | `{ user: { id, name }, permissions, csrfToken, expiresAt, idleExpiresAt }` or 401. Permissions come from the user's roles on each request |
+| `POST /bff/logout` | 200; needs `X-CSRF-Token` |
+
+Integrations send `Authorization: Bearer upk_<prefix>_<secret>` (an API key); its roles decide its permissions.
 
 ## Configuration (`/v1/configuration`)
 
@@ -21,6 +25,12 @@
 | `GET /permissions` | view: the database permission catalogue (`iam.permission`) |
 | `GET /principals`, `GET`/`PUT /roles/{id}/permissions` | `configuration.users.manage` |
 | `GET`, `POST /role-assignments`, `DELETE /role-assignments/{id}` | `configuration.users.manage`. Scope `All`, `Own`, `Branches` (`branchIds`) or `Nodes` (`nodeIds`) |
+| `GET /users`, `GET /users/{id}` | `configuration.users.manage`. `{id, name, email, active, mfaRequired, passwordSet, locked, lastSeenAt, roles, rowVersion}` |
+| `POST /users` `{name, email, roleIds, mfaRequired}` | `configuration.users.manage`. Gives the roles with scope All and emails an invite link (48 hours). 409 `USER_EXISTS` for a used email |
+| `PATCH /users/{id}` `{name?, email?, active?, mfaRequired?, roleIds?, rowVersion}` | `configuration.users.manage`. A role, email or disable change ends the user's sessions; 409 `SELF_CHANGE` for your own roles or disable |
+| `POST /users/{id}/send-link`, `POST /users/{id}/end-sessions` | `configuration.users.manage`. Invite when no password is set yet, else a reset link |
+| `GET`, `PUT /security` `{mfaEmail}` | `configuration.users.manage`. The company switch for email 2FA |
+| `GET /api-keys`, `POST /api-keys` `{name, roleIds, ipAllowlist}`, `DELETE /api-keys/{id}` | `configuration.users.manage`. The key is in the `POST` answer only |
 | `GET /customers`, `GET /customers/{id}` (`q`, `active`) | view. The id is the customer's sub-ledger id (a document's `partyId`) |
 | `POST /customers`, `PATCH /customers/{id}` | `configuration.customers.manage`. Body: `code` (create only), `legalName`, `tradeName`, `taxId` (stored normalised), `vatNumber`, `registrationStatus` (`Registered`, `Unregistered`), `address`, `phone`, `email`, `active`, `creditLimit`, `creditDays`; `rowVersion` on `PATCH`. Opens or renames the sub-ledger in the same transaction. A tax id that fails the pack pattern, or a Registered party without one, is 400 `VALIDATION_FAILED` on `taxId` ("TIN must have 9 digits"); the database refuses the same with 422 `TAX_ID_INVALID` |
 | `GET /vendors`, `GET /vendors/{id}`, `POST /vendors`, `PATCH /vendors/{id}` | Same, with `configuration.vendors.manage` and `paymentDays` instead of the credit fields |

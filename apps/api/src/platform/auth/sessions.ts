@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
 import { APP_CONFIG, AppConfig } from '../../config';
 import { systemContext } from '../context';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService, Tx } from '../database/database.service';
 import { cookieName, hmac } from './cookies';
 
 export interface BrowserSession {
@@ -19,6 +19,8 @@ export interface BrowserSession {
  * Server-side browser sessions (security 2.3). The browser holds only a random 256-bit
  * id in an HttpOnly cookie; the database holds its sha256, so a leaked table cannot be
  * replayed. Idle timeout and absolute lifetime come from configuration (30 min, 12 h).
+ * Permissions come from the principal's roles on every request (iam.permissions_of), so a role
+ * change applies at once.
  * CSRF: writes must echo a token derived from the session id (double submit, HMAC).
  */
 @Injectable()
@@ -36,7 +38,8 @@ export class SessionStore {
     return cookieName('cfp_session', this.config.bff?.secureCookies ?? true);
   }
 
-  async create(input: { principalId: string; displayName: string; permissions: Set<string>; ip?: string; userAgent?: string }) {
+  /** A new session for a principal who has just signed in (password, and the email code when 2FA applies). */
+  async create(input: { principalId: string; displayName: string; ip?: string; userAgent?: string }) {
     const bff = this.bff();
     const id = randomBytes(32).toString('base64url');
     const now = Date.now();
@@ -47,7 +50,7 @@ export class SessionStore {
                                    ip, user_agent, display_name, permissions)
           VALUES (${hash(id)}, ${this.config.tenantId}::uuid, ${input.principalId}::uuid, ${idle}, ${absolute}, now(),
                   ${input.ip ?? null}::inet, ${input.userAgent?.slice(0, 512) ?? null}, ${input.displayName},
-                  ${[...input.permissions]}::text[])`.execute(trx),
+                  '{}'::text[])`.execute(trx),
     );
     return { id, maxAgeSeconds: Math.floor((absolute.getTime() - now) / 1000) };
   }
@@ -61,7 +64,8 @@ export class SessionStore {
         principal_id: string; display_name: string | null; permissions: string[]; idle_expires_at: Date;
         absolute_expires_at: Date; last_seen_at: Date;
       }>`
-        SELECT s.principal_id, coalesce(s.display_name, p.display_name) AS display_name, s.permissions,
+        SELECT s.principal_id, coalesce(s.display_name, p.display_name) AS display_name,
+               iam.permissions_of(s.tenant_id, s.principal_id) AS permissions,
                s.idle_expires_at, s.absolute_expires_at, s.last_seen_at
           FROM iam.session s
           JOIN iam.principal p ON (p.tenant_id, p.id) = (s.tenant_id, s.principal_id) AND p.active
@@ -93,12 +97,17 @@ export class SessionStore {
     );
   }
 
+  /** Ends every session of a principal: disabled, roles changed, password changed. Inside the caller's transaction. */
+  static async revokeAll(trx: Tx, principalId: string): Promise<void> {
+    await sql`UPDATE iam.session SET revoked_at = now() WHERE principal_id = ${principalId}::uuid AND revoked_at IS NULL`.execute(trx);
+  }
+
   csrfToken(sessionId: string): string {
     return hmac(this.bff().sessionSecret, 'csrf', sessionId);
   }
 
   private bff() {
-    if (!this.config.bff) throw new Error('browser sessions are not configured (AUTH_CLIENT_ID)');
+    if (!this.config.bff) throw new Error('browser sessions are not configured (SESSION_SECRET, PUBLIC_ORIGIN)');
     return this.config.bff;
   }
 }
