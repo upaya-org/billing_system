@@ -1,6 +1,6 @@
 {
   "titles": {
-    "TAX_INVOICE": "Tax Invoice",
+    "TAX_INVOICE": "TAX INVOICE",
     "NON_TAX_INVOICE": "Invoice",
     "CREDIT_NOTE": "CREDIT NOTE",
     "DEBIT_NOTE": "DEBIT NOTE",
@@ -17,12 +17,13 @@
   "additionalInfo": "Additional Information if any",
   "amountExclVat": "Amount Excluding VAT",
   "amountInWords": "Total Amount in words",
+  "including": "including",
   "amount": "Amount",
   "approvedBy": "Approved by",
   "credit": "Credit",
   "dateOfInvoice": "Date of Invoice",
   "dateOfIssue": "Date of Issue",
-  "dateOfSupply": "Date of Delivery",
+  "dateOfSupply": "Date of Supply",
   "date": "Date",
   "debit": "Debit",
   "description": "Description of Goods or Services",

@@ -22,7 +22,8 @@ import { CompanyService } from './modules/configuration/application/company.serv
  * 1. Runs the migrations (MIGRATION_DATABASE_URL).
  * 2. Creates the company with placeholders: name "New company", TIN 000000000, and the
  *    country's currency, time zone and calendar.
- * 3. Seeds the roles (iam.seed_roles) and an empty setup state.
+ * 3. Seeds the roles (iam.seed_roles), the reason codes and payment modes (cfg.seed_billing_lists)
+ *    and an empty setup state.
  * 4. Creates the first administrator and sends the invite, as create-admin.ts does
  *    (ADMIN_PASSWORD works here too).
  * Steps 2 to 4 are one transaction. Refuses to run when the company already exists: use
@@ -52,6 +53,7 @@ async function main() {
       name: 'New company', address: 'New company address', taxRegistrationNo: '000000000', country, ...COUNTRIES[country],
     });
     await sql`INSERT INTO cfg.setup_state (tenant_id, created_by) VALUES (${ctx.tenantId}::uuid, ${ctx.principalId}::uuid)`.execute(trx);
+    await sql`SELECT cfg.seed_billing_lists(${ctx.tenantId}::uuid)`.execute(trx);   // reasons and payment modes (spec step 10)
     return grantSuperAdmin(trx, ctx, signIn, admin);   // seeds the roles first
   });
   console.log(`Installed for ${country}. Sign in and complete the company in the setup guide.`);

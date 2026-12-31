@@ -41,9 +41,9 @@ test('every kind renders in every language with no unfilled label', () => {
 
 test('invoices and notes print the sample layout: title, parties, SSCL then VAT with running totals', () => {
   const tax = renderPrint('lk', 'en', 'TAX_INVOICE', sales).html;
-  assert.match(tax, /<h1 class="title">Tax Invoice<\/h1>/);
+  assert.match(tax, /<h1 class="title">TAX INVOICE<\/h1>/);
   for (const text of ['Tax Invoice No.: <b>26JUN_ADET_00001</b>', 'Supplier&#39;s TIN: <b>124003261 - 7000</b>', 'Purchaser&#39;s Name: <b>Buyer &lt;Pvt&gt; Ltd</b>',
-    'Date of Delivery: <b>06&#x2F;29&#x2F;2026</b>', 'Amount Excluding VAT (Rs.)', 'SSCL Amount (Total Value of Supply @ 2.5%)',
+    'Date of Supply: <b>06&#x2F;29&#x2F;2026</b>', 'Amount Excluding VAT (Rs.)', 'SSCL Amount (Total Value of Supply @ 2.5%)',
     'VAT Amount (Total Value of Supply @ 18%)', 'Total Amount including VAT:', 'LKR One Hundred Eighteen only.', 'Cash &#x2F; Cheque &#x2F; Bank Transfer']) {
     assert.ok(tax.includes(text), text);
   }
@@ -57,6 +57,13 @@ test('invoices and notes print the sample layout: title, parties, SSCL then VAT 
   }
   const debit = renderPrint('lk', 'en', 'DEBIT_NOTE', { ...sales, original: { ...sales.original, vendor: true } }).html;
   assert.ok(debit.includes('Supplier&#39;s Invoice No.') && !debit.includes('Original Invoice No.'));
+});
+
+test('a compound VAT says it is charged on the total including SSCL (S8)', () => {
+  const taxes = [sales.taxes[0]!, { ...sales.taxes[1]!, amount: '18.45', runningTotal: '120.95', compoundOf: 'SSCL' }];
+  const html = renderPrint('lk', 'en', 'TAX_INVOICE', { ...sales, taxes }).html;
+  assert.ok(html.includes('VAT Amount (Total Value of Supply including SSCL @ 18%)'));
+  assert.ok(html.includes('SSCL Amount (Total Value of Supply @ 2.5%)'));
 });
 
 test('amount in words', () => {

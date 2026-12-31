@@ -40,14 +40,32 @@ const fromAccount = (a: Account | null): FormState => ({
   active: a?.active ?? true,
 });
 
+/** "What is it?" (spec step 3): sets the cash and bank flags and narrows the account groups. */
+type Kind = 'Bank' | 'Cash' | 'Income' | 'Expense' | 'Other';
+const KIND_NATURE: Record<Kind, string | null> = { Bank: 'Asset', Cash: 'Asset', Income: 'Income', Expense: 'Expense', Other: null };
+
 /** Create or edit an account. Edits send only changed fields plus rowVersion (optimistic locking). */
 export function LedgerForm({ account, onDone }: { account: Account | null; onDone: () => void }) {
   const { groups, subLedgerTypes, refresh } = useReference();
   const notify = useToast();
   const [form, setForm] = useState<FormState>(() => fromAccount(account));
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const tree = useMemo(() => flattenGroups(groups.filter((g) => g.active || g.id === form.groupId)), [groups, form.groupId]);
+  const [kind, setKind] = useState<Kind | ''>('');
+  const nature = kind ? KIND_NATURE[kind] : null;
+  const tree = useMemo(
+    () => flattenGroups(groups.filter((g) => g.active || g.id === form.groupId)).filter(({ group }) => !nature || group.nature === nature),
+    [groups, form.groupId, nature],
+  );
   const locked = account?.hasPostings ?? false;
+  const onKind = (k: Kind) => {
+    setKind(k);
+    setForm((f) => ({
+      ...f,
+      isCash: k === 'Cash',
+      isBank: k === 'Bank',
+      groupId: KIND_NATURE[k] && groups.find((g) => g.id === f.groupId)?.nature !== KIND_NATURE[k] ? '' : f.groupId,
+    }));
+  };
 
   const save = useMutation(
     useCallback(
@@ -81,11 +99,23 @@ export function LedgerForm({ account, onDone }: { account: Account | null; onDon
   return (
     <form className="form" onSubmit={submit}>
       <div className="grid-2">
-        <Field label="Ledger Code" error={fe.code} hint="1 to 20 characters, no spaces">
-          <input value={form.code} maxLength={20} pattern="\S+" required onChange={(e) => set('code', e.target.value)} />
+        {!account && (
+          <Field label="What is it?" className="span-2">
+            <select value={kind} required data-setup="ledger-kind" onChange={(e) => onKind(e.target.value as Kind)}>
+              <option value="">Select</option>
+              <option value="Bank">Bank account</option>
+              <option value="Cash">Cash</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Other">Other</option>
+            </select>
+          </Field>
+        )}
+        <Field label="Ledger Code" error={fe.code} hint={locked ? 'Fixed after the first posting.' : '1 to 20 characters, no spaces'}>
+          <input value={form.code} maxLength={20} pattern="\S+" required disabled={locked} onChange={(e) => set('code', e.target.value)} />
         </Field>
-        <Field label="Name" error={fe.name}>
-          <input value={form.name} maxLength={200} required onChange={(e) => set('name', e.target.value)} />
+        <Field label="Name" error={fe.name} hint={locked ? 'Fixed after the first posting: reports already show it.' : undefined}>
+          <input value={form.name} maxLength={200} required disabled={locked} placeholder={kind === 'Bank' ? 'Such as Commercial Bank 1234' : undefined} onChange={(e) => set('name', e.target.value)} />
         </Field>
         <Field label="Account Group" error={fe.groupId} hint={locked ? 'Posted ledgers can move only within the same account type.' : undefined}>
           <select value={form.groupId} required onChange={(e) => set('groupId', e.target.value)}>
@@ -112,8 +142,8 @@ export function LedgerForm({ account, onDone }: { account: Account | null; onDon
       <fieldset className="checks">
         <legend>Behaviour</legend>
         <Checkbox label="Control Account" checked={form.isControl} onChange={(v) => set('isControl', v)} />
-        <Checkbox label="Cash Account" checked={form.isCash} onChange={(v) => set('isCash', v)} />
-        <Checkbox label="Bank Account" checked={form.isBank} onChange={(v) => set('isBank', v)} />
+        {account && <Checkbox label="Cash Account" checked={form.isCash} onChange={(v) => set('isCash', v)} />}
+        {account && <Checkbox label="Bank Account" checked={form.isBank} onChange={(v) => set('isBank', v)} />}
         <Checkbox label="Contra Account" checked={form.isContra} onChange={(v) => set('isContra', v)} />
         <Checkbox label="Manual Journals Allowed" checked={effectiveManual} onChange={(v) => set('manualPostingAllowed', v)} />
         <Checkbox label="Balance May Go Negative" checked={effectiveNegative} onChange={(v) => set('allowNegative', v)} />

@@ -212,6 +212,19 @@ function DocumentView({
           {p.message}
         </Alert>
       ))}
+      {(doc.warnings ?? []).length > 0 && (
+        <Alert tone="warning">
+          {doc.warnings.map((w) => (
+            <div key={`${w.code}-${w.lineNo}`}>{w.message}.</div>
+          ))}
+          It can't be issued until each line has a VAT code.{" "}
+          {canEdit && (
+            <Link to={`/${kind}/${doc.id}/edit`}>
+              Edit the draft to mark the line exempt
+            </Link>
+          )}
+        </Alert>
+      )}
       {doc.status === "Submitted" && !approved && (
         <Alert tone="info">
           Waiting for approval. It can be issued once approved.

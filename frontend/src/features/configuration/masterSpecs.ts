@@ -21,6 +21,12 @@ export interface MasterField {
   update?: false;
   hint?: string;
   maxLength?: number;
+  /** Not shown (setup spec: technical or unused). A hidden field still sends its default on create. */
+  hidden?: boolean;
+  /** Not shown for books in this currency (country-specific fields: LKR is Sri Lanka). */
+  hiddenFor?: 'LKR' | 'NPR';
+  /** ref 'account': preselected on create by ledger code, such as 4102 for sales returns. */
+  defaultAccountCode?: string;
 }
 
 export interface MasterScreen {
@@ -49,10 +55,10 @@ export const MASTER_SCREENS: MasterScreen[] = [
     intro: 'Each branch has its own numbering and tax registration. The ledger is told at once.',
     columns: ['code', 'name', 'defaultSegmentId', 'taxRegistrationNo', 'active'],
     fields: [
-      { key: 'code', label: 'Code', kind: 'text', required: true, maxLength: 15, hint: 'Letters, digits or hyphens; fixed after the first posting.' },
+      { key: 'code', label: 'Code', kind: 'text', required: true, maxLength: 15, hint: 'Letters and digits (Sri Lanka: it goes into the invoice number); fixed after the first document.' },
       name,
       { key: 'address', label: 'Address', kind: 'textarea' },
-      { key: 'taxRegistrationNo', label: 'Tax Registration Number', kind: 'text', maxLength: 50 },
+      { key: 'taxRegistrationNo', label: 'Tax Registration Number', kind: 'text', maxLength: 50, hiddenFor: 'LKR', hint: "Leave empty to use the company's." },
       { key: 'defaultSegmentId', label: 'Default Business Segment', kind: 'ref', ref: 'segment' },
       active,
     ],
@@ -65,7 +71,7 @@ export const MASTER_SCREENS: MasterScreen[] = [
       name,
       { key: 'depth', label: 'Depth', kind: 'int', required: true, hint: '1 is the top level; at most 5.' },
       { key: 'isSegmentLevel', label: 'This is the business segment level', kind: 'bool' },
-      { key: 'requiredOnDocuments', label: 'Required on documents', kind: 'bool' },
+      { key: 'requiredOnDocuments', label: 'Required on documents', kind: 'bool', hidden: true },
     ],
   },
   {
@@ -73,11 +79,11 @@ export const MASTER_SCREENS: MasterScreen[] = [
     intro: 'Business segments and the other hierarchy nodes (divisions, units). Nodes at the segment level become business segments in the ledger; edits here update the ledger copy.',
     columns: ['code', 'name', 'levelId', 'parentId', 'active'],
     fields: [
-      { key: 'levelId', label: 'Level', kind: 'ref', ref: 'hierarchy-levels', required: true },
+      { key: 'levelId', label: 'Level', kind: 'ref', ref: 'hierarchy-levels', required: true, hint: 'The business segment level (Setup > Hierarchy Levels, /setup/hierarchy-levels).' },
       { key: 'parentId', label: 'Parent Node', kind: 'ref', ref: 'hierarchy-nodes', hint: 'Empty for a top-level node.' },
       code,
       name,
-      { key: 'defaultIncomeLedgerId', label: 'Default Income Ledger', kind: 'ref', ref: 'account' },
+      { key: 'defaultIncomeLedgerId', label: 'Default Income Ledger', kind: 'ref', ref: 'account', hidden: true },
       active,
     ],
   },
@@ -107,25 +113,25 @@ export const MASTER_SCREENS: MasterScreen[] = [
   },
   {
     resource: 'service-types', title: 'Service Types', permission: P.ServicesManage, versioned: true,
-    intro: 'Kinds of service, with the income ledger they post to by default.',
-    columns: ['code', 'name', 'defaultIncomeLedgerId', 'active'],
-    fields: [code, name, description, { key: 'defaultIncomeLedgerId', label: 'Default Income Ledger', kind: 'ref', ref: 'account' }, active],
+    intro: 'Kinds of service, such as E-Commerce Delivery.',
+    columns: ['code', 'name', 'active'],
+    fields: [code, name, description, { key: 'defaultIncomeLedgerId', label: 'Default Income Ledger', kind: 'ref', ref: 'account', hidden: true }, active],
   },
   {
     resource: 'services', title: 'Services', permission: P.ServicesManage, versioned: true,
-    intro: 'What you bill for: the ledgers it posts to and its tax category.',
+    intro: 'What you bill for: its business segment, income ledger and taxes. An invoice offers only its segment’s services.',
     columns: ['name', 'typeId', 'nodeId', 'defaultRate', 'salesLedgerId', 'active'],
     fields: [
-      name,
+      { ...name, hint: 'Unique: use names such as “FTL Delivery Charges”.' },
       { key: 'typeId', label: 'Service Type', kind: 'ref', ref: 'service-types', required: true },
-      { key: 'nodeId', label: 'Hierarchy Node', kind: 'ref', ref: 'hierarchy-nodes', required: true },
-      { key: 'branchId', label: 'Branch', kind: 'ref', ref: 'branches', hint: 'Empty: every branch.' },
-      description,
+      { key: 'nodeId', label: 'Business Segment', kind: 'ref', ref: 'hierarchy-nodes', required: true, hint: 'Fixed once the service is used.' },
+      { key: 'branchId', label: 'Branch', kind: 'ref', ref: 'branches', hidden: true },
+      { ...description, label: 'Narration' },
       { key: 'unit', label: 'Unit', kind: 'text', maxLength: 30 },
-      { key: 'defaultRate', label: 'Default Rate', kind: 'amount' },
-      { key: 'taxCategoryId', label: 'Tax Category', kind: 'ref', ref: 'tax-categories' },
-      { key: 'salesLedgerId', label: 'Sales Ledger', kind: 'ref', ref: 'account', required: true },
-      { key: 'salesReturnLedgerId', label: 'Sales Return Ledger', kind: 'ref', ref: 'account' },
+      { key: 'defaultRate', label: 'Default Rate', kind: 'amount', hint: 'Empty: typed on each invoice.' },
+      { key: 'taxCategoryId', label: 'Tax Category', kind: 'ref', ref: 'tax-categories', hidden: true },
+      { key: 'salesLedgerId', label: 'Income Ledger', kind: 'ref', ref: 'account', required: true, defaultAccountCode: '4101' },
+      { key: 'salesReturnLedgerId', label: 'Sales Return Ledger', kind: 'ref', ref: 'account', hidden: true, defaultAccountCode: '4102' },
       { key: 'purchaseLedgerId', label: 'Purchase Ledger', kind: 'ref', ref: 'account' },
       { key: 'isDeferrable', label: 'Income can be deferred', kind: 'bool' },
       active,
@@ -197,7 +203,7 @@ export const MASTER_SCREENS: MasterScreen[] = [
     columns: ['name', 'type', 'channel', 'wallet', 'active'],
     fields: [
       name,
-      { key: 'type', label: 'Type', kind: 'text', required: true, maxLength: 40 },
+      { key: 'type', label: 'Type', kind: 'enum', required: true, options: ['Cash', 'Bank', 'Cheque', 'Card', 'Wallet', 'Online', 'Credit'] },
       { key: 'channel', label: 'Channel', kind: 'text', maxLength: 60 },
       { key: 'wallet', label: 'Wallet', kind: 'text', maxLength: 60 },
       active,
@@ -257,7 +263,8 @@ export const screenOf = (resource: string | undefined) => MASTER_SCREENS.find((s
 
 /** How the configuration index groups the masters. */
 export const MASTER_GROUPS: { title: string; resources: string[] }[] = [
-  { title: 'Structure', resources: ['branches', 'hierarchy-levels', 'hierarchy-nodes', 'dimensions', 'dimension-values'] },
+  // Hierarchy Levels is left out of the menu (spec step 4); its page stays at /setup/hierarchy-levels.
+  { title: 'Structure', resources: ['branches', 'hierarchy-nodes', 'dimensions', 'dimension-values'] },
   { title: 'Services', resources: ['service-types', 'services'] },
   { title: 'Tax', resources: ['tax-types', 'tax-codes', 'tax-rates', 'tax-categories'] },
   { title: 'Billing', resources: ['bill-terms', 'payment-modes', 'reason-codes', 'document-templates'] },

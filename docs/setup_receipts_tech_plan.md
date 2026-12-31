@@ -126,6 +126,14 @@ Useful without the guide: every rule here makes today's invoices right.
 - Sri Lanka 100.00 with SSCL and VAT gives 120.95; Nepal 250.00 gives 282.50.
 - Print spec updated.
 
+**As built (31 Dec 2026):**
+- `0031_service_taxes.sql`: `tax.setup_pack_taxes`, `cfg.vat_registered`, `doc.untaxed_lines` and the `BL046` trigger. API `POST /v1/configuration/tax-setup` (`{ sscl, effectiveFrom }`), `GET`/`PUT /v1/configuration/services/:id/taxes` (`{ taxCodeIds, confirmExempt }`; without VAT and without `confirmExempt`: `422 EXEMPT_CONFIRMATION_REQUIRED`).
+- `0032_billing_lists.sql`: `cfg.seed_billing_lists` (called by `setup:install`; a company made without install has no lists), payment mode type check (`NOT VALID`, so an unmapped old row is reported by a NOTICE during migrate and stays until edited), `LD071` rename/deactivate locks, `LD072 ROLE_ACCOUNT_KIND` on `ledger.account_role`, `BL048 PARTY_DETAILS_REQUIRED`, `BL047 DATE_OF_SUPPLY_REQUIRED`, `BL045` extended to the buyer's address, `BL049 BRANCH_CODE_INVALID` (Sri Lanka) and `multi_branch` on with the second active branch.
+- The print's compound label names only the earlier taxes the document charged.
+- Invoice lines list services of the invoice's segment exactly (a service under a child node of the segment is not offered; widen when nodes below segments are used).
+- Hierarchy Levels left the menu but its page stays at `/setup/hierarchy-levels`, since a fresh company still needs its one segment level.
+- e2e: `frontend/e2e/services.spec.ts` (tick boxes, 120.95 preview, Mark exempt); `trade.spec.ts` fills the date of supply and `parties.spec.ts` the phone.
+
 ## Phase 3. One-click numbering (build order 3; spec step 9)
 
 **Step 3.1: database, `0033_number_start.sql`**

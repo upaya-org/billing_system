@@ -37,5 +37,6 @@ export const LEDGER_DB_ERRORS: Record<string, DbErrorMapping> = {
   LD065: { status: 404, code: 'VOUCHER_NOT_FOUND' },
   LD070: { status: 409, code: 'IMMUTABLE' },
   LD071: { status: 409, code: 'MASTER_LOCKED' },
+  LD072: { status: 422, code: 'ROLE_ACCOUNT_KIND' },
   LD080: { status: 422, code: 'FISCAL_YEAR_INVALID' },
 };

@@ -69,6 +69,10 @@ async function main(): Promise<void> {
   await pool.end();
 
   const client = new Client({ connectionString, application_name: 'cfp-migrate' });
+  // A migration reports what it could not fix (an unmapped value, say) with RAISE NOTICE (SQLSTATE
+  // 00000), shown while the files run. The server's "already exists, skipping" notices carry other codes.
+  let reporting = false;
+  client.on('notice', (n) => { if (reporting && n.code === '00000') console.warn(`NOTICE: ${n.message}`); });
   await client.connect();
   try {
     await client.query(`
@@ -85,6 +89,7 @@ async function main(): Promise<void> {
       (await client.query<{ name: string; sha256: string }>('SELECT name, sha256 FROM migration.schema_migration')).rows.map((r) => [r.name, r.sha256]),
     );
 
+    reporting = true;
     for (const { file, text, sha } of migrationFiles()) {
       const previous = applied.get(file);
       if (previous) {
@@ -103,6 +108,7 @@ async function main(): Promise<void> {
         throw error;
       }
     }
+    reporting = false;
 
     // Login roles from bootstrap.sql get their group roles here, so no one has to run the
     // grants by hand. migrator created the group roles, so it may grant them (PostgreSQL 16+).

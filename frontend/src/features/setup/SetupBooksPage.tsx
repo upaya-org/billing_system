@@ -2,7 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { ledgerApi } from '../../api/ledger';
 import type { SetupBooksInput } from '../../api/types';
 import { Button } from '../../components/Button';
-import { Checkbox, Field } from '../../components/Field';
+import { Field } from '../../components/Field';
 import { AuthShell } from '../../components/Brand';
 import { ErrorAlert } from '../../components/Feedback';
 import { useToast } from '../../components/Toast';
@@ -46,11 +46,7 @@ export default function SetupBooksPage() {
             <option value="NPR">NPR · Nepalese rupee</option>
           </select>
         </Field>
-        <Checkbox
-          label="Load the base general ledger and ledger roles (recommended)"
-          checked={form.loadBaseChart}
-          onChange={(v) => setForm({ ...form, loadBaseChart: v })}
-        />
+        <p className="muted small">The starter chart of accounts and its ledger roles are loaded with the books.</p>
         <ErrorAlert error={setup.error} />
         <Button type="submit" variant="primary" block disabled={setup.pending}>
           {setup.pending ? 'Opening…' : 'Open the books'}

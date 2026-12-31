@@ -133,6 +133,12 @@ export const configurationApi = {
   update: (resource: string, rowId: Uuid, body: Record<string, unknown>) =>
     api.patch<MasterRow>(`${BASE}/${id(resource)}/${id(rowId)}`, { body }),
 
+  /** The taxes a service charges by default (spec step 8). With no VAT ticked, confirmExempt links the exempt code. */
+  serviceTaxes: (serviceId: Uuid, signal?: Sig) =>
+    api.get<{ serviceId: Uuid; taxCodeIds: Uuid[] }>(`${BASE}/services/${id(serviceId)}/taxes`, { signal }),
+  putServiceTaxes: (serviceId: Uuid, body: { taxCodeIds: Uuid[]; confirmExempt: boolean }) =>
+    api.put<{ serviceId: Uuid; taxCodeIds: Uuid[] }>(`${BASE}/services/${id(serviceId)}/taxes`, { body }),
+
   listParties: (kind: PartyKind, query: { q?: string; active?: 'true' | 'false' }, signal?: Sig) =>
     api.get<Items<Party>>(`${BASE}/${kind}`, { query, signal }),
   createParty: (kind: PartyKind, body: PartyInput & { code: string; legalName: string }, idempotencyKey: string) =>

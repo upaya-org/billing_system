@@ -31,7 +31,7 @@ The renderer prepares everything as **ready-to-print strings**: dates in the pac
 | `doc.date` | all | Date of invoice / issue (SL-10) |
 | `doc.currency` | all | Shown in column headings, such as "Rs." |
 | `doc.copyLabel` | all | Set on reprints only, such as "COPY OF ORIGINAL" |
-| `doc.dateOfSupply`, `doc.placeOfSupply`, `doc.additionalInfo` | invoices, notes | SL-12 (printed "Date of Delivery"), SL-11, SL-18 |
+| `doc.dateOfSupply`, `doc.placeOfSupply`, `doc.additionalInfo` | invoices, notes | SL-12 (printed "Date of Supply", required on a tax invoice), SL-11, SL-18 |
 | `doc.netTotal` | invoices, notes | Total Value of Supply |
 | `doc.amountInWords` | all | "LKR One Hundred Eighteen only." |
 | `doc.paymentModes` | invoices, notes | Joined with " / " |
@@ -40,7 +40,7 @@ The renderer prepares everything as **ready-to-print strings**: dates in the pac
 | `original.number`, `original.date`, `original.vendor` | notes | The invoice the note corrects; `vendor` true on a debit note (prints "Supplier's Invoice No.") |
 | `supplier.*`, `purchaser.*` | invoices, notes | `name`, `address` (newlines kept), `taxId`, `phone`. Should come from an issue-time snapshot (mandate G-1); read live today |
 | `lines[]` | sales side, notes | `reference`, `description`, `quantity`, `unitPrice`, `amount` |
-| `taxes[]` | invoices, notes | In calc order: `label`, `rate`, `amount`, `runningTotal`, `last`. Each prints "<label> Amount (Total Value of Supply @ <rate>%)" then "Total Amount including <label>"; every document-level tax prints, at 0.00 when unused |
+| `taxes[]` | invoices, notes | In calc order: `label`, `rate`, `amount`, `runningTotal`, `last`. Each prints "<label> Amount (Total Value of Supply @ <rate>%)", or with `compoundOf` (a compound tax, charged on the total including the earlier taxes, setup plan S8) "<label> Amount (Total Value of Supply including <compoundOf> @ <rate>%)" then "Total Amount including <label>"; every document-level tax prints, at 0.00 when unused |
 | `company.name`, `company.branch`, `company.logoUrl` | journal | Header |
 | `doc.segment`, `doc.status`, `doc.narration`, `doc.externalReference`, `doc.reversalOf` | journal | Header |
 | `lines[]` | journal | `accountCode`, `accountName`, `dimensions`, `subLedger`, `narration`, `debit`, `credit` (one of the two empty) |

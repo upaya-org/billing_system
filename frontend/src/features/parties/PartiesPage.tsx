@@ -144,12 +144,12 @@ function PartyForm({ kind, party, onDone }: { kind: PartyKind; party: Party | nu
   const [legalName, setLegalName] = useState(party?.legalName ?? '');
   const [tradeName, setTradeName] = useState(party?.tradeName ?? '');
   const [taxId, setTaxId] = useState(party?.taxId ?? '');
-  const [vatNumber, setVatNumber] = useState(party?.vatNumber ?? '');
+  const vatNumber = party?.vatNumber ?? ''; // hidden (spec step 6): kept as stored
   const [status, setStatus] = useState<RegistrationStatus>(party?.registrationStatus ?? 'Unregistered');
   const [address, setAddress] = useState(party?.address ?? '');
   const [phone, setPhone] = useState(party?.phone ?? '');
   const [email, setEmail] = useState(party?.email ?? '');
-  const [creditLimit, setCreditLimit] = useState(party?.creditLimit ?? '');
+  const creditLimit = party?.creditLimit ?? ''; // hidden (spec step 6): kept as stored
   const [termDays, setTermDays] = useState(String((kind === 'customers' ? party?.creditDays : party?.paymentDays) ?? ''));
   const [active, setActive] = useState(party?.active ?? true);
 
@@ -207,25 +207,17 @@ function PartyForm({ kind, party, onDone }: { kind: PartyKind; party: Party | nu
         <Field label="TIN" hint="Tax identification number, 9 digits" error={fe.taxId}>
           <input value={taxId} maxLength={30} inputMode="numeric" required={tinRequired} onChange={(e) => setTaxId(e.target.value)} />
         </Field>
-        <Field label="VAT Number" hint="Only if it is printed differently from the TIN" error={fe.vatNumber}>
-          <input value={vatNumber} maxLength={30} onChange={(e) => setVatNumber(e.target.value)} />
-        </Field>
         <Field label="Phone" error={fe.phone}>
-          <input type="tel" value={phone} maxLength={50} onChange={(e) => setPhone(e.target.value)} />
+          <input type="tel" value={phone} maxLength={50} required={!party || Boolean(party.phone)} placeholder="0771234567" onChange={(e) => setPhone(e.target.value)} />
         </Field>
         <Field label="Email" error={fe.email}>
           <input type="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        {kind === 'customers' && (
-          <Field label="Credit Limit" hint="Warns on invoices above it; never blocks" error={fe.creditLimit}>
-            <input value={creditLimit ?? ''} inputMode="decimal" pattern="\d+(\.\d{1,8})?" onChange={(e) => setCreditLimit(e.target.value)} />
-          </Field>
-        )}
         <Field label={kind === 'customers' ? 'Credit Days' : 'Payment Days'} error={fe[kind === 'customers' ? 'creditDays' : 'paymentDays']}>
           <input type="number" min={0} max={3650} value={termDays} onChange={(e) => setTermDays(e.target.value)} />
         </Field>
-        <Field label="Address" className="span-2" error={fe.address}>
-          <textarea value={address} maxLength={2000} rows={2} onChange={(e) => setAddress(e.target.value)} />
+        <Field label="Address" className="span-2" hint={status === 'Registered' ? 'Required for a VAT-registered party.' : undefined} error={fe.address}>
+          <textarea value={address} maxLength={2000} rows={2} required={status === 'Registered'} onChange={(e) => setAddress(e.target.value)} />
         </Field>
       </div>
       {party && <Checkbox label="Active" checked={active} onChange={setActive} />}

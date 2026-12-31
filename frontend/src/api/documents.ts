@@ -143,6 +143,8 @@ export interface TradeSummary {
   branchId: Uuid;
   segmentId: Uuid;
   cashBankLedgerId: Uuid | null;
+  /** Sales invoices: the payment mode printed on the invoice. */
+  paymentModeId: Uuid | null;
   dateOfSupply: IsoDate | null;
   placeOfSupply: string | null;
   supplierInvoiceNo: string | null;
@@ -179,6 +181,8 @@ export interface TradeDocument extends TradeSummary {
   numberVariant: string;
   /** Why the document cannot be issued as it stands, e.g. MIXED_TAX_LINES. */
   problems: { code: string; message: string }[];
+  /** Drafts: lines issue will refuse (UNTAXED_LINE: no VAT code). They never block a save. */
+  warnings: { code: string; lineNo: number; message: string }[];
 }
 
 export interface TradeLineInput {
@@ -206,6 +210,7 @@ export interface TradeDraftInput {
   placeOfSupply: string | null;
   supplierInvoiceNo: string | null;
   cashBankLedgerId: Uuid | null;
+  paymentModeId: Uuid | null;
   narration: string | null;
   externalReference: string | null;
   lines: TradeLineInput[];

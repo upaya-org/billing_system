@@ -12,7 +12,7 @@ export const SetupBooks = z.strictObject({
   name: Name,
   baseCurrency: z.enum(['LKR', 'NPR']),
   /** Load the base chart of accounts (docs/posting-rules.md section 16). */
-  loadBaseChart: z.boolean().default(true),
+  loadBaseChart: z.literal(true, { error: 'the starter chart is always loaded (spec step 2)' }).default(true),
 });
 
 // --- Reference data from Configuration ---------------------------------------------

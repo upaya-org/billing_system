@@ -80,7 +80,7 @@
   <table class="totals">
     <tr><td>{{t.totalValueOfSupply}}:</td><td class="num">{{doc.netTotal}}</td></tr>
     {{#taxes}}
-    <tr><td>{{label}} {{t.amount}} ({{t.totalValueOfSupply}} @ {{rate}}%)</td><td class="num">{{amount}}</td></tr>
+    <tr><td>{{label}} {{t.amount}} ({{t.totalValueOfSupply}}{{#compoundOf}} {{t.including}} {{compoundOf}}{{/compoundOf}} @ {{rate}}%)</td><td class="num">{{amount}}</td></tr>
     <tr{{^last}} class="sub"{{/last}}><td>{{t.totalIncluding}} {{label}}:</td><td class="num">{{runningTotal}}</td></tr>
     {{/taxes}}
   </table>

@@ -10,6 +10,7 @@ import { IdempotentWriter } from '../../../platform/idempotency/idempotency.serv
 import { AccessService, CreateAssignment, SetRolePermissions } from '../application/access.service';
 import { CompanyService, PutCompany } from '../application/company.service';
 import { MasterService } from '../application/master.service';
+import { getServiceTaxes, PutServiceTaxes, putServiceTaxes, SetupPackTaxes, setupPackTaxes } from '../application/service-taxes';
 import { CreateApiKey, CreateUser, UpdateUser, UsersService } from '../application/users.service';
 import { ConfigurationPermission as P } from '../domain/configuration-permissions';
 
@@ -175,6 +176,28 @@ export class ConfigurationController {
   @RequirePermission(P.UsersManage)
   revokeApiKey(@Ctx() ctx: RequestContext, @Param('id') id: string) {
     return this.users.revokeApiKey(ctx, parse(Uuid, id).toLowerCase());
+  }
+
+  // Service taxes and the pack's taxes (spec steps 7 and 8) ----------------------------
+  @Get('services/:id/taxes')
+  @RequirePermission(P.View)
+  serviceTaxes(@Ctx() ctx: RequestContext, @Param('id') id: string) {
+    return this.database.tx(ctx, (trx) => getServiceTaxes(trx, parse(Uuid, id)));
+  }
+
+  @Put('services/:id/taxes')
+  @RequirePermission(P.ServicesManage)
+  setServiceTaxes(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
+    const input = parse(PutServiceTaxes, body);
+    return this.database.tx(ctx, (trx) => putServiceTaxes(trx, ctx, parse(Uuid, id), input));
+  }
+
+  @Post('tax-setup')
+  @HttpCode(200)
+  @RequirePermission(P.TaxManage)
+  setupTaxes(@Ctx() ctx: RequestContext, @Body() body: unknown) {
+    const input = parse(SetupPackTaxes, body);
+    return this.database.tx(ctx, (trx) => setupPackTaxes(trx, ctx, input));
   }
 
   // Masters -----------------------------------------------------------------------

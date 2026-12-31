@@ -36,7 +36,7 @@ interface DocRow {
   voucher_id: string | null; document_date: string; branch_id: string; segment_id: string; sub_ledger_id: string | null;
   cash_bank_ledger_id: string | null; ref_document_id: string | null; reason_code_id: string | null; due_date: string | null;
   date_of_supply: string | null; place_of_supply: string | null; supplier_invoice_no: string | null; narration: string | null;
-  external_reference: string | null; net_total: string; tax_total: string; gross_total: string; created_by: string;
+  external_reference: string | null; net_total: string; tax_total: string; gross_total: string; created_by: string; payment_mode_id: string | null;
   created_at: Date; updated_at: Date; issued_at: Date | null; row_version: number; number_variant: string;
 }
 interface TaxCode {
@@ -103,8 +103,8 @@ export class TradeDocumentService {
    * Every tax the document could carry prints, at 0.00 when it does not apply, as the company's
    * sample templates do (SSCL then VAT, each followed by the running total).
    * Supplier and purchaser come from the copy taken at issue (0029 doc.document_party, mandate G-1), so a
-   * reprint shows the details the invoice was issued with. Mode of payment lists the active payment modes
-   * (doc.payment_mode_id is not captured yet). No "COPY OF ORIGINAL" on reprints.
+   * reprint shows the details the invoice was issued with. Mode of payment is the one chosen on the invoice,
+   * or every active mode when none was chosen. No "COPY OF ORIGINAL" on reprints.
    */
   print(ctx: RequestContext, kind: Kind, id: string, lang: PrintLanguage) {
     return this.database.tx(ctx, async (trx) => {
@@ -114,8 +114,9 @@ export class TradeDocumentService {
       if (d.status !== 'Issued') throw new AppError(409, 'DOCUMENT_NOT_ISSUED', 'only an issued document can be printed');
       const { rows } = await sql<{ country: string; currency: string; original_date: string | null; payment_modes: string | null }>`
         SELECT lower(c.country) AS country, c.base_currency AS currency, o.document_date AS original_date,
-               (SELECT string_agg(m.name, ' / ' ORDER BY m.created_at) FROM cfg.payment_mode m
-                 WHERE m.tenant_id = c.tenant_id AND m.active AND m.type <> 'Credit') AS payment_modes
+               coalesce((SELECT m.name FROM cfg.payment_mode m WHERE m.tenant_id = c.tenant_id AND m.id = ${d.paymentModeId}::uuid),
+                        (SELECT string_agg(m.name, ' / ' ORDER BY m.created_at) FROM cfg.payment_mode m
+                          WHERE m.tenant_id = c.tenant_id AND m.active AND m.type <> 'Credit')) AS payment_modes
           FROM cfg.company c
           LEFT JOIN doc.document o ON (o.tenant_id, o.id) = (c.tenant_id, ${d.original?.id ?? null}::uuid)
          WHERE c.tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
@@ -128,8 +129,8 @@ export class TradeDocumentService {
       const taxInvoice = d.numberVariant ? d.numberVariant === 'TAX' : taxed;
       const printKind: PrintKind = kind.type === 'SALES_INVOICE' ? (taxInvoice ? 'TAX_INVOICE' : 'NON_TAX_INVOICE') : (kind.type as 'CREDIT_NOTE' | 'DEBIT_NOTE');
       // The document's taxes, plus every other document-level tax of this side at its rate that day, at zero.
-      const { rows: codes } = await sql<{ id: string; label: string; calc_order: number; rate: string | null }>`
-        SELECT c.id, c.print_label AS label, c.calc_order, r.rate
+      const { rows: codes } = await sql<{ id: string; label: string; calc_order: number; rate: string | null; is_compound: boolean }>`
+        SELECT c.id, c.print_label AS label, c.calc_order, r.rate, c.is_compound
           FROM tax.tax_code c
           JOIN tax.tax_type tt ON (tt.tenant_id, tt.id) = (c.tenant_id, c.tax_type_id)
           LEFT JOIN tax.tax_rate r ON (r.tenant_id, r.tax_code_id) = (c.tenant_id, c.id)
@@ -141,13 +142,20 @@ export class TradeDocumentService {
       let running = money(d.netTotal);
       const allTaxRows = codes.flatMap((code) => {
         const used = d.taxSummary.filter((t) => t.taxCodeId === code.id);
-        return used.length ? used.map((t) => ({ label: t.label, rate: t.rate, amount: t.amount })) : [{ label: code.label, rate: money(code.rate ?? '0').toFixed(), amount: '0' }];
+        const compound = code.is_compound;
+        return used.length ? used.map((t) => ({ label: t.label, rate: t.rate, amount: t.amount, compound })) : [{ label: code.label, rate: money(code.rate ?? '0').toFixed(), amount: '0', compound }];
       });
       // A non-tax invoice prints only the taxes it charged: no VAT rows (mandate T-11).
       const taxRows = printKind === 'NON_TAX_INVOICE' ? allTaxRows.filter((t) => !money(t.amount).isZero()) : allTaxRows;
       const taxes = taxRows.map((t, i) => {
         running = running.plus(t.amount);
-        return { label: t.label, rate: t.rate, amount: printAmount(money(t.amount).toFixed(scale)), runningTotal: printAmount(running.toFixed(scale)), last: i === taxRows.length - 1 };
+        // A compound tax (VAT on the total including SSCL, S8) says so in its label: the earlier
+        // taxes it was charged on, so not the zero rows printed for codes this document did not use.
+        const earlier = [...new Set(taxRows.slice(0, i).filter((x) => !money(x.amount).isZero() && x.label !== t.label).map((x) => x.label))].join(', ');
+        return {
+          label: t.label, rate: t.rate, amount: printAmount(money(t.amount).toFixed(scale)), runningTotal: printAmount(running.toFixed(scale)),
+          last: i === taxRows.length - 1, compoundOf: t.compound && earlier ? earlier : null,
+        };
       });
       // A debit note goes to the vendor: there the vendor is the supplier and we are the purchaser (0029 roles).
       const side = (p: DocumentParty | null) => ({
@@ -190,12 +198,12 @@ export class TradeDocumentService {
     const t = totals(lines);
     const { rows } = await sql<{ id: string; doc_month: string }>`
       INSERT INTO doc.document (tenant_id, id, doc_type, doc_subtype, document_date, posting_date, branch_id, segment_id,
-                                sub_ledger_id, cash_bank_ledger_id, ref_document_id, reason_code_id, due_date, date_of_supply,
+                                sub_ledger_id, cash_bank_ledger_id, payment_mode_id, ref_document_id, reason_code_id, due_date, date_of_supply,
                                 place_of_supply, supplier_invoice_no, narration, external_reference,
                                 net_total, tax_total, gross_total, idempotency_key, created_by)
       VALUES (${ctx.tenantId}::uuid, platform.uuid_v7(), ${kind.type}, ${header.subtype}, ${input.documentDate}::date,
               ${input.documentDate}::date, ${header.branchId}::uuid, ${header.segmentId}::uuid, ${header.partyId}::uuid,
-              ${input.cashBankLedgerId}::uuid, ${input.refDocumentId}::uuid, ${input.reasonCodeId}::uuid, ${input.dueDate}::date,
+              ${input.cashBankLedgerId}::uuid, ${input.paymentModeId}::uuid, ${input.refDocumentId}::uuid, ${input.reasonCodeId}::uuid, ${header.dueDate}::date,
               ${input.dateOfSupply}::date, ${input.placeOfSupply}, ${input.supplierInvoiceNo}, ${input.narration},
               ${input.externalReference}, ${t.net}, ${t.tax}, ${t.gross}, ${idempotencyKey}, ${ctx.principalId}::uuid)
       RETURNING id, doc_month`.execute(trx);
@@ -220,8 +228,9 @@ export class TradeDocumentService {
       UPDATE doc.document
          SET doc_subtype = ${header.subtype}, document_date = ${input.documentDate}::date, posting_date = ${input.documentDate}::date,
              branch_id = ${header.branchId}::uuid, segment_id = ${header.segmentId}::uuid, sub_ledger_id = ${header.partyId}::uuid,
-             cash_bank_ledger_id = ${input.cashBankLedgerId}::uuid, ref_document_id = ${input.refDocumentId}::uuid,
-             reason_code_id = ${input.reasonCodeId}::uuid, due_date = ${input.dueDate}::date, date_of_supply = ${input.dateOfSupply}::date,
+             cash_bank_ledger_id = ${input.cashBankLedgerId}::uuid, payment_mode_id = ${input.paymentModeId}::uuid,
+             ref_document_id = ${input.refDocumentId}::uuid, reason_code_id = ${input.reasonCodeId}::uuid, due_date = ${header.dueDate}::date,
+             date_of_supply = ${input.dateOfSupply}::date,
              place_of_supply = ${input.placeOfSupply}, supplier_invoice_no = ${input.supplierInvoiceNo}, narration = ${input.narration},
              external_reference = ${input.externalReference}, net_total = ${t.net}, tax_total = ${t.tax}, gross_total = ${t.gross},
              updated_by = ${ctx.principalId}::uuid
@@ -307,7 +316,8 @@ export class TradeDocumentService {
       if (!o || o.doc_type !== kind.original) throw fieldError('refDocumentId', `${label(kind.original)} not found`);
       if (o.status !== 'Issued') throw fieldError('refDocumentId', `only an issued ${label(kind.original)} can be corrected`);
       if (input.cashBankLedgerId) throw fieldError('cashBankLedgerId', 'a note settles through the party account');
-      return { subtype, branchId: o.branch_id, segmentId: o.segment_id, partyId: o.sub_ledger_id };
+      if (input.paymentModeId) throw fieldError('paymentModeId', 'only a sales invoice names a payment mode');
+      return { subtype, branchId: o.branch_id, segmentId: o.segment_id, partyId: o.sub_ledger_id, dueDate: input.dueDate };
     }
     if (input.refDocumentId || input.reasonCodeId) throw fieldError('refDocumentId', 'only notes reference another document');
     if (!input.branchId) throw fieldError('branchId', 'pick a branch');
@@ -325,7 +335,21 @@ export class TradeDocumentService {
         JOIN ledger.sub_ledger_type t ON (t.tenant_id, t.id) = (s.tenant_id, s.type_id)
        WHERE s.id = ${input.partyId}::uuid`.execute(trx);
     if (!rows[0]?.ok) throw fieldError('partyId', `pick an active ${kind.party.toLowerCase()} sub-ledger`);
-    return { subtype, branchId: input.branchId, segmentId: input.segmentId, partyId: input.partyId };
+    if (input.paymentModeId) {
+      if (kind.type !== 'SALES_INVOICE') throw fieldError('paymentModeId', 'only a sales invoice names a payment mode');
+      const mode = await sql<{ active: boolean }>`SELECT active FROM cfg.payment_mode WHERE id = ${input.paymentModeId}::uuid`.execute(trx);
+      if (!mode.rows[0]?.active) throw fieldError('paymentModeId', 'pick an active payment mode');
+    }
+    // An empty due date comes from the party's days to pay (customer credit days, vendor payment days).
+    let dueDate = input.dueDate;
+    if (!dueDate && !input.cashBankLedgerId) {
+      const days = await sql<{ due: string | null }>`
+        SELECT (${input.documentDate}::date + coalesce(
+                  (SELECT credit_days FROM cfg.customer WHERE sub_ledger_id = ${input.partyId}::uuid),
+                  (SELECT payment_days FROM cfg.vendor WHERE sub_ledger_id = ${input.partyId}::uuid))::int)::text AS due`.execute(trx);
+      dueDate = days.rows[0]?.due ?? null;
+    }
+    return { subtype, branchId: input.branchId, segmentId: input.segmentId, partyId: input.partyId, dueDate };
   }
 
   /** Prices each line and its taxes. Nothing is taken from the client but quantities, rates and choices. */
@@ -478,6 +502,9 @@ export class TradeDocumentService {
     const variant = doc.number !== null || doc.doc_type !== 'SALES_INVOICE'
       ? { variant: doc.number_variant, problem: null }
       : (await sql<{ variant: string; problem: string | null }>`SELECT * FROM doc.invoice_variant(platform.require_tenant(), ${id}::uuid)`.execute(trx)).rows[0]!;
+    // Lines issue will refuse for having no VAT code (0031, BL046): shown on the draft, never blocking a save.
+    const untaxed = doc.number !== null ? [] : (await sql<{ n: number }>`
+      SELECT n FROM doc.untaxed_lines(platform.require_tenant(), ${id}::uuid) n`.execute(trx)).rows;
     // Tax summary per code and rate, as the invoice prints it ("VAT 13%").
     const summaryByRate = new Map<string, { taxCodeId: string; label: string; rate: string; base: Decimal; amount: Decimal }>();
     for (const t of taxes) {
@@ -509,6 +536,7 @@ export class TradeDocumentService {
       taxSummary: [...summaryByRate.values()].map((s) => ({ ...s, base: format(s.base, scale), amount: format(s.amount, scale) })),
       numberVariant: variant.variant,
       problems: variant.problem ? [{ code: 'MIXED_TAX_LINES', message: variant.problem }] : [],
+      warnings: untaxed.map((u) => ({ code: 'UNTAXED_LINE', lineNo: u.n, message: `line ${u.n} has no VAT code: pick the VAT rate, or mark it exempt` })),
       approval: a ? { requestId: a.id, status: a.status, level: a.current_level, levels: a.levels, requestedAt: a.requested_at, decidedAt: a.decided_at } : null,
     };
   }
@@ -587,6 +615,7 @@ function summary(r: DocRow, scale: number) {
     branchId: r.branch_id,
     segmentId: r.segment_id,
     cashBankLedgerId: r.cash_bank_ledger_id,
+    paymentModeId: r.payment_mode_id,
     dateOfSupply: r.date_of_supply,
     placeOfSupply: r.place_of_supply,
     supplierInvoiceNo: r.supplier_invoice_no,

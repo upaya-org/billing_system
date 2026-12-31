@@ -140,6 +140,7 @@ function TradeForm({
   const [cashBankLedgerId, setCashBankLedgerId] = useState(
     doc?.cashBankLedgerId ?? "",
   );
+  const [paymentModeId, setPaymentModeId] = useState(doc?.paymentModeId ?? "");
   const [narration, setNarration] = useState(doc?.narration ?? "");
   const [externalReference, setExternalReference] = useState(
     doc?.externalReference ?? "",
@@ -182,6 +183,20 @@ function TradeForm({
     ),
     !isNote,
   );
+  const taxTypes = useAsync(
+    useCallback(
+      (s: AbortSignal) => configurationApi.list("tax-types", {}, s),
+      [],
+    ),
+    !isNote,
+  );
+  const paymentModes = useAsync(
+    useCallback(
+      (s: AbortSignal) => configurationApi.list("payment-modes", {}, s),
+      [],
+    ),
+    kind === "sales-invoices",
+  );
   const reasons = useAsync(
     useCallback(
       (s: AbortSignal) => configurationApi.list("reason-codes", {}, s),
@@ -214,6 +229,28 @@ function TradeForm({
   const activeTaxCodes = (taxCodes.data?.items ?? []).filter(
     (t) => t.active !== false,
   );
+  // Only the services of this invoice's segment, for every branch or this one (doc.line_problem).
+  // ponytail: exact segment match; services under a sub-node of the segment need the node tree.
+  const lineServices = (current: string) =>
+    activeServices.filter(
+      (s) =>
+        s.id === current ||
+        ((!segmentId || s.nodeId === segmentId) &&
+          (!s.branchId || s.branchId === branchId)),
+    );
+  // The untaxed-line rule (0031): a sales invoice line needs a VAT-type code, exempt counts.
+  const vatTypeId = (taxTypes.data?.items ?? []).find((t) => t.code === "VAT")?.id;
+  const exemptCode = activeTaxCodes.find(
+    (t) => t.taxTypeId === vatTypeId && t.isExempt === true,
+  );
+  const serverUntaxed = new Set((doc?.warnings ?? []).map((w) => w.lineNo));
+  const untaxed = (l: LineState, i: number) => {
+    if (kind !== "sales-invoices" || !vatTypeId) return false;
+    if (l.tax === "none") return true;
+    if (l.tax === "default")
+      return serverUntaxed.has(i + 1) && doc?.lines[i]?.service?.id === l.serviceId;
+    return activeTaxCodes.find((t) => t.id === l.tax)?.taxTypeId !== vatTypeId;
+  };
   const reasonOptions = (reasons.data?.items ?? []).filter(
     (r) =>
       r.active !== false &&
@@ -335,6 +372,7 @@ function TradeForm({
       placeOfSupply: placeOfSupply.trim() || null,
       supplierInvoiceNo: supplierInvoiceNo.trim() || null,
       cashBankLedgerId: cashSale ? cashBankLedgerId : null,
+      paymentModeId: kind === "sales-invoices" ? paymentModeId || null : null,
       narration: narration.trim() || null,
       externalReference: externalReference.trim() || null,
       lines: isNote
@@ -515,7 +553,7 @@ function TradeForm({
             )}
             {kind === "sales-invoices" && (
               <>
-                <Field label="Date of Supply">
+                <Field label="Date of Supply" hint="Required on a tax invoice.">
                   <input
                     type="date"
                     value={dateOfSupply}
@@ -573,6 +611,27 @@ function TradeForm({
                     aria-label="Cash or bank ledger"
                   />
                 )}
+              </Field>
+            )}
+            {kind === "sales-invoices" && (
+              <Field
+                label="Payment Mode"
+                hint="Printed on the invoice. Empty prints every active mode."
+                error={err("paymentModeId")}
+              >
+                <select
+                  value={paymentModeId}
+                  onChange={(e) => setPaymentModeId(e.target.value)}
+                >
+                  <option value="">Not chosen</option>
+                  {(paymentModes.data?.items ?? [])
+                    .filter((m) => m.active !== false || m.id === paymentModeId)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {String(m.name)}
+                      </option>
+                    ))}
+                </select>
               </Field>
             )}
           </div>
@@ -696,7 +755,7 @@ function TradeForm({
                               ? "No service: pick a ledger"
                               : "Select a service"}
                           </option>
-                          {activeServices.map((s) => (
+                          {lineServices(l.serviceId).map((s) => (
                             <option key={s.id} value={s.id}>
                               {String(s.name)}
                             </option>
@@ -772,6 +831,20 @@ function TradeForm({
                           </option>
                         ))}
                       </select>
+                      {untaxed(l, i) && (
+                        <div className="field-error small" role="status">
+                          No VAT code: this line can't be issued.{" "}
+                          {exemptCode && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => update(l.key, { tax: exemptCode.id })}
+                            >
+                              Mark exempt
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="num">{formatAmount(lineNet(l), scale)}</td>
                     <td className="row-actions">

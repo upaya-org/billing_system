@@ -12,6 +12,7 @@ test('a customer is created with a 9-digit TIN', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Create Customer' });
   await dialog.getByRole('textbox', { name: /^Code/ }).fill(`C${run}`);
   await dialog.getByRole('textbox', { name: /^Legal Name/ }).fill(`Customer ${run} (Pvt) Ltd`);
+  await dialog.getByRole('textbox', { name: /^Phone/ }).fill('0771234567');
   await dialog.getByRole('combobox', { name: /^VAT Status/ }).selectOption('Registered');
   await dialog.getByRole('textbox', { name: /^TIN/ }).fill('12345678');
   await dialog.getByRole('textbox', { name: /^Address/ }).fill('No. 1, Galle Road, Colombo 03');

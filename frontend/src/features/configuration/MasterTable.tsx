@@ -1,9 +1,9 @@
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { configurationApi, type MasterRow } from '../../api/configuration';
 import { useAuth } from '../../auth/AuthProvider';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Field';
-import { EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
+import { Alert, EmptyState, ErrorAlert, Loading, PageHeader, StatusBadge } from '../../components/Feedback';
 import { Modal, ModalActions } from '../../components/Modal';
 import { Table } from '../../components/Surfaces';
 import { useToast } from '../../components/Toast';
@@ -12,13 +12,32 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { useReference } from '../reference/ReferenceProvider';
 import { displayValue, FieldControl, toApiValue, toFormValue, useRefOptions, type FormValues, type RefOptions } from './masterFields';
-import type { MasterScreen } from './masterSpecs';
+import type { MasterField, MasterScreen } from './masterSpecs';
+
+/**
+ * Extra form content for one screen (the service's taxes). It reports its handlers through bind on
+ * every render: beforeSave returns an error to show (the save does not run), afterSave runs once the
+ * row is saved and returns false to keep the form open.
+ */
+export interface FormExtensionHandlers {
+  beforeSave?: () => string | null;
+  afterSave?: (saved: MasterRow) => Promise<boolean>;
+}
+export interface FormExtensionProps {
+  row: MasterRow | null;
+  values: FormValues;
+  bind: (handlers: FormExtensionHandlers) => void;
+}
+export type FormExtension = ComponentType<FormExtensionProps>;
+
+/** Hidden fields (setup spec) keep their values but are not shown. */
+const shown = (f: MasterField, currency: string | undefined) => !f.hidden && !(f.hiddenFor && f.hiddenFor === currency);
 
 /** List, create and edit one configuration master (GET/POST/PATCH /v1/configuration/{resource}). */
-export function MasterTable({ screen, rowActions, actions }: { screen: MasterScreen; rowActions?: (row: MasterRow) => ReactNode; actions?: ReactNode }) {
+export function MasterTable({ screen, rowActions, actions, extension }: { screen: MasterScreen; rowActions?: (row: MasterRow) => ReactNode; actions?: ReactNode; extension?: FormExtension }) {
   useDocumentTitle(screen.title);
   const { can } = useAuth();
-  const { scale } = useReference();
+  const { scale, book } = useReference();
   const refs = useRefOptions(screen.fields);
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<MasterRow | 'new' | null>(null);
@@ -26,7 +45,9 @@ export function MasterTable({ screen, rowActions, actions }: { screen: MasterScr
   const canWrite = can(screen.permission);
   const hasActive = screen.fields.some((f) => f.key === 'active');
   const rows = (list.data?.items ?? []).filter((r) => showInactive || !hasActive || r.active !== false);
-  const columns = screen.columns.map((k) => screen.fields.find((f) => f.key === k)!).filter(Boolean);
+  const columns = screen.columns
+    .map((k) => screen.fields.find((f) => f.key === k)!)
+    .filter((f) => f && shown(f, book?.baseCurrency));
 
   const onSaved = (saved: MasterRow) => {
     list.setData((prev) => {
@@ -107,18 +128,22 @@ export function MasterTable({ screen, rowActions, actions }: { screen: MasterScr
         </Table>
       )}
       <Modal open={editing !== null} title={editing === 'new' ? `Add to ${screen.title.toLowerCase()}` : `Edit ${screen.title.toLowerCase()}`} onClose={() => setEditing(null)} wide>
-        {editing && <MasterForm screen={screen} row={editing === 'new' ? null : editing} refs={refs} onSaved={onSaved} />}
+        {editing && <MasterForm screen={screen} row={editing === 'new' ? null : editing} refs={refs} onSaved={onSaved} extension={extension} />}
       </Modal>
     </>
   );
 }
 
-function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row: MasterRow | null; refs: RefOptions; onSaved: (r: MasterRow) => void }) {
+function MasterForm({ screen, row, refs, onSaved, extension: Extension }: { screen: MasterScreen; row: MasterRow | null; refs: RefOptions; onSaved: (r: MasterRow) => void; extension?: FormExtension }) {
   const notify = useToast();
-  const { refresh } = useReference();
+  const { refresh, accounts, book } = useReference();
   const fields = screen.fields.filter((f) => (row ? true : f.create !== false));
-  const initial = Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, row?.[f.key])])) as FormValues;
+  const preset = (f: MasterField) =>
+    !row && f.defaultAccountCode ? accounts.find((a) => a.code === f.defaultAccountCode && a.active)?.id : undefined;
+  const [initial] = useState(() => Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, row?.[f.key] ?? preset(f))])) as FormValues);
   const [values, setValues] = useState<FormValues>(initial);
+  const handlers = useRef<FormExtensionHandlers>({});
+  const [extensionError, setExtensionError] = useState<string | null>(null);
 
   const save = useMutation(
     useCallback(
@@ -128,8 +153,15 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
     ),
   );
 
+  const finish = async (saved: MasterRow) => {
+    if (handlers.current.afterSave && !(await handlers.current.afterSave(saved))) return false;
+    return true;
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    const problem = handlers.current.beforeSave?.() ?? null;
+    setExtensionError(problem);
+    if (problem) return;
     const body: Record<string, unknown> = {};
     for (const f of fields) {
       if (row && f.update === false) continue;
@@ -140,12 +172,16 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
         body[f.key] = value;
       }
     }
-    if (row && Object.keys(body).length === 0) return onSaved(row);
+    if (row && Object.keys(body).length === 0) {
+      if (await finish(row)) onSaved(row);
+      return;
+    }
     if (row && screen.versioned) body.rowVersion = row.rowVersion;
     const saved = await save.run(body);
     if (saved) {
-      notify(`${screen.title}: saved.`);
       if (screen.ledgerCopy) refresh();
+      if (!(await finish(saved))) return;
+      notify(`${screen.title}: saved.`);
       onSaved(saved);
     }
   };
@@ -154,7 +190,7 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
   return (
     <form className="form" onSubmit={submit}>
       <div className="grid-2">
-        {fields.map((f) => (
+        {fields.filter((f) => shown(f, book?.baseCurrency)).map((f) => (
           <FieldControl
             key={f.key}
             field={f}
@@ -166,6 +202,8 @@ function MasterForm({ screen, row, refs, onSaved }: { screen: MasterScreen; row:
           />
         ))}
       </div>
+      {Extension && <Extension row={row} values={values} bind={(h) => (handlers.current = h)} />}
+      {extensionError && <Alert tone="error">{extensionError}</Alert>}
       <ErrorAlert error={save.error} />
       <ModalActions>
         <Button type="submit" variant="primary" disabled={save.pending}>

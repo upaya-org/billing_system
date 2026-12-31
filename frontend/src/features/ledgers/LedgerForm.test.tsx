@@ -34,10 +34,10 @@ describe('LedgerForm', () => {
     const user = userEvent.setup();
     render(<LedgerForm account={null} onDone={onDone} />);
 
+    await user.selectOptions(screen.getByLabelText('What is it?'), 'Cash');
     await user.type(screen.getByLabelText(/^Ledger Code/), '1200');
     await user.type(screen.getByLabelText('Name'), ' Petty cash ');
     await user.selectOptions(screen.getByLabelText(/^Account Group/), 'g-assets');
-    await user.click(screen.getByLabelText('Cash Account'));
     await user.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(api.createAccount).toHaveBeenCalledOnce();
@@ -57,17 +57,23 @@ describe('LedgerForm', () => {
     render(<LedgerForm account={null} onDone={vi.fn()} />);
     const negative = screen.getByLabelText<HTMLInputElement>('Balance May Go Negative');
     expect(negative.checked).toBe(true);
-    await user.click(screen.getByLabelText('Cash Account'));
+    await user.selectOptions(screen.getByLabelText('What is it?'), 'Cash');
     expect(negative.checked).toBe(false);
+  });
+
+  it('offers only the groups of the kind picked', async () => {
+    const user = userEvent.setup();
+    render(<LedgerForm account={null} onDone={vi.fn()} />);
+    await user.selectOptions(screen.getByLabelText('What is it?'), 'Income');
+    expect(screen.queryByRole('option', { name: /Assets/ })).toBeNull();
   });
 
   it('refuses an account that is both cash and bank', async () => {
     const user = userEvent.setup();
-    render(<LedgerForm account={null} onDone={vi.fn()} />);
-    await user.click(screen.getByLabelText('Cash Account'));
+    render(<LedgerForm account={account} onDone={vi.fn()} />);
     await user.click(screen.getByLabelText('Bank Account'));
     screen.getByText('A ledger is cash or bank, not both.');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
   });
 
   it('sends only changed fields plus rowVersion on edit', async () => {
@@ -90,8 +96,10 @@ describe('LedgerForm', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('locks the sub-ledger type once the account has postings', () => {
+  it('locks the sub-ledger type, code and name once the account has postings', () => {
     render(<LedgerForm account={{ ...account, hasPostings: true }} onDone={vi.fn()} />);
     expect(screen.getByLabelText<HTMLSelectElement>(/Sub Ledger Type/).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Ledger Code/).disabled).toBe(true);
   });
 });

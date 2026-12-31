@@ -89,6 +89,7 @@ export class PartyService {
     const k = KIND[kind];
     assertPermission(ctx, k.permission);
     await checkTaxId(trx, ctx, input, k.label);
+    checkContact(input, null, k.label);
     const { rows: ids } = await sql<{ id: string }>`SELECT platform.uuid_v7() AS id`.execute(trx);
     const id = ids[0]!.id;
     await this.ledger.putSubLedgerIn(trx, ctx, id, { typeCode: k.typeCode, code: input.code, name: input.legalName, active: input.active });
@@ -120,6 +121,7 @@ export class PartyService {
     const current = toJson(before) as unknown as Omit<PartyInput, 'code'>;
     const input = { ...current, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) } as Omit<PartyInput, 'code'>;
     await checkTaxId(trx, ctx, input, k.label);
+    checkContact(input, current, k.label);
     await this.ledger.putSubLedgerIn(trx, ctx, id, { typeCode: k.typeCode, code: before.code, name: input.legalName, active: input.active });
     await sql`
       UPDATE cfg.party SET legal_name = ${input.legalName}, trade_name = ${input.tradeName ?? null}, tax_id = ${input.taxId ?? null},
@@ -173,6 +175,23 @@ async function checkTaxId(trx: Tx, ctx: RequestContext, input: { taxId?: string 
   if (pattern && !ok) {
     const digits = /^\^\[0-9\]\{(\d+)\}\$$/.exec(pattern)?.[1];
     throw fail(digits ? `TIN must have ${digits} digits` : `TIN does not have the format this country uses (${pattern})`);
+  }
+}
+
+/**
+ * Phone always, address when VAT-registered (0032, BL048), said on the field. As in the database,
+ * an update checks only what it changes, so an old party without a phone still edits.
+ */
+function checkContact(
+  input: { phone?: string | null; address?: string | null; registrationStatus: string },
+  current: { phone?: string | null; address?: string | null; registrationStatus: string } | null,
+  label: string,
+) {
+  const fail = (path: string, message: string) => new AppError(400, 'VALIDATION_FAILED', message, [{ path, message }]);
+  if ((!current || input.phone !== current.phone) && !input.phone) throw fail('phone', `Enter the ${label}'s phone number`);
+  if (input.registrationStatus === 'Registered' && !input.address
+      && (!current || input.address !== current.address || input.registrationStatus !== current.registrationStatus)) {
+    throw fail('address', `Enter the address of a VAT-registered ${label}`);
   }
 }
 

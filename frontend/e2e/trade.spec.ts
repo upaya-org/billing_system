@@ -176,6 +176,10 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
   await pickParty(page, "Customer", names.customer);
   await page.getByLabel("Branch").selectOption({ value: branch.id });
   await expect(page.getByLabel("Business Segment")).toHaveValue(/.+/);
+  // A Sri Lankan tax invoice needs its date of supply (0032, BL047).
+  await page
+    .getByLabel("Date of Supply")
+    .fill(new Date().toISOString().slice(0, 10));
   await page
     .getByLabel("Line 1 service")
     .selectOption({ label: names.service });

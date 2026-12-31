@@ -21,7 +21,6 @@ const FIELDS: MasterField[] = [
   { key: 'phone', label: 'Mobile', kind: 'text', maxLength: 30 },
   { key: 'landline', label: 'Landline', kind: 'text', maxLength: 30 },
   { key: 'email', label: 'Email', kind: 'text', maxLength: 200 },
-  { key: 'billPrefix', label: 'Bill Number Prefix', kind: 'text', required: false, maxLength: 40 },
   { key: 'country', label: 'Country', kind: 'text', required: true, maxLength: 2, hint: 'Two letters, such as LK or NP.' },
   { key: 'baseCurrency', label: 'Base Currency', kind: 'text', required: true, maxLength: 3, hint: 'Three letters, such as LKR.' },
   { key: 'timezone', label: 'Time Zone', kind: 'text', required: true, maxLength: 60, hint: 'Such as Asia/Colombo.' },
@@ -29,7 +28,7 @@ const FIELDS: MasterField[] = [
   { key: 'qtyDecimals', label: 'Quantity Decimals', kind: 'int' },
   { key: 'rateDecimals', label: 'Rate Decimals', kind: 'int' },
   { key: 'openingDays', label: 'Opening Days', kind: 'int', hint: 'Days of the week as a bit mask (127: every day).' },
-  { key: 'multiBranch', label: 'More than one branch', kind: 'bool' },
+  // Bill Number Prefix and "More than one branch" are gone (spec steps 1, 5): a second branch turns multi_branch on.
   { key: 'branchWiseCustomer', label: 'Customers per branch', kind: 'bool' },
   { key: 'businessWiseCustomer', label: 'Customers per business', kind: 'bool' },
   { key: 'ledgerSubLedgers', label: 'Sub ledgers on ledgers', kind: 'bool' },

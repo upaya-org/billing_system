@@ -85,6 +85,7 @@ const tradeHeader = {
   placeOfSupply: z.string().trim().min(1).max(200).nullable().default(null),
   supplierInvoiceNo: z.string().trim().min(1).max(60).nullable().default(null),
   cashBankLedgerId: Uuid.nullable().default(null), // cash sale: paid at once into this cash or bank ledger
+  paymentModeId: Uuid.nullable().default(null), // sales invoice: how the customer pays (printed)
   narration: Note.nullable().default(null),
   externalReference: z.string().trim().min(1).max(100).nullable().default(null),
   lines: z.array(TradeLine).min(1).max(500),
