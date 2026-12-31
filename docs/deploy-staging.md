@@ -136,3 +136,44 @@ function handler(event) {
 - Access is decided by app roles (Administration > User Roles, Users, Role Assignments); changes apply at once.
 - Sign-in has account lockout but no per-IP limit; add a rate limit on `/auth/*` at CloudFront or a WAF.
 - Sales, purchases, receipts and payments, tax and reconciliation have no API yet (`frontend/PROGRESS.md`, PRD coverage).
+
+## 10. Automatic deploys from the `staging` branch
+
+`.github/workflows/deploy-staging.yml` runs on every push to `staging` (a merged pull request is a push). A change under `apps/api/` (or the root `package*.json`, `docker-compose.yml`, `.dockerignore`) deploys the backend; a change under `frontend/` deploys the web app. Actions > deploy-staging > Run workflow with "force" deploys both.
+
+- **Backend:** typecheck and unit tests, then the needed source is copied to the server over SSH (rsync; `apps/api/.env` there is never sent or deleted), then on the server `docker compose build`, the migrate step, `docker compose up -d --wait`. Images are tagged with the commit; the last five are kept for rollback.
+- **Frontend:** lint, unit tests, build, upload to S3 (as in section 6), CloudFront invalidation.
+
+Migrations run on every backend deploy unless the variable `STAGING_RUN_MIGRATIONS` is `false`. Take database snapshots on a schedule (RDS automated backups), since CI does not take one.
+
+### One-time setup
+
+1. **Branch:** create `staging` from `main` and push it. Optional: protect it (pull requests only).
+2. **Server** (once, as an admin):
+   - A user for deploys (for example `deploy`) in the `docker` group, with `rsync` installed.
+   - The app folder, for example `/opt/billing`, owned by that user, with `apps/api/.env` filled in (section 4).
+   - An SSH key pair for CI: `ssh-keygen -t ed25519 -f deploy_staging -N ""`; add `deploy_staging.pub` to `~deploy/.ssh/authorized_keys`.
+   - Host key for CI: `ssh-keyscan -p 22 <host>` output.
+3. **AWS** (frontend):
+   - IAM identity provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com` (once per AWS account).
+   - A role trusted only by this repository's `staging` environment: trust condition `token.actions.githubusercontent.com:sub` = `repo:upaya-org/billing_system:environment:staging`, `aud` = `sts.amazonaws.com`.
+   - Its policy: `s3:ListBucket` on `arn:aws:s3:::<bucket>`; `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::<bucket>/*`; `cloudfront:CreateInvalidation` on the distribution.
+4. **GitHub** > Settings > Environments > New environment `staging` (optionally limit it to the `staging` branch), then add:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `STAGING_SSH_KEY` | Contents of the private key `deploy_staging` |
+| Secret | `STAGING_SSH_KNOWN_HOSTS` | The `ssh-keyscan` output |
+| Variable | `STAGING_SSH_HOST` | Server address |
+| Variable | `STAGING_SSH_USER` | `deploy` |
+| Variable | `STAGING_SSH_PORT` | Optional, default 22 |
+| Variable | `STAGING_APP_DIR` | `/opt/billing` |
+| Variable | `STAGING_HEALTH_URL` | Optional: `https://<origin>/health/ready`, checked after the backend deploy |
+| Variable | `STAGING_RUN_MIGRATIONS` | Optional: `false` to skip migrations |
+| Variable | `STAGING_AWS_ROLE_ARN` | The role from step 3 |
+| Variable | `STAGING_AWS_REGION` | The bucket's region, for example `ap-south-1` |
+| Variable | `STAGING_S3_BUCKET` | Bucket name |
+| Variable | `STAGING_CLOUDFRONT_ID` | Optional: distribution id |
+| Variable | `STAGING_VITE_API_BASE` | Optional: overrides `VITE_API_BASE` in `frontend/.env.production`; leave unset when CloudFront routes `/v1` and `/auth` to the API (section 6) |
+
+**Rollback:** backend: on the server, `IMAGE_TAG=<older commit sha> docker compose up -d` (`docker images billing-api` lists them). Frontend: revert the commit on `staging` and push.

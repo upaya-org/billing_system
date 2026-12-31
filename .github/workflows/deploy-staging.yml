@@ -1,0 +1,139 @@
+name: deploy-staging
+
+# On every push (or merged PR) to staging: deploy the backend when apps/api changed, the
+# frontend when frontend changed. Setup (secrets, variables, server, AWS): docs/deploy-staging.md section 10.
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy both, even without changes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api == 'true' || inputs.force == true }}
+      frontend: ${{ steps.filter.outputs.frontend == 'true' || inputs.force == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'docker-compose.yml'
+              - '.dockerignore'
+            frontend:
+              - 'frontend/**'
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency: { group: deploy-staging-api, cancel-in-progress: false }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+
+      - name: Typecheck and unit tests
+        run: |
+          npm ci
+          npm run typecheck -w apps/api
+          cd apps/api && node --import tsx --test $(git ls-files 'src/**/*.spec.ts')
+
+      - name: SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.STAGING_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      # Only what the image build needs. apps/api/.env on the server is never sent or deleted.
+      - name: Copy source to the server
+        env:
+          TARGET: ${{ vars.STAGING_SSH_USER }}@${{ vars.STAGING_SSH_HOST }}
+          DIR: ${{ vars.STAGING_APP_DIR }}
+        run: |
+          rsync -az --delete --relative -e "ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }}" \
+            --exclude 'apps/api/.env' --exclude 'node_modules' --exclude 'dist' \
+            package.json package-lock.json docker-compose.yml .dockerignore apps/api "$TARGET:$DIR/"
+
+      - name: Build, migrate, start
+        env:
+          TARGET: ${{ vars.STAGING_SSH_USER }}@${{ vars.STAGING_SSH_HOST }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }} "$TARGET" bash -s <<'EOF'
+          set -euo pipefail
+          cd "${{ vars.STAGING_APP_DIR }}"
+          export IMAGE_TAG=${{ github.sha }}
+          test -f apps/api/.env || { echo "apps/api/.env is missing on the server"; exit 1; }
+          docker compose build
+          if [ "${{ vars.STAGING_RUN_MIGRATIONS }}" != "false" ]; then
+            docker compose --profile migrate run --rm migrate
+          fi
+          docker compose up -d --wait --wait-timeout 120
+          docker compose ps
+          # Keep the last 5 images for rollback (IMAGE_TAG=<old> docker compose up -d).
+          docker images billing-api --format '{{.Tag}}' | grep -v latest | tail -n +6 | xargs -r -I{} docker rmi billing-api:{} || true
+          EOF
+      - name: Health
+        if: vars.STAGING_HEALTH_URL != ''
+        run: |
+          for i in $(seq 1 20); do curl -sf "${{ vars.STAGING_HEALTH_URL }}" && exit 0; sleep 3; done
+          exit 1
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency: { group: deploy-staging-frontend, cancel-in-progress: false }
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # AWS sign-in through GitHub OIDC, no stored AWS keys
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Check and build
+        env:
+          # Overrides frontend/.env.production when set (environment variables win over .env files in Vite).
+          VITE_API_BASE: ${{ vars.STAGING_VITE_API_BASE }}
+        run: |
+          [ -n "$VITE_API_BASE" ] || unset VITE_API_BASE
+          npm ci
+          npm run lint
+          npm run test
+          npm run build
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.STAGING_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.STAGING_AWS_REGION }}
+
+      # Hashed assets are cached for a year; index.html and the rest are always revalidated.
+      - name: Upload to S3
+        run: |
+          aws s3 sync dist/assets "s3://${{ vars.STAGING_S3_BUCKET }}/assets" --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "s3://${{ vars.STAGING_S3_BUCKET }}" --exclude "assets/*" --cache-control "no-cache" --delete
+
+      - name: Invalidate CloudFront
+        if: vars.STAGING_CLOUDFRONT_ID != ''
+        run: aws cloudfront create-invalidation --distribution-id "${{ vars.STAGING_CLOUDFRONT_ID }}" --paths "/index.html" "/"
