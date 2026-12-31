@@ -1,0 +1,381 @@
+# Technical plan: setup guide, receipts and payments, customer debit note
+
+Status: plan, 31 Dec 2026. Nothing built yet. Claude does the work one phase at a time, verifying each before the next.
+
+Source: `docs/billing_setup_and_receipts_spec.md` (the spec; section numbers below such as "spec 4.3" point into it). Built on `docs/qa_revised_plan.md` (items 1a to 1c and 4 done), `docs/posting-rules.md`, `docs/srilanka_mandate.md`, `docs/nepal_mandate.md`, `docs/security.md`, `docs/ui_guidelines.md` (read before every screen).
+
+## 0. What this plan replaces
+
+The spec covers three items still open in `docs/qa_revised_plan.md`. They move here and are closed there:
+
+| QA plan item | Now | Change |
+|---|---|---|
+| 2 Untaxed invoice warning | Phase 2 | Same rule. The exempt code is linked to services, so lines are never "no tax" by default |
+| 3 Receipts and payments | Phases 7, 8 | Adds note auto-matching (spec 7.7), opening invoices as open items, and the match-undo reason |
+| 5 Opening balances | Phase 5 | D10 changes: "I work alone" lets the maker confirm their own balances. Unpaid invoices become open items |
+
+## 1. Ground rules
+
+Same as `docs/qa_revised_plan.md` section 0:
+
+- **Migrations are new files only**, from `0030`. Each is safe on a live database: additive columns with defaults, new functions, `CREATE OR REPLACE` with the same signature.
+- **Prefer triggers over another copy of a big function.** `ledger.post_voucher` and `doc.issue_one` were already copied in 0027. New rules hook in as triggers where they can, as `doc.snapshot_parties` did in 0029.
+- **Rules that matter for compliance or money live in the database.** That covers the setup lock, untaxed lines, matching and opening dates. The API repeats them only to give errors on the right field.
+- **Every phase ends with checks:** API typecheck and specs; frontend typecheck, lint, unit tests and build; e2e where a screen changed; a check script against a migrated local database; `ledger.invariant_violations()` and `ops.chk_open_items` empty.
+- **UI:** `docs/ui_guidelines.md` and the existing page patterns (`TradeFormPage`, `MasterTable`, `Field`, `ErrorAlert`). Every new field gets a `data-setup="<step>.<field>"` marker and a faint example (spec 3.4).
+- **One branch per phase, one commit per step.** Deploys go through `staging` (`.github/workflows/deploy-staging.yml`).
+
+## 2. Decisions (defaults Claude will use unless told otherwise)
+
+| # | Question | Default |
+|---|---|---|
+| S1 | How is the setup lock enforced? (spec 4.3) | A `BEFORE INSERT` trigger on `ledger.voucher`, not another copy of `post_voucher`. It allows a voucher when `ledger.book.setup_complete` is true, the type is `OPENING_BALANCE`, the kind is not `Normal` (reversals of something already allowed), or the transaction setting `ledger.setup_migrate` is on. The API sets that setting only for a principal holding `setup.migrate`, the same pattern as `app.scope_all`. The ledger keeps no notion of users |
+| S2 | Where does the lock state live? | `ledger.book.setup_complete` (ledger-owned, read by the trigger). `cfg.setup_state` holds the answers (spec 4.4). `POST /v1/setup/complete` sets both in one transaction |
+| S3 | How are unpaid old invoices and bills modelled? (spec step 13) | Two new document types, `OPENING_RECEIVABLE` and `OPENING_PAYABLE`, on voucher type `OPENING_BALANCE` (so its own series, never the live invoice series), with a control role, `creates_open_item = true` and no tax lines. The old dates go in new columns `doc.document.legacy_date` and `legacy_due_date`, and a `BEFORE INSERT` trigger on `treasury.open_item` copies them, because `due_date >= document_date` would refuse an overdue old invoice |
+| S4 | Country before step 1 | `npm run setup:install -- --country LK` creates the company with this country and placeholder values. Step 1 can still change the country until the books are opened |
+| S5 | Role seed (spec 2, step 11) | `iam.seed_roles(tenant)` creates `SUPER_ADMIN`, `APPROVER` (approves journals, notes, payments, opening balances), `ACCOUNTANT`, `CASHIER` (receipts and payments) and `VIEWER`. Super admin keeps `post_without_approval` for sales invoices and journals (open point 7) |
+| S6 | Existing companies when the lock arrives | Any company with a posted voucher is marked complete in the same migration (spec 4.4) |
+| S7 | Credit and debit notes already issued | One backfill matches each issued note to its original, up to the unpaid amount, so the receipt screen shows correct balances from the first day |
+| S8 | SSCL and VAT order (open point 1) | SSCL first, then VAT on the total (compound). 100.00 becomes 120.95. It is a pack setting, so the adviser's answer is a data change |
+| S9 | Receipt print | Sri Lanka template only, like invoices. Nepal print waits for the Nepal templates (known gap, spec 10) |
+| S10 | Nepal month boundaries (step 3) | Loaded from a checked official BS calendar table as a data migration. Claude needs the source table, so Nepal fiscal years stay blocked until it is supplied |
+| S11 | The existing vendor debit note print | Kept, but titled "DEBIT NOTE (PURCHASE RETURN)". The customer debit note uses the Sri Lankan debit note template |
+| S12 | Labels | Title Case as in the app today. `ui_guidelines.md` 2.2 asks for sentence case; still flagged, not changed here |
+
+---
+
+## Phase 1. Install command and role seed (spec 2; build order 1)
+
+**Problem today:** on a cleared database `create-admin.ts` stops at "set up the company profile first", but the company page is behind sign-in.
+
+**Step 1.1: database, `0030_setup_foundation.sql`**
+1. `cfg.setup_state` (one row per tenant): `company_confirmed_at`, `roles_confirmed_at`, `sscl_answer` (`Yes`, `No`, NULL), `numbers_confirmed_at`, `billing_lists_confirmed_at`, `works_alone`, `balances_answer` (`No`, `Yes`, `Migrated`, `Later`), `migration_finished_at`, `completed_at`, `completed_by`. Usual RLS.
+2. `ledger.book.setup_complete boolean NOT NULL DEFAULT false`. Set to true for every book with a posted voucher (S6), and a `setup_state` row with `completed_at` for those companies.
+3. `cfg.company.bill_prefix` loses `NOT NULL` (spec step 1: nothing uses it).
+4. `iam.seed_roles(tenant)`: the roles in S5 and their permission sets, idempotent, honouring `iam.sod_conflict`. 0024's super admin becomes a call to it.
+5. Permissions `setup.manage` (do the guide) and `setup.migrate` (post while locked), added to `iam.permission` and the API catalogue (`permission-catalog.spec.ts` checks it).
+
+**Step 1.2: API**
+1. `src/install.ts` (`npm run setup:install -- --country LK|NP --email ... --name ...`):
+   - runs migrations;
+   - creates the company with placeholders (name "New company", 9-digit placeholder TIN `000000000`, the country's currency, time zone and calendar);
+   - calls `iam.seed_roles`;
+   - creates the first admin as `create-admin.ts` does and sends the invite.
+   It refuses to run when a company already exists.
+2. `create-admin.ts` is kept for extra admins.
+
+**Checks:**
+- On an empty database, install then sign in.
+- A second install is refused.
+- An existing database migrates with `setup_complete = true`.
+- `iam.seed_roles` run twice changes nothing.
+
+## Phase 2. Correct masters (build order 2, 4, 7; QA item 2)
+
+Useful without the guide: every rule here makes today's invoices right.
+
+**Step 2.1: taxes and services, `0031_service_taxes.sql`**
+1. `tax.setup_pack_taxes(tenant, sscl boolean, from date)` creates the VAT, SSCL, exempt and zero-rated codes, their rates and ledgers (spec step 7 table), idempotent. The VAT type code is exactly `VAT`.
+2. Untaxed rule (QA item 2):
+   - company setting `vat_registered` (default true on VAT packs);
+   - an `AFTER UPDATE OF number` trigger on `doc.document`, the same shape as `snapshot_parties`, fails `BL046 UNTAXED_LINE` with the line number for a sales invoice, credit note or customer debit note with a line that has no VAT-type code.
+3. API: `PUT /v1/configuration/services/:id/taxes` writes `tax.service_tax_code`. Saving a service with VAT unticked asks for confirmation and links the exempt code (never nothing).
+4. Draft detail returns `warnings: [{ code: 'UNTAXED_LINE', lineNo }]`, which the screen shows before issue.
+5. Screens:
+   - the service form gets tax tick boxes with a live preview ("250.00 + VAT 13% = 282.50");
+   - "Description" becomes "Narration";
+   - Tax Category, the type's Default Income Ledger and Branch are hidden;
+   - the sales return ledger is set to 4102 automatically;
+   - the invoice line lists only services of the invoice's segment and branch, with the warning and "Mark exempt" shortcut on untaxed lines.
+
+**Step 2.2: billing lists, `0032_billing_lists.sql`**
+1. `cfg.seed_billing_lists(tenant)`: the 4 reason codes and the country's 6 payment modes (spec step 10), idempotent.
+2. `cfg.payment_mode.type` becomes a fixed list: `Cash`, `Bank`, `Cheque`, `Card`, `Wallet`, `Online`, `Credit`. Existing rows are mapped, and unknown values are reported in a NOTICE.
+3. The invoice form saves `payment_mode_id` (the column exists). Print shows the chosen mode, or every active mode when none is chosen.
+
+**Step 2.3: ledgers and parties, in `0032`**
+1. `ledger.guard_account`: name and code are locked once `has_postings`.
+2. Deactivating a ledger that plays a role is refused (new check, same trigger).
+3. `ledger.put_role`: each role accepts only ledgers of the matching kind (receivables, a bank or cash ledger, income, and so on).
+4. Parties:
+   - phone is required always;
+   - address is required when Registered.
+   Checked on insert and on change of those fields, as 0026 did for company TINs, so old rows don't block unrelated edits. The API gives the same errors on the fields.
+5. Invoice due date: when left empty, it is filled from the party's "Days to pay".
+6. Screens:
+   - The ledger form asks "What is it? Bank, Cash, Income, Expense, Other" and sets the technical flags from the answer.
+   - Rename is disabled after the first posting, with the reason shown.
+   - Parties: phone required, VAT Number hidden, Credit Limit hidden.
+   - Company: Bill Number Prefix and "more than one branch" removed; `multi_branch` turns on when a second branch is saved.
+   - Branch: tax number hidden for Sri Lanka, code letters and digits only.
+   - Segments: Hierarchy Levels, "Required on documents" and "Default Income Ledger" hidden.
+   - Open the books: the skip-chart option is removed (`loadBaseChart` always true).
+
+**Step 2.4: Sri Lankan print fixes (spec 9)**
+- Title "TAX INVOICE" in bold.
+- "Date of Supply" replaces "Date of Delivery", and the field is required on tax invoices.
+- Customer address is required for Registered buyers at issue, extending `BL045`.
+- The VAT label follows S8.
+
+**Checks:**
+- An invoice with the service default charges VAT (and SSCL when ticked).
+- An untaxed line warns on save, blocks issue, and passes after Mark exempt.
+- Renaming a posted ledger is refused.
+- Deactivating Trade Receivables is refused.
+- A party without a phone is refused, while an old party without one still edits other fields.
+- Sri Lanka 100.00 with SSCL and VAT gives 120.95; Nepal 250.00 gives 282.50.
+- Print spec updated.
+
+## Phase 3. One-click numbering (build order 3; spec step 9)
+
+**Step 3.1: database, `0033_number_start.sql`**
+1. `ledger.number_series.start_at bigint NOT NULL DEFAULT 1` (only the first cycle).
+2. `ledger.take_number` (`CREATE OR REPLACE`, same signature) seeds a new counter at `start_at` for the series' first cycle.
+
+**Step 3.2: API**
+1. `POST /v1/ledger/number-series/defaults` with `{ companyCode?, branchCodes, startAt? }` creates every series in spec step 9 for every active branch, in the country's style:
+   - Sri Lanka `{YY}{MMM}_{CODE}{L}_{SEQ}` with 5 digits and no restart, where `L` is T, N, C, D, R and so on;
+   - Nepal `UCC-SI/{SEQ}/{FY}` with 7 digits, restarting each year, and the branch code added from the second branch.
+   It skips series that already exist.
+2. `GET .../defaults/preview` returns the first number of each, computed by `ledger.preview_number`.
+3. Creating a branch later also creates its series, the same call scoped to one branch.
+4. Sri Lankan code check: letters and digits, at most 14 characters.
+
+**Step 3.3: screen.** On Numbering Series, a "Create all series" panel with the preview table and a Confirm button, which stores `numbers_confirmed_at`.
+
+**Checks:**
+- Sri Lanka and Nepal previews match spec step 9.
+- A second Nepal branch gets distinct numbers.
+- `startAt` 458 gives `..._00458` and then `..._00459`.
+- Existing series are untouched.
+
+## Phase 4. Approvals table (build order 5; spec step 11)
+
+**Step 4.1: API.**
+1. `PUT /v1/configuration/approvals` with `{ worksAlone, rules: [{ docTypes, from, approverRoleId }] }` replaces the active rules by document type. Every rule names a `doc_type`, so none falls through to every document (today's form writes a `module` that `iam.approval_rule_for` ignores).
+2. `worksAlone` deactivates the rules and stores the answer.
+
+**Step 4.2: screen.**
+- Approval Rules becomes the table in spec step 11, with the suggested defaults (notes always, payments from 100,000.00).
+- It includes the "I work alone" choice and its explanation.
+- The invite form lists the seeded roles.
+
+**Checks:**
+- A payment of 150,000 needs approval and one of 50,000 doesn't.
+- "I work alone" removes the rules.
+- The maker still can't approve their own document while rules exist.
+
+## Phase 5. Opening balances (build order 6; QA item 5 revised; spec step 13)
+
+**Step 5.1: database, `0034_opening_balances.sql`**
+1. Opening year (QA 5.1):
+   - `ledger.fiscal_year.is_opening`;
+   - `ledger.create_opening_year(first_day)`, one period ending the day before the first ordinary year;
+   - the `ledger.voucher` trigger from S1 also refuses any type other than `OPENING_BALANCE` in an opening-year period;
+   - `close_fiscal_year` refuses it.
+2. Document types `OPENING_RECEIVABLE` (control `TRADE_RECEIVABLES`, side D) and `OPENING_PAYABLE` (`TRADE_PAYABLES`, side C) on voucher type `OPENING_BALANCE`, with their status and transition rows. Both create open items and are not reportable.
+3. `doc.document.legacy_date` and `legacy_due_date`. A `BEFORE INSERT` trigger on `treasury.open_item` takes them when they are set (S3).
+4. An approval rule for `OPENING_BALANCE`, `OPENING_RECEIVABLE` and `OPENING_PAYABLE` is seeded unless "I work alone" (D10 changed). With "I work alone" the maker issues directly, through `post_without_approval` on those types for the person who did setup.
+5. Set check: the debits and credits of all opening documents of the tenant balance, checked by `POST /v1/ledger/opening-balances/check`. Opening Balance Equity (3103) should end at zero, or is ticked to take the difference.
+
+**Step 5.2: API**
+1. The `OPENING_BALANCE` journal moves onto the journal draft flow (draft, edit, submit, approve, issue).
+2. New routes for opening receivables and payables: one document per old invoice. It takes party, old number (`external_reference`), old date, old due date and unpaid amount, and posts Trade Receivables or Payables against Opening Balance Equity, with no tax.
+3. Trade Receivables and Payables can't be typed on the "other balances" journal; they come from the list.
+4. `GET /v1/ledger/opening-balances/defaults` gives the suggested date and whether the opening year exists. `balanceToEquity` defaults to false.
+5. The old direct `POST /v1/ledger/opening-balances` stays for scripts behind `setup.migrate`.
+
+**Step 5.3: screens.**
+- Close > Opening Balances: the four answers, the first-day date, the unpaid invoices and bills table, the other balances per branch and segment, the running debit and credit totals, and Submit.
+- Approvals lists them.
+- Periods shows the opening year, labelled.
+
+**Checks:**
+- Balances dated the day before the first year post, and a journal on that date is refused.
+- An overdue old invoice keeps its old due date in ageing.
+- An unbalanced set is refused unless ticked.
+- The maker can't approve, except with "I work alone".
+- A receipt can match an opening invoice (after phase 8).
+
+## Phase 6. Setup status, lock and guide (build order 8; spec 3 and 4)
+
+**Step 6.1: database, `0035_setup_lock.sql`**
+1. `cfg.setup_steps(tenant)` returns `(step, state, missing text[])` for the 13 steps, computed from the data plus `cfg.setup_state` (spec 4.4). This is the only place the "done when" rules live.
+2. The `ledger.voucher` trigger from S1. It is the ledger's, so it fails with a ledger code: `LD090 SETUP_INCOMPLETE` (added to `ledger-errors.ts`). The API draft guard (6.2) uses the same `SETUP_INCOMPLETE` code.
+3. `cfg.complete_setup()` re-checks every required step (13 may be `Later`), then sets `setup_state.completed_at` and `ledger.book.setup_complete`. "Once complete, always complete": nothing ever sets it back.
+
+**Step 6.2: API**
+1. `GET /v1/setup/status` returns the steps, the current step, `canSetup` (holds `setup.manage`), and, for an approver, the opening balance documents waiting for them.
+2. `POST /v1/setup/answers` stores the confirmations and answers (steps 6, 7, 9, 10, 11, 13).
+3. `POST /v1/setup/complete`.
+4. Setup actions that create many rows at once:
+   - `POST /v1/setup/segments` (one level or two);
+   - `POST /v1/setup/taxes` (calls `tax.setup_pack_taxes`);
+   - `POST /v1/setup/billing-lists`;
+   - numbering defaults (phase 3).
+5. A draft guard in the documents services: creating a draft other than an opening balance is refused with `SETUP_INCOMPLETE` while locked. The database trigger stays the real lock.
+6. A migration principal (`setup.migrate`) gets `SET LOCAL ledger.setup_migrate = on` in its transactions. `POST /v1/setup/migration-finished` records the end of the migration and removes `setup.migrate` from every role.
+
+**Step 6.3: screens (`frontend/src/features/setup/`)**
+1. `SetupGate` replaces `BooksGate` in `App.tsx` and reads the status:
+   - the guide for `canSetup`;
+   - "Setup is in progress, contact <admin>" for others;
+   - the opening balance approvals for approvers.
+2. The guide overlay:
+   - a welcome modal;
+   - a dim backdrop with a highlight and arrow, which opens the top-bar panel from `nav.ts` before pointing at an item, then follows the `data-setup` markers field by field to Save;
+   - a progress panel (Done, Current, Locked), folded to "Step 3 of 13" on small screens;
+   - no skip except step 13's "Do this later";
+   - resume at the first unfinished step.
+3. Accessibility:
+   - honours `prefers-reduced-motion`;
+   - focus moves to the highlighted field;
+   - an `aria-live` region reads the arrow text;
+   - Escape hides the overlay without leaving setup.
+4. Examples:
+   - `Field` takes an `example` prop: grey placeholder text for inputs, a grey hint line for drop-downs, dates and checkboxes;
+   - examples come from one per-country table, `setup/examples.ts`.
+5. The step questions that are new UI: step 4 "divisions?", step 7 tax questions, step 10 confirm lists, step 13 answers. Everything else is the real page plus the overlay.
+6. The final modal lists only the documents enabled in this build, behind a feature flag per Part B document. The dashboard shows a reminder while balances are `Later`.
+7. Locked menus (sales, purchases, journals, reports) are greyed out with "Finish setup first".
+
+**Checks:** the cleared-database run in spec 11, for Sri Lanka and Nepal. Points 3 (screen, API and API key all refused), 4, 5, 6, 7, 10 and 13 are checked by script; the guide flow by a new `e2e/setup.spec.ts`.
+
+## Phase 7. Matching core (build order 9 part 1; spec 7.6 to 7.8; QA 3.1)
+
+Can start alongside phases 2 to 5.
+
+**Step 7.1: database, `0036_allocation.sql`**
+1. `treasury.allocation.reason text`, required on a reversing row made by unallocate.
+2. `doc.allocate(p_settling, p_targets jsonb, p_method)` (owner `doc_owner`):
+   - same party;
+   - both documents Issued and open;
+   - the sum is at most the settling item's open amount;
+   - each amount is at most its target's.
+   The trigger already checks the sides, the dates and the open amounts under lock (Edge 62, 63).
+3. `doc.allocate_oldest_first(p_settling)`: by due date, then document date, then number.
+4. `doc.unallocate(p_allocation, p_reason)`: a mirror row with the reason, plus an audit entry.
+5. Note auto-match (spec 7.7): an `AFTER INSERT` trigger on `treasury.open_item` matches a credit note, vendor debit note (and later a customer debit note) to its `ref_document_id` original, up to the unpaid amount. The rest stays open as a credit.
+6. Backfill (S7): every issued note not yet matched, idempotent, with a NOTICE count.
+
+**Checks:**
+- Allocate, then over-allocate (refused), then another customer's invoice (refused), then unallocate with a reason.
+- Invoice 1,000 with a credit note of 200 leaves 800 unpaid.
+- The backfill on local data fixes the 3 existing credit notes.
+- `ops.chk_open_items` empty.
+
+## Phase 8. Receipts and payments (build order 9 part 2; spec 7)
+
+**Step 8.1: API (`modules/documents/application/treasury-document.service.ts`)**
+1. Kinds `receipts` (customer; Dr cash or bank, Cr Trade Receivables) and `payments` (vendor; Dr Trade Payables, Cr cash or bank). The body is:
+   - subtype `Bank` or `Cash`;
+   - party, date, cash or bank ledger (bank ledgers for Bank, cash ledgers for Cash), amount;
+   - payment mode (not Cash for Bank; Cash for Cash);
+   - reference (required for Bank);
+   - branch, segment, narration;
+   - `allocations: [{ documentId, amount }]` or `matchOldestFirst: true`.
+2. Draft, edit, submit, issue, reverse, list and detail, like trade documents. Issue goes through `doc.issue_one`, which already handles `RECEIPT` and `PAYMENT` with `cash_bank_ledger_id`, then `doc.allocate` in the same transaction (rule 4). Reversal needs a reason that applies to `REVERSAL`; `doc.reverse_document` already writes the reversing allocations.
+3. `GET /v1/treasury/open-items?partyId=&side=` returns the unpaid invoices, notes, opening invoices (with their old number and dates) and unused advances.
+4. `POST /v1/documents/{receipts|payments}/:id/allocations` and `DELETE .../allocations/:allocationId` (body: reason).
+5. Invoice detail gains `paid`, `outstanding` and its allocations. Party detail gains the unpaid total and the unused advances.
+6. Permissions `documents.receipts.view|draft|issue` and `documents.payments.view|draft|issue`, added to the catalogue and to `iam.seed_roles` (cashier and accountant).
+7. Payments follow the approval table (phase 4).
+8. A cash payment overdrawing a ledger that may not go negative is refused by the ledger (`BALANCE_WOULD_GO_NEGATIVE`). The screen shows it on the amount field.
+
+**Step 8.2: screens**
+1. Sales > Receipts and Purchase > Payments: a list, and New Bank or New Cash buttons sharing one form.
+2. The unpaid items table has an amount per row and "Match oldest first", plus the line "Matched X. Left as advance Y."
+3. An advance can be matched later from the receipt's page.
+4. Invoice page: Paid, Unpaid and the matched receipts, each with Undo (which asks for a reason).
+5. Customers and Vendors show the unpaid total and advances.
+6. Receipt print, Sri Lanka (S9): title "RECEIPT", with company, number, date, customer, amount in figures and words, mode, reference and matched invoices. It is not a tax invoice layout.
+7. `docs/menu-structure.md` updated.
+
+**Checks:** spec 7.10 in full as an API script and an e2e (invoice 1,000, receipt 600, receipt 500 leaving 100 as an advance, then the advance matched to a new invoice with no ledger entry). Also: reversal reopens the invoice, and a payment of 150,000 needs approval.
+
+## Phase 9. Customer debit note (build order 10; spec 8)
+
+**Step 9.1: database, `0037_customer_debit_note.sql`**
+1. Voucher type `CUSTOMER_DEBIT_NOTE` (source module `sales`). Document type with control `TRADE_RECEIVABLES`, side D, `creates_open_item`, reportable, and its status and transition rows. Reason codes for credit and debit notes also apply to it.
+2. Add it to:
+   - `doc.snapshot_parties` (our company as supplier; the default branch of `live_document_party` already does that);
+   - the untaxed rule (phase 2);
+   - the note auto-match only when it reduces something. It doesn't: it adds to the balance and stays its own open item.
+3. Its number series comes from the phase 3 defaults (Sri Lanka `..D_`, Nepal `UCC-DN/`).
+
+**Step 9.2: API and screens**
+1. A new kind `customer-debit-notes` in `trade-document.service.ts`: original `SALES_INVOICE`, line side C, output tax at the original's rates, and no open-balance limit (it adds to the balance).
+2. Sales > Debit Notes, with the existing one renamed "Purchase Returns (Debit Notes)" in the menu and titles (S11).
+3. It prints with the Sri Lankan debit note template, with our company as supplier.
+
+**Check:** invoice 1,000 + VAT, customer debit note 100 + VAT. The customer owes both, Output VAT rises, and a receipt can pay either.
+
+## Phase 10. Whole-system test (spec 11)
+
+1. Scripts `scripts/qa/setup-lk.mjs` and `setup-np.mjs`: clear a local database, install, and walk the API through all 13 steps. They assert spec 11 points 2 to 13, then issue one of each document and compare the numbers with the step 9 preview.
+2. e2e `setup.spec.ts` (guide UI, Sri Lanka) and `receipts.spec.ts`.
+3. Repair the older failing e2e specs (renamed labels in `journal.spec.ts` and `trade.spec.ts`) first, so the full suite is green and gates deploys.
+
+---
+
+## 3. Order and dependencies
+
+| Order | Phase | Depends on | Migration |
+|---|---|---|---|
+| 1 | 1 Install and seed | - | 0030 |
+| 2 | 2 Correct masters, untaxed rule | 1 (seed lists) | 0031, 0032 |
+| 3 | 3 Numbering | - | 0033 |
+| 4 | 4 Approvals | 1 (roles) | - |
+| 5 | 5 Opening balances | 4 | 0034 |
+| 6 | 7 Matching core | - (parallel from order 2) | 0036 |
+| 7 | 8 Receipts and payments | 7, 3 (series), 4 | - |
+| 8 | 6 Setup status, lock, guide | 1 to 5 | 0035 |
+| 9 | 9 Customer debit note | 2, 3, 7 | 0037 |
+| 10 | 10 Whole-system test | all | - |
+
+Migration numbers follow file order, not phase order: phase 6 takes 0035 even if built after 0036. The rule is only that a later file never needs an earlier unapplied one. Renumber before merging if the build order changes.
+
+Phases 1 to 5 and 7 to 9 are useful without the guide (spec 10).
+
+## 4. Database changes at a glance
+
+| Object | Change | Phase |
+|---|---|---|
+| `cfg.setup_state` | New | 1 |
+| `ledger.book.setup_complete` | New column, true for companies in use | 1 |
+| `cfg.company.bill_prefix` | Nullable | 1 |
+| `iam.seed_roles`, `cfg.seed_billing_lists`, `tax.setup_pack_taxes` | New, idempotent | 1, 2 |
+| `doc.document` issue trigger | Untaxed rule `BL046` | 2 |
+| `cfg.payment_mode.type` | Fixed list | 2 |
+| `ledger.guard_account`, `ledger.put_role` | Locks and kind checks | 2 |
+| `cfg.party` trigger | Phone, address | 2 |
+| `ledger.number_series.start_at`, `ledger.take_number` | Starting number | 3 |
+| `ledger.fiscal_year.is_opening`, `ledger.create_opening_year` | Opening year | 5 |
+| `OPENING_RECEIVABLE`, `OPENING_PAYABLE` | New document types | 5 |
+| `doc.document.legacy_date`, `legacy_due_date`, open item trigger | Old dates | 5 |
+| `cfg.setup_steps`, `cfg.complete_setup`, `ledger.voucher` lock trigger | Setup lock `LD090` | 6 |
+| `treasury.allocation.reason`, `doc.allocate*`, `doc.unallocate` | Matching | 7 |
+| Open item trigger for notes, backfill | Auto-match | 7 |
+| `CUSTOMER_DEBIT_NOTE` | New voucher and document type | 9 |
+
+New error codes: `BL046 UNTAXED_LINE` (`business-errors.ts`) and `LD090 SETUP_INCOMPLETE` (`ledger-errors.ts`).
+
+## 5. Risks
+
+| Risk | Guard |
+|---|---|
+| The lock stops billing for a company in use | S6 in the same migration that adds the column. Checked on a copy of the staging database before deploy |
+| A trigger on `ledger.voucher` slows posting | One indexed read of `ledger.book` per voucher. Measured with the existing bulk posting test |
+| The migration principal keeps `setup.migrate` | Removed by `migration-finished`. The setup status shows a warning while any role holds it |
+| The note auto-match backfill changes balances people have seen | NOTICE count, run first on a copy, and the receipt screen did not exist before, so nobody settled against the old numbers |
+| Phone and address rules break old parties | Checked only on insert or change of those fields (the 0026 pattern) |
+| Open tax points (spec 12) change totals | Pack settings, not code (S8). The tests take the expected total from the setting |
+| Nepal calendar data wrong | S10: a checked source table, plus a test that 12 periods cover the year with no gap |
+
+## 6. Open points carried from the spec
+
+Spec section 12, points 1 to 8, unchanged. The defaults above (S8, S5) apply until they are answered. Also:
+
+- **Nepal print templates:** none exist, so Nepal invoices and receipts can't print (known gap).
+- **Email:** production sign-in needs SES working. On Lightsail the instance role can't send (seen on staging, 31 Dec 2026); use an IAM user's keys in `.env`.
+- **S10:** the BS calendar source table is needed before Nepal fiscal years.

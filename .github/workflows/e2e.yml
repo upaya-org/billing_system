@@ -2,8 +2,10 @@ name: e2e
 
 on:
   pull_request:
+    branches: [staging]
   push:
-    branches: [main]
+    branches: [staging]
+  workflow_dispatch:
 
 jobs:
   e2e:

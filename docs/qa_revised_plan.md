@@ -101,6 +101,8 @@ Source: the QA list "Upaya billing: code changes, in fix order" (items 1 to 5). 
 
 ## Item 2. Untaxed invoice warning
 
+> Moved 31 Dec 2026 to `docs/setup_receipts_tech_plan.md` (phase 2). Build it from there; this section is kept as history.
+
 ### What exists today
 - `tax.tax_code` has `is_exempt` and `is_zero_rated`. A line can have no tax code at all; nothing checks it.
 - Nothing records whether the company is VAT-registered (only that it has a tax number).
@@ -118,6 +120,8 @@ Source: the QA list "Upaya billing: code changes, in fix order" (items 1 to 5). 
 ---
 
 ## Item 3. Receipts and payments with allocation
+
+> Moved 31 Dec 2026 to `docs/setup_receipts_tech_plan.md` (phases 7 and 8). Build it from there; this section is kept as history.
 
 ### What exists today
 - Document types `RECEIPT` and `PAYMENT` (subtypes Bank, Cash, Group) are seeded, post to the trade control accounts and create open items.
@@ -199,6 +203,8 @@ User's answers (30 Dec 2026):
 ---
 
 ## Item 5. Opening balances
+
+> Moved 31 Dec 2026 to `docs/setup_receipts_tech_plan.md` (phase 5, with D10 changed). Build it from there; this section is kept as history.
 
 ### What exists today
 - `POST /v1/ledger/opening-balances` posts straight away (no draft, no approval). The screen defaults the date to today and ticks "Post difference to opening balance equity"; the API default is also true.
