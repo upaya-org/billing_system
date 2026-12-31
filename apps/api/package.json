@@ -13,7 +13,8 @@
     "migrate": "node dist/db/migrate.js",
     "migrate:status": "node dist/db/migrate.js --status",
     "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput > /dev/null & node --watch-path=dist dist/src/main.js)",
-    "users:create-admin": "node dist/src/create-admin.js"
+    "users:create-admin": "node dist/src/create-admin.js",
+    "setup:install": "node dist/src/install.js"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1199.0",

@@ -242,5 +242,5 @@ Update a server: `git pull`, `docker compose build`, run the migrate step if the
 
 Inside containers, `localhost` is the container itself. A database on the same machine is `host.docker.internal` (Docker Desktop) or the host's network address. Put a TLS reverse proxy in front of port 3010; the API speaks plain HTTP.
 
-First administrator, once per server (after migrations and the company profile): `docker compose run --rm api node dist/src/create-admin.js --email you@example.com --name "Your Name"`. It prints and emails a link to set the password. Run it again if every admin is locked out.
+First install, once per server on an empty database: `docker compose run --rm api node dist/src/install.js --country LK --email you@example.com --name "Your Name"` (`NP` for Nepal). It runs the migrations, creates the company with placeholder values (finished in the setup guide), seeds the roles and prints and emails a link to set the password. It refuses to run once the company exists. More administrators, or the way back in if every admin is locked out: `docker compose run --rm api node dist/src/create-admin.js --email you@example.com --name "Your Name"`.
 ```

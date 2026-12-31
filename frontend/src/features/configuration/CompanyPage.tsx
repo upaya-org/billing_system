@@ -21,7 +21,7 @@ const FIELDS: MasterField[] = [
   { key: 'phone', label: 'Mobile', kind: 'text', maxLength: 30 },
   { key: 'landline', label: 'Landline', kind: 'text', maxLength: 30 },
   { key: 'email', label: 'Email', kind: 'text', maxLength: 200 },
-  { key: 'billPrefix', label: 'Bill Number Prefix', kind: 'text', required: true, maxLength: 40 },
+  { key: 'billPrefix', label: 'Bill Number Prefix', kind: 'text', required: false, maxLength: 40 },
   { key: 'country', label: 'Country', kind: 'text', required: true, maxLength: 2, hint: 'Two letters, such as LK or NP.' },
   { key: 'baseCurrency', label: 'Base Currency', kind: 'text', required: true, maxLength: 3, hint: 'Three letters, such as LKR.' },
   { key: 'timezone', label: 'Time Zone', kind: 'text', required: true, maxLength: 60, hint: 'Such as Asia/Colombo.' },

@@ -77,7 +77,7 @@ Changed 30 Dec 2026 (QA plan item 4): Keycloak is removed. Each deployment signs
 | Brute force | 5 wrong passwords lock the account for 15 minutes (audited). The error never says whether the email exists. Per-IP limits: at the proxy or WAF (section 9) |
 | Account recovery | "Forgot password" emails a reset link; the answer is the same whether or not the email has an account. Admins can send an invite or reset link from Users |
 | Joiners and leavers | Disabling a user, changing their roles or email, or setting a new password ends all their sessions at once |
-| First admin | `npm run users:create-admin -- --email ... --name ...` gives SUPER_ADMIN and prints and emails a set-password link; also the way back in if every admin is locked out |
+| First admin | Empty database: `npm run setup:install -- --country LK --email ... --name ...` (or `NP`) (migrations, placeholder company, `iam.seed_roles`, then the admin). Otherwise `npm run users:create-admin -- --email ... --name ...` gives SUPER_ADMIN and prints and emails a set-password link; also the way back in if every admin is locked out |
 | Email | AWS SES v2 (`MAIL_TRANSPORT=ses`, `MAIL_FROM`, `AWS_REGION`, credentials from the AWS chain). `MAIL_TRANSPORT=log` prints emails to the API log and is refused in production when sign-in is on |
 | Quarterly access review | Report per customer: users, roles, last seen, API keys and last use. Tenant Admin signs it off (PRD 8.3) |
 

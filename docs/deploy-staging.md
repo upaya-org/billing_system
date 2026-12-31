@@ -42,7 +42,7 @@ People sign in with an email and password (security 2). The API emails 2FA codes
 
 1. In SES (the `AWS_REGION` below), verify the sender domain or address used in `MAIL_FROM`. While the account is in the SES sandbox, verify each staff address too, or request production access.
 2. Give the API host's instance role `ses:SendEmail` on that identity. No access keys in `.env`: the SDK uses the instance role.
-3. After migrations and the company profile exist, create the first admin: `docker compose run --rm api node dist/src/create-admin.js --email <you> --name "<Your Name>"`. It prints and emails a set-password link (48 hours). Create at least two admins for staging, because nobody may approve their own journal; add the second on Administration > Users.
+3. On an empty database, install: `docker compose run --rm api node dist/src/install.js --country LK --email <you> --name "<Your Name>"` (runs the migrations, creates a placeholder company and the seeded roles, and the first admin). On a database that already has the company, create the admin instead: `docker compose run --rm api node dist/src/create-admin.js --email <you> --name "<Your Name>"`. It prints and emails a set-password link (48 hours). Create at least two admins for staging, because nobody may approve their own journal; add the second on Administration > Users.
 
 ## 4. Settings (`apps/api/.env` on the host)
 

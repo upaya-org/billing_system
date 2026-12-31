@@ -15,4 +15,6 @@ export const ConfigurationPermission = {
   UsersManage: 'configuration.users.manage', // roles and role assignments
   CustomersManage: 'configuration.customers.manage',
   VendorsManage: 'configuration.vendors.manage',
+  SetupManage: 'configuration.setup.manage', // the setup guide
+  SetupMigrate: 'configuration.setup.migrate', // post while setup is locked (data migration)
 } as const;

@@ -33,6 +33,8 @@ export const P = {
   UsersManage: 'configuration.users.manage',
   CustomersManage: 'configuration.customers.manage',
   VendorsManage: 'configuration.vendors.manage',
+  SetupManage: 'configuration.setup.manage',
+  SetupMigrate: 'configuration.setup.migrate',
 
   DocJournalsView: 'documents.journals.view',
   DocJournalsDraft: 'documents.journals.draft',

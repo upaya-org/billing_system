@@ -29,7 +29,7 @@ export const PutCompany = z.strictObject({
   phone: text(30),
   landline: text(30),
   email: z.email().nullable().optional(),
-  billPrefix: z.string().regex(/^[^\s]{1,40}$/),
+  billPrefix: z.string().regex(/^[^\s]{1,40}$/).nullable().optional(), // unused; removed from the form (spec step 1)
   country: z.string().regex(/^[A-Z]{2}$/),
   baseCurrency: z.string().regex(/^[A-Z]{3}$/),
   timezone: z.string().max(60).refine(isTimeZone, 'unknown IANA time zone'),
