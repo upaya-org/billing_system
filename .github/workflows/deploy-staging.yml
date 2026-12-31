@@ -93,7 +93,7 @@ jobs:
         env:
           TARGET: ${{ vars.STAGING_SSH_USER }}@${{ vars.STAGING_SSH_HOST }}
         run: |
-          ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }} "$TARGET" bash -s <<'EOF'
+          ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }} "$TARGET" bash -s <<'EOF' | tee deploy.log
           set -euo pipefail
           cd "${{ vars.STAGING_APP_DIR }}"
           git fetch origin staging
@@ -103,13 +103,18 @@ jobs:
           test -f apps/api/.env || { echo "::error::$(pwd)/apps/api/.env is missing (user $(whoami)). Check STAGING_APP_DIR."; ls -la apps/api; exit 1; }
           docker compose build
           if [ "${{ vars.STAGING_RUN_MIGRATIONS }}" != "false" ]; then
-            docker compose --profile migrate run --rm migrate
+            # -T and </dev/null: the script itself arrives on stdin; without them the container reads
+            # (and swallows) the rest of it, and the deploy ends here with exit 0.
+            docker compose --profile migrate run --rm -T migrate < /dev/null
           fi
           docker compose up -d --wait --wait-timeout 120
           docker compose ps
           # Keep the last 5 images for rollback (IMAGE_TAG=<old> docker compose up -d).
           docker images billing-api --format '{{.Tag}}' | grep -v latest | tail -n +6 | xargs -r -I{} docker rmi billing-api:{} || true
+          echo "DEPLOY-COMPLETE $IMAGE_TAG"
           EOF
+          # Anything on the server that reads stdin can end the script early with exit 0: require the last line.
+          grep -q '^DEPLOY-COMPLETE ' deploy.log || { echo "::error::The server script stopped before the end; see the log above"; exit 1; }
       - name: Health
         if: vars.STAGING_HEALTH_URL != ''
         run: |
