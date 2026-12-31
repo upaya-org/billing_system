@@ -33,9 +33,12 @@ export default function PeriodsPage() {
   // Default to the latest year once years arrive.
   useEffect(() => {
     const list = years.data;
-    if (!yearId && list && list.length > 0) setYearId(list[list.length - 1]!.id);
+    // Not the opening year (0035): it holds the opening balances only.
+    const ordinary = list?.filter((y) => !y.isOpening) ?? [];
+    if (!yearId && list && list.length > 0) setYearId((ordinary[ordinary.length - 1] ?? list[0]!).id);
   }, [years.data, yearId]);
 
+  const selectedIsOpening = years.data?.find((y) => y.id === yearId)?.isOpening ?? false;
   const periodsLoader = useCallback((s: AbortSignal) => ledgerApi.listPeriods(yearId, s), [yearId]);
   const periods = useAsync(periodsLoader, Boolean(yearId));
 
@@ -69,16 +72,19 @@ export default function PeriodsPage() {
             <select value={yearId} onChange={(e) => setYearId(e.target.value)}>
               {years.data.map((y) => (
                 <option key={y.id} value={y.id}>
-                  {y.code} ({formatDate(y.startDate)} to {formatDate(y.endDate)})
+                  {y.isOpening ? 'Opening balances' : y.code} ({formatDate(y.startDate)} to {formatDate(y.endDate)})
                 </option>
               ))}
             </select>
           </Field>
-          {can(P.YearEndClose) && yearId && <Button onClick={() => setClosingYear(true)}>Close FY</Button>}
+          {can(P.YearEndClose) && yearId && !selectedIsOpening && <Button onClick={() => setClosingYear(true)}>Close FY</Button>}
           {can(P.OpeningBalancesPost) && <ButtonLink to="/periods/opening-balances">Opening Balances</ButtonLink>}
         </div>
       )}
 
+      {selectedIsOpening && (
+        <Alert tone="info">This is the opening period: it takes opening balances only, dated the day before the first fiscal year, and is never closed.</Alert>
+      )}
       {periods.loading && <Loading />}
       <ErrorAlert error={periods.error} onRetry={periods.reload} />
       {periods.data && periods.data.length > 0 && (

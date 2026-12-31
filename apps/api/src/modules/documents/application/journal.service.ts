@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { applyDataScope } from '../../../platform/auth/data-scope';
+import { assertPermission } from '../../../platform/auth/permissions';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
 import { AppError, notFound } from '../../../platform/http/errors';
@@ -9,7 +10,11 @@ import { decodeCursor, encodeCursor, Uuid } from '../../../platform/http/validat
 import { format, money, sum, ZERO } from '../../../platform/money/money';
 import { DocumentPermission as P } from '../domain/document-permissions';
 import { CreateJournalDraft, Decide, ListJournals, UpdateJournalDraft } from '../api/schemas';
+import { assertNoControlLedgers, assertOpeningSet, ensureDocMonth, equityLine, isOpening, OPENING_PERMISSION, OPENING_TYPES } from './opening';
 import { TRADE_KINDS, TradeDocumentService } from './trade-document.service';
+
+/** Types that go through this draft flow: journals, and opening balances (0035). */
+const FLOW_TYPES = ['JOURNAL', 'CONTRA', ...OPENING_TYPES];
 
 type Draft = z.infer<typeof CreateJournalDraft>;
 type Line = Draft['lines'][number];
@@ -69,6 +74,11 @@ export class JournalService {
 
   async create(trx: Tx, ctx: RequestContext, input: Draft, idempotencyKey: string) {
     await applyDataScope(trx, ctx);
+    if (input.type === 'OPENING_BALANCE') {
+      assertPermission(ctx, OPENING_PERMISSION);
+      await assertNoControlLedgers(trx, input.lines);
+      await ensureDocMonth(trx, input.documentDate);
+    }
     const { rows } = await sql<{ id: string; doc_month: string }>`
       INSERT INTO doc.document (tenant_id, id, doc_type, doc_subtype, document_date, posting_date, branch_id, segment_id,
                                 narration, external_reference, gross_total, idempotency_key, created_by)
@@ -87,6 +97,14 @@ export class JournalService {
     if (!['Draft', 'Rejected'].includes(doc.status)) {
       throw new AppError(409, 'DOCUMENT_NOT_EDITABLE', `a ${doc.status} journal cannot be edited`);
     }
+    if (doc.doc_type !== 'JOURNAL' && doc.doc_type !== 'CONTRA' && doc.doc_type !== 'OPENING_BALANCE') {
+      throw new AppError(409, 'DOCUMENT_NOT_EDITABLE', 'edit an unpaid invoice or bill on the opening balances screen');
+    }
+    if (doc.doc_type === 'OPENING_BALANCE') {
+      assertPermission(ctx, OPENING_PERMISSION);
+      await assertNoControlLedgers(trx, input.lines);
+      await ensureDocMonth(trx, input.documentDate);
+    }
     await sql`DELETE FROM doc.document_line_dimension WHERE doc_month = ${doc.doc_month}::date AND document_id = ${id}::uuid`.execute(trx);
     await sql`DELETE FROM doc.document_line WHERE doc_month = ${doc.doc_month}::date AND document_id = ${id}::uuid`.execute(trx);
     await sql`
@@ -103,7 +121,9 @@ export class JournalService {
   async changeStatus(trx: Tx, ctx: RequestContext, id: string, rowVersion: number, to: 'Submitted' | 'Draft' | 'Discarded') {
     await applyDataScope(trx, ctx);
     const doc = await this.lock(trx, id, rowVersion);
-    if (to === 'Submitted') this.assertBalanced(await this.linesOf(trx, doc));
+    if (isOpening(doc.doc_type)) assertPermission(ctx, OPENING_PERMISSION);
+    if (to === 'Submitted' && isOpening(doc.doc_type)) await assertOpeningSet(trx);
+    else if (to === 'Submitted') this.assertBalanced(await this.linesOf(trx, doc));
     await sql`SELECT doc.change_status(${id}::uuid, ${rowVersion}::int, ${to})`.execute(trx);
     return this.detail(trx, id);
   }
@@ -113,8 +133,9 @@ export class JournalService {
     await applyDataScope(trx, ctx);
     const doc = await this.lock(trx, id, rowVersion);
     const lines = await this.linesOf(trx, doc);
-    this.assertBalanced(lines);
-    const posting = lines.map((l) => ({
+    if (isOpening(doc.doc_type)) await assertOpeningSet(trx);
+    else this.assertBalanced(lines);
+    const posting: Record<string, unknown>[] = lines.map((l) => ({
       account_id: l.ledger_id,
       sub_ledger_id: l.sub_ledger_id,
       side: l.side,
@@ -123,6 +144,12 @@ export class JournalService {
       source_line_id: l.id,
       dimension_value_ids: l.dimension_value_ids,
     }));
+    // Each opening document is brought to zero on Opening Balance Equity; the set check above
+    // makes sure the equity lines of the whole set cancel, unless the user allowed a difference.
+    if (isOpening(doc.doc_type)) {
+      const equity = await equityLine(trx, lines);
+      if (equity) posting.push(equity);
+    }
     await sql`SELECT * FROM doc.issue_document(${id}::uuid, ${rowVersion}::int, ${JSON.stringify(posting)}::jsonb)`.execute(trx);
     return this.detail(trx, id);
   }
@@ -194,7 +221,8 @@ export class JournalService {
         : await this.trade.detail(trx, kind, request.document_id);
       return { requestId, status, document };
     }
-    if (status === 'Approved' && input.issue && ctx.permissions.has(P.JournalsIssue)) {
+    // Opening balances post on the approver's final approval (decision S5): approving them is the point.
+    if (status === 'Approved' && input.issue && (ctx.permissions.has(P.JournalsIssue) || isOpening(doc.rows[0]!.doc_type))) {
       const doc = await sql<{ row_version: number }>`SELECT row_version FROM doc.document WHERE id = ${request.document_id}::uuid`.execute(trx);
       const document = await this.issue(trx, ctx, request.document_id, doc.rows[0]!.row_version);
       return { requestId, status, document };
@@ -224,7 +252,7 @@ export class JournalService {
 
   private async lock(trx: Tx, id: string, rowVersion: number): Promise<DocRow> {
     const { rows } = await sql<DocRow>`
-      SELECT * FROM doc.document WHERE id = ${id}::uuid AND doc_type IN ('JOURNAL', 'CONTRA') FOR UPDATE`.execute(trx);
+      SELECT * FROM doc.document WHERE id = ${id}::uuid AND doc_type = ANY (${FLOW_TYPES}::text[]) FOR UPDATE`.execute(trx);
     const doc = rows[0];
     if (!doc) throw notFound('journal');
     if (doc.row_version !== rowVersion) {
@@ -261,8 +289,13 @@ export class JournalService {
     }
   }
 
+  /** One journal or opening document, inside the caller's transaction. */
+  detailIn(trx: Tx, id: string) {
+    return this.detail(trx, id);
+  }
+
   private async detail(trx: Tx, id: string) {
-    const { rows } = await sql<DocRow>`SELECT * FROM doc.document WHERE id = ${id}::uuid AND doc_type IN ('JOURNAL', 'CONTRA')`.execute(trx);
+    const { rows } = await sql<DocRow>`SELECT * FROM doc.document WHERE id = ${id}::uuid AND doc_type = ANY (${FLOW_TYPES}::text[])`.execute(trx);
     const doc = rows[0];
     if (!doc) throw notFound('journal');
     const scale = await moneyScale(trx);

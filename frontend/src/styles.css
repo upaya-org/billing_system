@@ -178,6 +178,9 @@ input[type='checkbox'], input[type='radio'] { min-height: 0; width: var(--s4); h
 .checkbox { display: inline-flex; gap: var(--s2); align-items: center; cursor: pointer; }
 .checkbox-hinted { align-items: flex-start; }
 .checkbox-hinted input { margin-top: calc((var(--lh-body) - var(--s4)) / 2); }
+.choices { display: grid; gap: var(--s3); border: 0; padding: 0; margin: 0 0 var(--s3); }
+.choice { display: flex; gap: var(--s2); align-items: flex-start; cursor: pointer; min-height: 44px; }
+.choice input { margin-top: calc((var(--lh-body) - var(--s4)) / 2); }
 .checkbox-hint { display: block; color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
 fieldset.checks { border: 1px solid var(--line); border-radius: var(--r); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); padding: var(--s3) var(--s4); }
 fieldset.checks legend { font-weight: 500; font-size: var(--fs-label); padding: 0 var(--s1); }

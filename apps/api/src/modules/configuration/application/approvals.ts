@@ -61,6 +61,7 @@ export async function putApprovals(trx: Tx, ctx: RequestContext, input: z.infer<
                 ${ctx.principalId}::uuid, ${ctx.principalId}::uuid)`.execute(trx);
     }
   }
+  await syncOpeningRules(trx, ctx, input.worksAlone);
   await sql`
     INSERT INTO cfg.setup_state (tenant_id, works_alone, created_by, updated_by)
     SELECT c.tenant_id, ${input.worksAlone}, ${ctx.principalId}::uuid, ${ctx.principalId}::uuid FROM cfg.company c
@@ -70,6 +71,26 @@ export async function putApprovals(trx: Tx, ctx: RequestContext, input: z.infer<
   const after = await getApprovals(trx);
   await audit(trx, 'System', 'approvals.set', 'approval_rule', ctx.tenantId, before, after);
   return after;
+}
+
+/**
+ * Opening balances always need the APPROVER role's approval (0035, decision S5), unless the
+ * company works alone: then there is no rule and the maker issues them directly.
+ */
+const OPENING_TYPES = ['OPENING_BALANCE', 'OPENING_RECEIVABLE', 'OPENING_PAYABLE'];
+export async function syncOpeningRules(trx: Tx, ctx: RequestContext, worksAlone: boolean) {
+  if (worksAlone) {
+    await sql`
+      UPDATE iam.approval_rule SET active = false, updated_at = now(), updated_by = ${ctx.principalId}::uuid, row_version = row_version + 1
+       WHERE active AND doc_type = ANY (${OPENING_TYPES}::text[])`.execute(trx);
+    return;
+  }
+  await sql`
+    INSERT INTO iam.approval_rule (tenant_id, id, module, doc_type, amount_from, approver_role_id, created_by, updated_by)
+    SELECT ${ctx.tenantId}::uuid, platform.uuid_v7(), 'documents', t, 0, r.id, ${ctx.principalId}::uuid, ${ctx.principalId}::uuid
+      FROM iam.role r CROSS JOIN unnest(${OPENING_TYPES}::text[]) t
+     WHERE r.code = 'APPROVER' AND r.active
+       AND NOT EXISTS (SELECT 1 FROM iam.approval_rule x WHERE x.doc_type = t AND x.active)`.execute(trx);
 }
 
 const invalid = (path: string, message: string) => new AppError(400, 'VALIDATION_FAILED', message, { [path]: message });

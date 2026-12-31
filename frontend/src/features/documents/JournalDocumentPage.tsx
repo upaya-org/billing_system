@@ -64,19 +64,21 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
     }
   };
 
-  const draft = can(P.DocJournalsDraft);
+  // Opening balances (0035) are entered and submitted together on their own screen.
+  const opening = OPENING_LABEL[doc.type];
+  const draft = can(P.DocJournalsDraft) && !opening;
   const balanced = toDecimal(doc.totals.difference).isZero();
   const approved = doc.approval?.status === 'Approved';
   const canEdit = draft && (doc.status === 'Draft' || doc.status === 'Rejected');
   const canSubmit = draft && doc.status === 'Draft';
   const canWithdraw = draft && (doc.status === 'Submitted' || doc.status === 'Rejected');
-  const canIssue = can(P.DocJournalsIssue) && (doc.status === 'Draft' || (doc.status === 'Submitted' && approved));
+  const canIssue = !opening && can(P.DocJournalsIssue) && (doc.status === 'Draft' || (doc.status === 'Submitted' && approved));
   const pending = change.pending;
 
   return (
     <>
       <PageHeader
-        title={doc.number ?? (doc.type === 'CONTRA' ? 'Contra Entry Draft' : 'Journal Draft')}
+        title={doc.number ?? (opening ? `${opening} Draft` : doc.type === 'CONTRA' ? 'Contra Entry Draft' : 'Journal Draft')}
         back={{ to: '/journals/drafts', label: 'Journal Drafts' }}
         actions={
           <>
@@ -89,6 +91,9 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
               <Button disabled={pending} onClick={() => void run('withdraw')}>
                 Withdraw to draft
               </Button>
+            )}
+            {opening && can(P.OpeningBalancesPost) && (doc.status === 'Draft' || doc.status === 'Rejected') && (
+              <ButtonLink to="/periods/opening-balances">Open Opening Balances</ButtonLink>
             )}
             {canEdit && <ButtonLink to={`/journals/drafts/${doc.id}/edit`}>Edit</ButtonLink>}
             {canIssue && (
@@ -104,7 +109,7 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
           </>
         }
       >
-        <StatusBadge status={doc.status} /> {doc.type === 'CONTRA' ? 'Contra Entry' : 'Journal Voucher'} · total{' '}
+        <StatusBadge status={doc.status} /> {opening ?? (doc.type === 'CONTRA' ? 'Contra Entry' : 'Journal Voucher')} · total{' '}
         {formatAmount(doc.total, scale)}
       </PageHeader>
 
@@ -112,7 +117,10 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
       {change.error?.code === 'APPROVAL_REQUIRED' && canIssue && (
         <Alert tone="info">No approval rule applies to this journal, so it does not need approval: issue it directly.</Alert>
       )}
-      {!balanced && (doc.status === 'Draft' || doc.status === 'Rejected') && (
+      {opening && doc.status !== 'Issued' && (
+        <Alert tone="info">The difference of each opening balance goes to Opening Balance Equity when it posts; the whole set balances.</Alert>
+      )}
+      {!opening && !balanced && (doc.status === 'Draft' || doc.status === 'Rejected') && (
         <Alert tone="warning">
           Debits and credits differ by {formatAmount(toDecimal(doc.totals.difference).abs(), scale)}. Edit the draft to balance it before it can be
           submitted or issued.
@@ -245,3 +253,9 @@ function DocumentView({ doc, onChange }: { doc: JournalDocument; onChange: (d: J
     </>
   );
 }
+
+const OPENING_LABEL: Record<string, string | undefined> = {
+  OPENING_BALANCE: 'Opening Balances',
+  OPENING_RECEIVABLE: 'Opening Unpaid Invoice',
+  OPENING_PAYABLE: 'Opening Unpaid Bill',
+};

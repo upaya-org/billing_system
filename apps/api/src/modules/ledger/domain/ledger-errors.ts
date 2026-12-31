@@ -24,6 +24,7 @@ export const LEDGER_DB_ERRORS: Record<string, DbErrorMapping> = {
   LD031: { status: 422, code: 'PERIOD_CLOSED' },
   LD032: { status: 403, code: 'PERIOD_SOFT_CLOSED' },
   LD033: { status: 409, code: 'PERIOD_TRANSITION_INVALID' },
+  LD034: { status: 422, code: 'OPENING_YEAR_ONLY' },
   LD040: { status: 422, code: 'SEGMENT_INVALID' },
   LD041: { status: 422, code: 'BRANCH_INVALID' },
   LD042: { status: 422, code: 'DIMENSION_INVALID' },

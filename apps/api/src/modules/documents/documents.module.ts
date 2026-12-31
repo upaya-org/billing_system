@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { OpeningController } from './api/opening.controller';
 import { JournalsController } from './api/journals.controller';
 import { JournalService } from './application/journal.service';
 import { TemplateService } from './application/template.service';
@@ -11,7 +12,7 @@ import { TradeDocumentService } from './application/trade-document.service';
  * call the ledger's posting entry point; this module never writes ledger tables.
  */
 @Module({
-  controllers: [JournalsController, TradeDocumentsController],
+  controllers: [JournalsController, TradeDocumentsController, OpeningController],
   providers: [JournalService, TemplateService, TradeDocumentService],
 })
 export class DocumentsModule {}

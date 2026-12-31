@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { Amount, IsoDate, IsoDateTime, Page, PostingLineInput, Side, Uuid } from './types';
+import type { Amount, IsoDate, IsoDateTime, OpeningItemInput, Page, PostingLineInput, Side, Uuid } from './types';
 
 /**
  * Journal documents with maker-checker (/v1/documents, docs/api/README.md). A journal is
@@ -10,7 +10,7 @@ export const JOURNAL_STATUSES: JournalStatus[] = ['Draft', 'Submitted', 'Rejecte
 
 export interface JournalSummary {
   id: Uuid;
-  type: 'JOURNAL' | 'CONTRA';
+  type: 'JOURNAL' | 'CONTRA' | 'OPENING_BALANCE' | 'OPENING_RECEIVABLE' | 'OPENING_PAYABLE';
   status: JournalStatus;
   number: string | null;
   voucherId: Uuid | null;
@@ -58,7 +58,7 @@ export interface JournalDocument extends JournalSummary {
 }
 
 export interface JournalDraftInput {
-  type?: 'JOURNAL' | 'CONTRA';
+  type?: 'JOURNAL' | 'CONTRA' | 'OPENING_BALANCE';
   documentDate: IsoDate;
   branchId: Uuid;
   segmentId: Uuid;
@@ -109,6 +109,12 @@ export const documentsApi = {
   /** submit, withdraw, discard: documents.journals.draft; issue: documents.journals.issue. */
   changeJournal: (docId: Uuid, action: 'submit' | 'withdraw' | 'discard' | 'issue', rowVersion: number, idempotencyKey: string) =>
     api.post<JournalDocument>(`${BASE}/journals/${id(docId)}/${action}`, { body: { rowVersion }, idempotencyKey }),
+
+  /** Unpaid old invoices (receivables) and bills (payables): ledger.opening_balances.post. */
+  createOpeningItem: (kind: 'opening-receivables' | 'opening-payables', body: OpeningItemInput, idempotencyKey: string) =>
+    api.post<JournalDocument>(`${BASE}/${kind}`, { body, idempotencyKey }),
+  updateOpeningItem: (kind: 'opening-receivables' | 'opening-payables', docId: Uuid, body: OpeningItemInput) =>
+    api.put<JournalDocument>(`${BASE}/${kind}/${id(docId)}`, { body }),
 
   /** documents.approvals.decide */
   approvals: (signal?: Sig) => api.get<{ items: ApprovalTask[] }>(`${BASE}/approvals`, { signal }),

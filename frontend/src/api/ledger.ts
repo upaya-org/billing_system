@@ -4,7 +4,7 @@ import type {
   ChangePeriodStateInput, CreateAccountInput, CreateFiscalYearInput, CreateGroupInput, CreateNumberSeriesInput,
   CreateSubLedgerInput, EntriesQuery, FiscalYear, IntegrityReport, ListAccountsQuery, ListSubLedgersQuery,
   ListVouchersQuery, Dashboard, ScopeQuery, RangeQuery, ProfitAndLoss, BalanceSheet, CashFlow, DayBookEntry, CashBook,
-  OpeningBalancesInput, YearEndResult, NumberDefaultsInput, NumberDefaultsPreview, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
+  OpeningBalancesInput, OpeningDefaults, OpeningItem, OpeningTotals, BalancesAnswer, YearEndResult, NumberDefaultsInput, NumberDefaultsPreview, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
   ReferenceData, ReverseVoucherInput, SetupBooksInput, SetupBooksResult, SubLedger, SubLedgerBalances, SubLedgerType,
   TrialBalance, TrialBalanceQuery, UpdateAccountInput, UpdateGroupInput, UpdateNumberSeriesInput, UpdateSubLedgerInput,
   Uuid, Voucher, VoucherSummary,
@@ -126,7 +126,16 @@ export const ledgerApi = {
     api.get<CashBook>(`${BASE}/reports/${kind}-book`, { query: { ...query }, signal }),
 
   // Year end ---------------------------------------------------------------------------------------
-  /** ledger.opening_balances.post */
+  /** Opening balances (setup spec step 13), ledger.opening_balances.post. */
+  openingDefaults: (signal?: Sig) => api.get<OpeningDefaults>(`${BASE}/opening-balances/defaults`, { signal }),
+  openingBalances: (signal?: Sig) => api.get<{ items: OpeningItem[]; totals: OpeningTotals }>(`${BASE}/opening-balances`, { signal }),
+  putOpeningAnswer: (answer: BalancesAnswer) => api.put<OpeningDefaults>(`${BASE}/opening-balances/answer`, { body: { answer } }),
+  createOpeningYear: (firstDay: string, idempotencyKey: string) =>
+    api.post<OpeningDefaults>(`${BASE}/opening-balances/year`, { body: { firstDay }, idempotencyKey }),
+  /** The set check: refused (OPENING_SET_UNBALANCED) unless balanced or balanceToEquity. */
+  checkOpeningBalances: (balanceToEquity: boolean, idempotencyKey: string) =>
+    api.post<OpeningTotals>(`${BASE}/opening-balances/check`, { body: { balanceToEquity }, idempotencyKey }),
+  /** configuration.setup.migrate: one-step posting for migration scripts. */
   postOpeningBalances: (body: OpeningBalancesInput, idempotencyKey: string) =>
     api.post<PostedVoucher>(`${BASE}/opening-balances`, { body, idempotencyKey }),
   /** ledger.year_end.close. Safe to repeat. */

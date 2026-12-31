@@ -222,6 +222,16 @@ Useful without the guide: every rule here makes today's invoices right.
 - The maker can't approve, except with "I work alone".
 - A receipt can match an opening invoice (after phase 8).
 
+**As built (31 Dec 2026):**
+- The migration is `0035_opening_balances.sql`, because 0034 was already used. It holds the opening year, the `OPENING_YEAR_ONLY` (LD034) voucher trigger, `close_fiscal_year` refusing the opening year, the two document types (reversible, like OPENING_BALANCE), `legacy_date`/`legacy_due_date` and the open_item trigger. It also adds `cfg.setup_state.opening_to_equity` (the box) and the approval rules for existing companies.
+- `ledger.create_opening_year(first_day)` accepts only the start of the first fiscal year, and running it again returns the same year. The year is coded `OPENING` with one period, the month before. Document partitions for the opening month are created on demand (`ops.ensure_doc_partitions`).
+- With "I work alone" there are simply no opening rules, so the maker issues directly. No `post_without_approval` permission was added: SUPER_ADMIN holds every permission, so it would have skipped approval even when rules exist. The approvals PUT keeps the three opening rules in step (APPROVER role, from 0), and install seeds them.
+- Each opening document posts its own lines plus its difference on Opening Balance Equity. The set check (debits and credits of every opening document that is not discarded or reversed) runs on `POST check` and again on every submit and issue, so Opening Balance Equity ends at zero unless the box is ticked.
+- Routes: `GET /v1/ledger/opening-balances` (items and totals), `GET .../defaults`, `PUT .../answer`, `POST .../year`, `POST .../check`, `POST`/`PUT /v1/documents/opening-receivables|opening-payables[/:id]`. Submit, withdraw, discard and issue go through `/v1/documents/journals/:id/*`; an `OPENING_BALANCE` draft is a journal with `type: 'OPENING_BALANCE'`. All need `ledger.opening_balances.post`, and the approver's final approval posts them.
+- The old `POST /v1/ledger/opening-balances` needs `configuration.setup.migrate`, and `balanceToEquity` now defaults to false.
+- Screens: Close > Opening Balances has the four answers, the first-day card with Create Opening Period, branch and segment, the unpaid invoices and bills tables (add or remove), the other balances (one draft per branch and segment, without the Trade Receivables and Trade Payables ledgers), running totals, the box, and Submit for Approval (or Post Opening Balances when working alone). Approvals labels the three types. Periods shows the year as "Opening balances", with a note and no Close FY. An unpaid row is edited by removing and adding it again (the PUT route exists).
+- Checks: a scenario script (38 checks, all pass on a fresh database) and an e2e test in `workflow.spec.ts`.
+
 ## Phase 6. Setup status, lock and guide (build order 8; spec 3 and 4)
 
 **Step 6.1: database, `0035_setup_lock.sql`**

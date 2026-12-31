@@ -53,7 +53,7 @@ function JournalForm({ doc }: { doc: JournalDocument | undefined }) {
     [reference.dimensions],
   );
 
-  const [type, setType] = useState<JournalType>(doc?.type ?? 'JOURNAL');
+  const [type, setType] = useState<JournalType>(doc?.type === 'CONTRA' ? 'CONTRA' : 'JOURNAL');
   const [documentDate, setDocumentDate] = useState(doc?.documentDate ?? todayIso());
   const [branchId, setBranchId] = useState(doc?.branchId ?? '');
   const [segmentId, setSegmentId] = useState(doc?.segmentId ?? '');

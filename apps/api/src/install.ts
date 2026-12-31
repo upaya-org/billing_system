@@ -11,6 +11,7 @@ import { loadConfig } from './env';
 import { SignInService } from './platform/auth/sign-in.service';
 import { systemContext } from './platform/context';
 import { DatabaseService } from './platform/database/database.service';
+import { syncOpeningRules } from './modules/configuration/application/approvals';
 import { CompanyService } from './modules/configuration/application/company.service';
 
 /**
@@ -54,7 +55,9 @@ async function main() {
     });
     await sql`INSERT INTO cfg.setup_state (tenant_id, created_by) VALUES (${ctx.tenantId}::uuid, ${ctx.principalId}::uuid)`.execute(trx);
     await sql`SELECT cfg.seed_billing_lists(${ctx.tenantId}::uuid)`.execute(trx);   // reasons and payment modes (spec step 10)
-    return grantSuperAdmin(trx, ctx, signIn, admin);   // seeds the roles first
+    const granted = await grantSuperAdmin(trx, ctx, signIn, admin);   // seeds the roles first
+    await syncOpeningRules(trx, ctx, false);   // opening balances need the APPROVER role (0035)
+    return granted;
   });
   console.log(`Installed for ${country}. Sign in and complete the company in the setup guide.`);
   await reportAdmin(signIn, admin.email, admin.name, result);

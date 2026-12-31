@@ -211,6 +211,8 @@ export interface FiscalYear {
   code: string;
   startDate: IsoDate;
   endDate: IsoDate;
+  /** The one-period year before the first fiscal year: opening balances only (0035). */
+  isOpening?: boolean;
 }
 export interface Period {
   id: Uuid;
@@ -569,6 +571,57 @@ export interface OpeningBalancesInput {
   narration?: string | null;
   lines: PostingLineInput[];
   balanceToEquity: boolean;
+}
+// --- Opening balances (setup spec step 13) ---------------------------------------------------------
+export type BalancesAnswer = 'No' | 'Yes' | 'Migrated' | 'Later';
+export interface OpeningDefaults {
+  firstDay: IsoDate | null;
+  suggestedDate: IsoDate | null;
+  openingYear: { id: Uuid; startDate: IsoDate; endDate: IsoDate } | null;
+  answer: BalancesAnswer | null;
+  balanceToEquity: boolean;
+}
+export interface OpeningTotals {
+  debit: Amount;
+  credit: Amount;
+  difference: Amount;
+  balanced: boolean;
+  balanceToEquity: boolean;
+  documents: number;
+  issued: number;
+  drafts: number;
+}
+export type OpeningType = 'OPENING_BALANCE' | 'OPENING_RECEIVABLE' | 'OPENING_PAYABLE';
+export interface OpeningItem {
+  id: Uuid;
+  type: OpeningType;
+  status: 'Draft' | 'Submitted' | 'Rejected' | 'Issued' | 'Reversed';
+  number: string | null;
+  documentDate: IsoDate;
+  branchId: Uuid;
+  segmentId: Uuid;
+  party: { id: Uuid; code: string; name: string } | null;
+  oldNumber: string | null;
+  oldDate: IsoDate | null;
+  oldDueDate: IsoDate | null;
+  narration: string | null;
+  amount: Amount;
+  debit: Amount;
+  credit: Amount;
+  createdBy: Uuid;
+  rowVersion: number;
+}
+export interface OpeningItemInput {
+  documentDate: IsoDate;
+  branchId: Uuid;
+  segmentId: Uuid;
+  partyId: Uuid;
+  oldNumber: string;
+  oldDate: IsoDate;
+  oldDueDate: IsoDate | null;
+  amount: Amount;
+  narration: string | null;
+  rowVersion?: number;
 }
 export interface YearEndResult {
   fiscalYearId: Uuid;

@@ -322,5 +322,5 @@ export const PostOpeningBalances = z.strictObject({
   narration: z.string().max(1000).nullable().optional(),
   lines: z.array(PostingLineSchema).min(1).max(5000),
   /** Put any difference on the account mapped to OPENING_BALANCE_EQUITY (default true). */
-  balanceToEquity: z.boolean().default(true),
+  balanceToEquity: z.boolean().default(false),
 });

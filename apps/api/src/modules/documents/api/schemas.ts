@@ -13,7 +13,7 @@ export const JournalLine = z.strictObject({
 });
 
 const header = {
-  type: z.enum(['JOURNAL', 'CONTRA']).default('JOURNAL'),
+  type: z.enum(['JOURNAL', 'CONTRA', 'OPENING_BALANCE']).default('JOURNAL'),
   documentDate: IsoDate,
   branchId: Uuid,
   segmentId: Uuid,

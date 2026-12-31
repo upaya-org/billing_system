@@ -63,9 +63,13 @@ export class StatementsController {
     return this.statements.book(ctx, 'bank', parse(RangeQuery, query));
   }
 
+  /**
+   * One-step posting for migration scripts (0035): people enter opening balances as documents
+   * with approval (Close > Opening Balances, /v1/documents/opening-*).
+   */
   @Post('opening-balances')
   @HttpCode(201)
-  @RequirePermission(P.OpeningBalancesPost)
+  @RequirePermission('configuration.setup.migrate')
   async openingBalances(
     @Ctx() ctx: RequestContext,
     @Headers('idempotency-key') key: string | undefined,

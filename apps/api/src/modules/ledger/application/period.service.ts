@@ -20,7 +20,7 @@ export class PeriodService {
   listYears(ctx: RequestContext) {
     return this.database.tx(ctx, async (trx) => {
       const years = await trx.selectFrom('ledger.fiscal_year').selectAll().orderBy('start_date', 'desc').execute();
-      return years.map((y) => ({ id: y.id, code: y.code, startDate: y.start_date, endDate: y.end_date }));
+      return years.map((y) => ({ id: y.id, code: y.code, startDate: y.start_date, endDate: y.end_date, isOpening: y.is_opening }));
     });
   }
 

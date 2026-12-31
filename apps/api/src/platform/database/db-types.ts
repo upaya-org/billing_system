@@ -131,6 +131,7 @@ export interface FiscalYearTable {
   code: string;
   start_date: string;
   end_date: string;
+  is_opening: Generated<boolean>;
   created_at: Date;
   created_by: string;
 }
