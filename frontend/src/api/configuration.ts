@@ -121,6 +121,10 @@ export interface Party {
   email: string | null;
   active: boolean;
   rowVersion: number;
+  /** Open invoices and opening invoices, within the user's branch scope. */
+  unpaid?: string;
+  /** Unused receipts, payments and notes. */
+  advances?: string;
   creditLimit?: string | null;
   creditDays?: number | null;
   paymentDays?: number | null;

@@ -5,13 +5,17 @@
     "CREDIT_NOTE": "CREDIT NOTE",
     "DEBIT_NOTE": "DEBIT NOTE",
     "JOURNAL": "JOURNAL VOUCHER",
-    "CONTRA": "CONTRA VOUCHER"
+    "CONTRA": "CONTRA VOUCHER",
+    "RECEIPT": "RECEIPT",
+    "PAYMENT": "PAYMENT VOUCHER"
   },
   "numberLabels": {
     "TAX_INVOICE": "Tax Invoice No.",
     "NON_TAX_INVOICE": "Invoice No.",
     "CREDIT_NOTE": "Credit Note No.",
-    "DEBIT_NOTE": "Debit Note No."
+    "DEBIT_NOTE": "Debit Note No.",
+    "RECEIPT": "Receipt No.",
+    "PAYMENT": "Payment No."
   },
   "account": "Account",
   "additionalInfo": "Additional Information if any",
@@ -59,5 +63,11 @@
   "address": "Address",
   "telephoneNo": "Telephone No",
   "totalValueOfSupply": "Total Value of Supply",
-  "totalIncluding": "Total Amount including"
+  "totalIncluding": "Total Amount including",
+  "receivedFrom": "Received from",
+  "paidTo": "Paid to",
+  "settles": "Settles",
+  "advance": "Left as advance",
+  "tin": "TIN",
+  "receivedBy": "Received by"
 }

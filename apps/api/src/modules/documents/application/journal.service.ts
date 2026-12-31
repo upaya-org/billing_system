@@ -13,6 +13,7 @@ import { DocumentPermission as P } from '../domain/document-permissions';
 import { CreateJournalDraft, Decide, ListJournals, UpdateJournalDraft } from '../api/schemas';
 import { assertNoControlLedgers, assertOpeningSet, ensureDocMonth, equityLine, isOpening, OPENING_PERMISSION, OPENING_TYPES } from './opening';
 import { TRADE_KINDS, TradeDocumentService } from './trade-document.service';
+import { TREASURY_KINDS, TreasuryDocumentService } from './treasury-document.service';
 
 /** Types that go through this draft flow: journals, and opening balances (0035). */
 const FLOW_TYPES = ['JOURNAL', 'CONTRA', ...OPENING_TYPES];
@@ -40,6 +41,7 @@ export class JournalService {
   constructor(
     private readonly database: DatabaseService,
     private readonly trade: TradeDocumentService,
+    private readonly treasury: TreasuryDocumentService,
   ) {}
 
   list(ctx: RequestContext, q: z.infer<typeof ListJournals>) {
@@ -221,6 +223,14 @@ export class JournalService {
       const document = status === 'Approved' && input.issue && mayIssue
         ? await this.trade.issue(trx, ctx, kind, request.document_id, doc.rows[0]!.row_version)
         : await this.trade.detail(trx, kind, request.document_id);
+      return { requestId, status, document };
+    }
+    const money = Object.values(TREASURY_KINDS).find((x) => x.type === doc.rows[0]!.doc_type);
+    if (money) {
+      const mayIssue = ctx.permissions.has(money.type === 'RECEIPT' ? P.ReceiptsIssue : P.PaymentsIssue);
+      const document = status === 'Approved' && input.issue && mayIssue
+        ? await this.treasury.issue(trx, ctx, money, request.document_id, doc.rows[0]!.row_version)
+        : await this.treasury.detail(trx, money, request.document_id);
       return { requestId, status, document };
     }
     // Opening balances post on the approver's final approval (decision S5): approving them is the point.

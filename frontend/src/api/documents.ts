@@ -189,6 +189,20 @@ export interface TradeDocument extends TradeSummary {
   problems: { code: string; message: string }[];
   /** Drafts: lines issue will refuse (UNTAXED_LINE: no VAT code). They never block a save. */
   warnings: { code: string; lineNo: number; message: string }[];
+  /** Issued: paid (invoices) or used (notes), what is left, and the live matches. Null before issue. */
+  paid: Amount | null;
+  outstanding: Amount | null;
+  allocations: Allocation[];
+}
+
+/** One live match between a settling document (receipt, payment, note) and the document it settles. */
+export interface Allocation {
+  id: Uuid;
+  /** The other document: the receipt on an invoice's page, the invoice on a receipt's. */
+  document: { id: Uuid; type: string; number: string | null; date: IsoDate };
+  amount: Amount;
+  allocatedOn: IsoDate;
+  method: 'Manual' | 'OldestFirst' | 'Auto' | 'System';
 }
 
 export interface TradeLineInput {
@@ -234,4 +248,95 @@ export const tradeApi = {
   /** The issued document's print page (not for purchase invoices). */
   print: (kind: TradeKind, docId: Uuid, lang: 'en' | 'si' | 'ta' = 'en') =>
     api.get<{ html: string }>(`${BASE}/${kind}/${id(docId)}/print`, { query: { lang } }),
+};
+
+// Receipts and payments (setup spec 7) -------------------------------------------------------
+export type TreasuryKind = 'receipts' | 'payments';
+export type TreasuryStatus = 'Draft' | 'Submitted' | 'Rejected' | 'Discarded' | 'Issued' | 'Reversed';
+export const TREASURY_STATUSES: TreasuryStatus[] = ['Draft', 'Submitted', 'Rejected', 'Discarded', 'Issued', 'Reversed'];
+
+export interface TreasurySummary {
+  id: Uuid;
+  type: 'RECEIPT' | 'PAYMENT';
+  subtype: 'Bank' | 'Cash';
+  status: TreasuryStatus;
+  number: string | null;
+  voucherId: Uuid | null;
+  documentDate: IsoDate;
+  branchId: Uuid;
+  segmentId: Uuid;
+  party: Ref;
+  cashBankLedger: Ref;
+  paymentMode: { id: Uuid; name: string; type: string };
+  reference: string | null;
+  narration: string | null;
+  amount: Amount;
+  updatedAt: IsoDateTime;
+  issuedAt: IsoDateTime | null;
+  rowVersion: number;
+}
+
+export interface TreasuryDocument extends TreasurySummary {
+  /** Draft: what the plan will match. Issued: what is matched now. */
+  matched: Amount;
+  /** Left as advance. */
+  unmatched: Amount;
+  /** Drafts only: the matches issue will apply. */
+  plan: { matchOldestFirst: boolean; allocations: { documentId: Uuid; amount: Amount }[] } | null;
+  allocations: Allocation[];
+  reversedBy: { id: Uuid; number: string | null } | null;
+  approval: { requestId: Uuid; status: string; level: number; levels: number; requestedAt: IsoDateTime; decidedAt: IsoDateTime | null } | null;
+}
+
+export interface TreasuryDraftInput {
+  subtype: 'Bank' | 'Cash';
+  documentDate: IsoDate;
+  partyId: Uuid;
+  cashBankLedgerId: Uuid;
+  amount: string;
+  paymentModeId: Uuid;
+  reference: string | null;
+  branchId: Uuid;
+  segmentId: Uuid | null;
+  narration: string | null;
+  allocations: { documentId: Uuid; amount: string }[];
+  matchOldestFirst: boolean;
+  rowVersion?: number;
+}
+
+/** An unpaid invoice, note or opening invoice (side D for a customer), or an unused advance. */
+export interface OpenItem {
+  documentId: Uuid;
+  type: string;
+  /** Opening invoices: the old number. */
+  number: string | null;
+  side: Side;
+  documentDate: IsoDate;
+  dueDate: IsoDate | null;
+  total: Amount;
+  open: Amount;
+  branchId: Uuid;
+  segmentId: Uuid;
+}
+
+export const treasuryApi = {
+  list: (kind: TreasuryKind, query: { status?: string; q?: string; partyId?: string; cursor?: string; limit?: number }, signal?: Sig) =>
+    api.get<Page<TreasurySummary>>(`${BASE}/${kind}`, { query, signal }),
+  get: (kind: TreasuryKind, docId: Uuid, signal?: Sig) => api.get<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}`, { signal }),
+  create: (kind: TreasuryKind, body: TreasuryDraftInput, idempotencyKey: string) => api.post<TreasuryDocument>(`${BASE}/${kind}`, { body, idempotencyKey }),
+  update: (kind: TreasuryKind, docId: Uuid, body: TreasuryDraftInput) => api.put<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}`, { body }),
+  change: (kind: TreasuryKind, docId: Uuid, action: 'submit' | 'withdraw' | 'discard' | 'issue', rowVersion: number, idempotencyKey: string) =>
+    api.post<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}/${action}`, { body: { rowVersion }, idempotencyKey }),
+  reverse: (kind: TreasuryKind, docId: Uuid, body: { rowVersion: number; reasonCodeId: Uuid; note: string | null }, idempotencyKey: string) =>
+    api.post<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}/reverse`, { body, idempotencyKey }),
+  /** Match an advance later. Posts nothing. */
+  allocate: (kind: TreasuryKind, docId: Uuid, body: { allocations: { documentId: Uuid; amount: string }[] } | { matchOldestFirst: true }, idempotencyKey: string) =>
+    api.post<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}/allocations`, { body, idempotencyKey }),
+  /** Undo one match, with a reason. */
+  unallocate: (kind: TreasuryKind, docId: Uuid, allocationId: Uuid, reason: string) =>
+    api.delete<TreasuryDocument>(`${BASE}/${kind}/${id(docId)}/allocations/${id(allocationId)}`, { body: { reason } }),
+  print: (kind: TreasuryKind, docId: Uuid, lang: 'en' | 'si' | 'ta' = 'en') =>
+    api.get<{ html: string }>(`${BASE}/${kind}/${id(docId)}/print`, { query: { lang } }),
+  openItems: (query: { partyId: Uuid; side?: Side }, signal?: Sig) =>
+    api.get<{ items: OpenItem[] }>('/v1/treasury/open-items', { query, signal }),
 };

@@ -45,5 +45,6 @@ export const KINDS: Record<TradeKind, KindInfo> = {
 /** Document type (API) to the page that shows it, for the approvals queue. */
 export function documentPath(type: string, id: string): string {
   const kind = Object.values(KINDS).find((k) => k.type === type);
+  if (type === 'RECEIPT' || type === 'PAYMENT') return `/${type === 'RECEIPT' ? 'receipts' : 'payments'}/${id}`;
   return kind ? `/${kind.kind}/${id}` : `/journals/drafts/${id}`;
 }

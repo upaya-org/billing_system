@@ -24,6 +24,8 @@ const ALL = [
   'documents.approvals.decide', 'documents.journal_templates.manage',
   'documents.sales.view', 'documents.sales.draft', 'documents.sales.issue',
   'documents.purchases.view', 'documents.purchases.draft', 'documents.purchases.issue',
+  'documents.receipts.view', 'documents.receipts.draft', 'documents.receipts.issue',
+  'documents.payments.view', 'documents.payments.draft', 'documents.payments.issue',
 ];
 
 const { values: a } = parseArgs({

@@ -5,6 +5,8 @@ import { JournalService } from './application/journal.service';
 import { TemplateService } from './application/template.service';
 import { TradeDocumentsController } from './api/trade-documents.controller';
 import { TradeDocumentService } from './application/trade-document.service';
+import { TreasuryDocumentsController } from './api/treasury-documents.controller';
+import { TreasuryDocumentService } from './application/treasury-document.service';
 
 /**
  * Documents: owns schema doc and the approval requests in iam. Every status change
@@ -12,7 +14,7 @@ import { TradeDocumentService } from './application/trade-document.service';
  * call the ledger's posting entry point; this module never writes ledger tables.
  */
 @Module({
-  controllers: [JournalsController, TradeDocumentsController, OpeningController],
-  providers: [JournalService, TemplateService, TradeDocumentService],
+  controllers: [JournalsController, TradeDocumentsController, TreasuryDocumentsController, OpeningController],
+  providers: [JournalService, TemplateService, TradeDocumentService, TreasuryDocumentService],
 })
 export class DocumentsModule {}

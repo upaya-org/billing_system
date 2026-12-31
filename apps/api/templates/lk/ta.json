@@ -5,13 +5,17 @@
     "CREDIT_NOTE": "வரவுக் குறிப்பு",
     "DEBIT_NOTE": "பற்றுக் குறிப்பு",
     "JOURNAL": "நாளேட்டு வவுச்சர்",
-    "CONTRA": "எதிர் வவுச்சர்"
+    "CONTRA": "எதிர் வவுச்சர்",
+    "RECEIPT": "ரசீது",
+    "PAYMENT": "கொடுப்பனவு வவுச்சர்"
   },
   "numberLabels": {
     "TAX_INVOICE": "வரி விலைப்பட்டியல் இலக்கம்",
     "NON_TAX_INVOICE": "விலைப்பட்டியல் இலக்கம்",
     "CREDIT_NOTE": "வரவுக் குறிப்பு இலக்கம்",
-    "DEBIT_NOTE": "பற்றுக் குறிப்பு இலக்கம்"
+    "DEBIT_NOTE": "பற்றுக் குறிப்பு இலக்கம்",
+    "RECEIPT": "ரசீது இல.",
+    "PAYMENT": "கொடுப்பனவு இல."
   },
   "account": "கணக்கு",
   "additionalInfo": "மேலதிக தகவல்",
@@ -59,5 +63,11 @@
   "address": "முகவரி",
   "telephoneNo": "தொலைபேசி இலக்கம்",
   "totalValueOfSupply": "வழங்கலின் மொத்தப் பெறுமதி",
-  "totalIncluding": "உள்ளடங்கிய மொத்தத் தொகை"
+  "totalIncluding": "உள்ளடங்கிய மொத்தத் தொகை",
+  "receivedFrom": "Received from",
+  "paidTo": "Paid to",
+  "settles": "Settles",
+  "advance": "Left as advance",
+  "tin": "TIN",
+  "receivedBy": "Received by"
 }

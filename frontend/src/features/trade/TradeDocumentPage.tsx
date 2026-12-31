@@ -25,6 +25,9 @@ import { formatAmount, toDecimal } from "../../lib/money";
 import { printHtml } from "../../lib/print";
 import { useLabels, useReference } from "../reference/ReferenceProvider";
 import { KINDS } from "./kinds";
+import { treasuryApi, type Allocation } from "../../api/documents";
+import { TREASURY, treasuryKindOf } from "../treasury/kinds";
+import { AllocationsTable, UndoMatchModal } from "../treasury/Matching";
 
 type Action = "submit" | "withdraw" | "discard" | "issue";
 const DONE: Record<Action, string> = {
@@ -82,6 +85,7 @@ function DocumentView({
   const { scale, accountById } = useReference();
   const labels = useLabels();
   const [discarding, setDiscarding] = useState(false);
+  const [undoing, setUndoing] = useState<Allocation | null>(null);
   const printable = doc.status === "Issued";
   // Invoices and notes print from the pack's template; a purchase invoice is the vendor's, so only this page prints.
   const printing = useMutation(
@@ -372,6 +376,39 @@ function DocumentView({
           </tfoot>
         </Table>
       </Card>
+
+      {doc.paid !== null && doc.outstanding !== null && (
+        <Card title={info.original ? "Used" : "Paid"}>
+          <dl className="details">
+            <dt>{info.original ? "Used" : "Paid"}</dt>
+            <dd>{formatAmount(doc.paid, scale)}</dd>
+            <dt>{info.original ? "Left as Credit" : "Unpaid"}</dt>
+            <dd>{formatAmount(doc.outstanding, scale)}</dd>
+          </dl>
+          {doc.allocations.length > 0 ? (
+            <AllocationsTable
+              allocations={doc.allocations}
+              scale={scale}
+              canUndo={(a) => {
+                const k = treasuryKindOf(a.document.type);
+                return doc.status === "Issued" && k !== null && can(TREASURY[k].draft);
+              }}
+              onUndo={setUndoing}
+            />
+          ) : (
+            <p className="muted">Nothing is matched to it yet.</p>
+          )}
+        </Card>
+      )}
+      <UndoMatchModal
+        allocation={undoing}
+        onClose={() => setUndoing(null)}
+        undo={async (a, reason) => {
+          await treasuryApi.unallocate(treasuryKindOf(a.document.type)!, a.document.id, a.id, reason);
+          onChange(await tradeApi.get(kind, doc.id));
+          notify(`Match with ${a.document.number} undone.`);
+        }}
+      />
 
       {doc.approval && (
         <Card title="Approval">

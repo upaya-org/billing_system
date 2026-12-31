@@ -38,6 +38,7 @@ Status: proposal for review. Source: `beta_prd_updated.md` (after PRs 1 and 2, p
 |---|---|---|---|---|
 | Invoices | FR-BI-2, 4.8 S.I, 6.2.1 | BE, AC, AR, AU, VW | P1 | Types: Sales (goods), Service, Abbreviated (off for Sri Lanka by default, FIN-14). Credit or Cash. Tax Invoice or Non-Tax Invoice print by content (FIN-5). Optional attached journal (FR-BI-6) |
 | Credit notes | FR-CN-1..3, 4.8 C.N | BE, AC, AR, AU, VW | P1 | Sales returns (full or line) and non-return adjustments; always reference an invoice |
+| Receipts | FR-RP-1, 2, 5, 8; 4.8 B.R, C.R; setup spec 7.3 | CA, AC, AR, AU, VW | P1 | New bank receipt and New cash receipt share one form and one series. Match oldest first or by hand; the rest stays as an advance, matched later from the receipt's page. Prints as RECEIPT |
 | Customers | 3.5 (Customer sub-ledgers), FR-PA-1, FR-PA-2 | BE, CA, AC, AU, VW | P1 | Credit limit warns only. Tax ID and bank detail changes go to approval |
 
 ### 3. Purchases
@@ -46,14 +47,14 @@ Status: proposal for review. Source: `beta_prd_updated.md` (after PRs 1 and 2, p
 |---|---|---|---|---|
 | Purchase invoices | FR-PU-1..3, 4.8 P.I | AP, AC, AR, AU, VW | P1 | Types: Purchase, Service purchase. Duplicate supplier invoice no. blocked. Capitalisation flag on lines |
 | Debit notes | 4.3, FR-PU-1, 4.8 D.N | AP, AC, AR, AU, VW | P1 | Purchase returns and adjustments against a purchase invoice (see gap G6) |
+| Payments | FR-RP-2, 5, 7, 8; 4.8 B.P, C.P; setup spec 7.4 | AP, CA, AC, AR, AU, VW | P1 | New bank payment and New cash payment, mirroring receipts. Cash cannot go negative. Approval from 100,000.00 or as set in step 11 |
 | Vendors | 3.5 (Vendor sub-ledgers), FR-PA-1, FR-PA-2 | AP, AC, AU, VW | P1 | Tax ID and bank detail changes go to approval |
 
 ### 4. Cash and bank
 
 | Item | Ref | Roles | Phase | Notes |
 |---|---|---|---|---|
-| Receipts | FR-RP-1, 2, 5, 8; 4.8 B.R, C.R | CA, AC, AR, AU, VW | P1 | Bank or cash; single or group; allocate oldest first or hold on account; withholding; Post difference action |
-| Payments | FR-RP-2, 5, 7, 8; 4.8 B.P, C.P | AP, CA, AC, AR, AU, VW | P1 | Bank or cash; single or group; cash cannot go negative; Post difference action |
+| Group receipts and payments | FR-RP-1, 2, 5, 8 | CA, AC, AR, AU | P2 | Several customers or vendors in one document; withholding; Post difference action. Single receipts and payments live under Sales > Receipts and Purchases > Payments |
 | Contra (transfers) | FR-JV-3, 4.8 Contra | CA, AC, AR, AU | P1 | Cash to bank, bank to bank |
 | Post-dated cheques | FR-RP-3, 4.8 Cheque bounce | CA, AC, AU | P1 | Register; record, deposit, clear, bounce |
 | Payment runs | FR-RP-4 | AP, AC, AR | P2 | With approval and bank-file export |

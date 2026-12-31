@@ -5,13 +5,17 @@
     "CREDIT_NOTE": "බැර සටහන",
     "DEBIT_NOTE": "හර සටහන",
     "JOURNAL": "ජර්නල් වවුචරය",
-    "CONTRA": "ප්‍රති වවුචරය"
+    "CONTRA": "ප්‍රති වවුචරය",
+    "RECEIPT": "රිසිට්පත",
+    "PAYMENT": "ගෙවීම් වවුචරය"
   },
   "numberLabels": {
     "TAX_INVOICE": "බදු ඉන්වොයිසි අංකය",
     "NON_TAX_INVOICE": "ඉන්වොයිසි අංකය",
     "CREDIT_NOTE": "බැර සටහන් අංකය",
-    "DEBIT_NOTE": "හර සටහන් අංකය"
+    "DEBIT_NOTE": "හර සටහන් අංකය",
+    "RECEIPT": "රිසිට්පත් අංකය",
+    "PAYMENT": "ගෙවීම් අංකය"
   },
   "account": "ගිණුම",
   "additionalInfo": "අමතර තොරතුරු",
@@ -59,5 +63,11 @@
   "address": "ලිපිනය",
   "telephoneNo": "දුරකථන අංකය",
   "totalValueOfSupply": "සැපයුමේ මුළු වටිනාකම",
-  "totalIncluding": "ඇතුළත් මුළු මුදල"
+  "totalIncluding": "ඇතුළත් මුළු මුදල",
+  "receivedFrom": "Received from",
+  "paidTo": "Paid to",
+  "settles": "Settles",
+  "advance": "Left as advance",
+  "tin": "TIN",
+  "receivedBy": "Received by"
 }

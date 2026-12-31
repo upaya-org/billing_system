@@ -44,6 +44,7 @@ export const NAV: NavGroup[] = [
         items: [
           { to: '/sales-invoices', label: 'Sales Invoices', permission: P.SalesView },
           { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
+          { to: '/receipts', label: 'Receipts', permission: P.ReceiptsView },
         ],
       },
       { title: 'Masters', items: [{ to: '/customers', label: 'Customers', permission: P.ConfigView }] },
@@ -58,6 +59,7 @@ export const NAV: NavGroup[] = [
         items: [
           { to: '/purchase-invoices', label: 'Purchase Invoices', permission: P.PurchasesView },
           { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
+          { to: '/payments', label: 'Payments', permission: P.PaymentsView },
         ],
       },
       { title: 'Masters', items: [{ to: '/vendors', label: 'Vendors', permission: P.ConfigView }] },

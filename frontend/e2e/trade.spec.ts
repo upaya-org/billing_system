@@ -205,7 +205,7 @@ test("sales invoice, credit note, purchase invoice and debit note from the scree
     page.getByRole("row", { name: /^Total 1,121\.00/ }),
   ).toBeVisible();
   await issueAndOpenVoucher(page, "CR");
-  await page.getByRole("link", { name: /^SA_/ }).click();
+  await page.getByRole("link", { name: /^SA_/ }).first().click();
   await expect(page).toHaveURL(invoiceUrl);
 
   // Purchase invoice: a service line plus a rent line straight to a ledger; 500 + 90 + 300 = 890.

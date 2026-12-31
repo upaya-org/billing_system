@@ -323,6 +323,27 @@ Can start alongside phases 2 to 5.
 - The backfill on local data fixes the 3 existing credit notes.
 - `ops.chk_open_items` empty.
 
+
+**As built (31 Dec 2026):**
+- The migration is `0037_allocation.sql`, because 0036 is the setup lock.
+- **Undo reason.** `treasury.allocation.reason` is required on a reversing row that a person makes (method `Manual`). The reversals that voids and reversals write themselves (method `System`) need none.
+- **Matching functions.** `doc.allocate(settling, targets, method)`, `doc.allocate_oldest_first(settling)` and `doc.unallocate(allocation, reason)` are owned by `doc_owner` and granted to `app_rw`.
+  - Targets look like `[{"document_id", "amount"}]`; the same target listed twice is added together.
+  - New error codes: `BL051 ALLOCATION_PARTY_MISMATCH` (another party, or both documents on the same side), `BL052 ALLOCATION_EXCEEDS_OPEN` (more than a target or the settling item has open, or a target no longer open) and `BL053 UNALLOCATE_REFUSED` (no reason, or already undone).
+  - The allocation date is the latest of today and both documents' dates.
+  - Oldest first counts a missing due date as due on the document date.
+  - The functions don't check permissions: they add nothing `app_rw` couldn't already insert. The receipts and notes API (phase 8) checks them.
+- **Branch scope.** Matching sees the other document whatever the user's branch scope, then restores the scope.
+- **Auto-match.** The note trigger is `treasury.note_auto_match` (`AFTER INSERT` on `treasury.open_item`), through `treasury.match_note`. It matches up to the unpaid amount, with method `Auto`, and leaves the rest of the note open as a credit.
+  - A pair that ever had a match is left alone, so an undone match stays undone.
+  - It covers credit notes and vendor debit notes. The customer debit note is in the list, but is never matched while it sits on the same side as the invoice.
+- **Backfill.** `treasury.backfill_note_matches()` (migrator only) can run again and returns how many notes it matched. The migration runs it and prints `NOTICE note matching backfill: N note(s) matched`.
+- **Checks:**
+  - Three credit notes (100, 200 and 300) issued before 0037 were matched by the backfill, leaving 900, 800 and 700; a second run matched none.
+  - A scenario script (17 checks, all pass) covers: an invoice of 1,000 with a credit note of 200 leaves 800; undo without a reason, undo, and undo twice; allocating 150; over-allocating; another customer's invoice; two invoices; oldest first; nothing left.
+  - `ops.chk_open_items` and `ledger.invariant_violations()` are empty.
+  - The e2e suite passes, and its credit and vendor debit notes are matched automatically.
+
 ## Phase 8. Receipts and payments (build order 9 part 2; spec 7)
 
 **Step 8.1: API (`modules/documents/application/treasury-document.service.ts`)**
@@ -351,6 +372,36 @@ Can start alongside phases 2 to 5.
 7. `docs/menu-structure.md` updated.
 
 **Checks:** spec 7.10 in full as an API script and an e2e (invoice 1,000, receipt 600, receipt 500 leaving 100 as an advance, then the advance matched to a new invoice with no ledger entry). Also: reversal reopens the invoice, and a payment of 150,000 needs approval.
+
+**As built (31 Dec 2026):**
+- **Migration `0038_receipts.sql`:**
+  - the six permissions `documents.receipts.view|draft|issue` and `documents.payments.view|draft|issue`;
+  - `iam.seed_roles` gives ACCOUNTANT and CASHIER all six, and APPROVER and VIEWER the two view permissions. Existing companies' seeded roles get them on upgrade;
+  - `doc.document.allocation_plan` (receipt and payment drafts only);
+  - `doc.shown_number`: an opening invoice shows its old number.
+- **Service.** `TreasuryDocumentService` and `TreasuryDocumentsController` implement the routes in 7.8, plus `POST .../:id/reverse` (`rowVersion`, `reasonCodeId`, optional `date` and `note`) and `GET .../:id/print`.
+  - **Body.** The body is as planned. `reference` is stored in `external_reference`, and `amount` in `gross_total`.
+  - **Segment.** An empty segment comes from the first matched document, otherwise the oldest open item when matching oldest first, otherwise the branch's default.
+  - **Draft checks.** Saving a draft checks that each row belongs to this party, is on the other side, and has that much open. The errors go on `allocations.<i>.amount` or `.documentId`, and a matched total above the amount on `allocations`.
+  - **Issue.** Issue posts the two lines, then runs `doc.allocate` (rows typed) or `doc.allocate_oldest_first` (only when something is open) in the same transaction.
+  - **Approvals.** The approvals decision issues an approved payment or receipt when the approver holds `.issue`, as for invoices.
+- **Errors:**
+  - `BL032` is now 422 `REASON_REQUIRED`; it was 409 `DOCUMENT_NOT_EDITABLE`.
+  - A cash payment that would overdraw is the ledger's `BALANCE_WOULD_GO_NEGATIVE`. The receipt page shows it under the amount.
+- **Open items and balances.** `GET /v1/treasury/open-items` needs `configuration.masters.view` plus any of the receipts, payments, sales or purchases view permissions. Customer and vendor list and detail gain `unpaid` and `advances`, within the user's branch scope.
+- **Invoice and note detail.** These gain `paid`, `outstanding` and `allocations` (live matches only). A note shows Used and Left as Credit.
+- **Print.** `templates/lk/receipt.html` serves both RECEIPT and PAYMENT ("PAYMENT VOUCHER"): company, address and TIN, number, date, party, amount in figures and words, mode, reference, matched documents and the advance. It has no tax rows. In Sinhala and Tamil only the title and number label are translated; the other new labels are English until a native speaker checks them.
+- **Screens.**
+  - Sales > Receipts and Purchase > Payments each have a list, New bank and New cash buttons, one form, and a document page with Issue, Submit, Reverse (reason code), Print, the matches with Undo, and "Match the Advance".
+  - The invoice page has a Paid card with Undo on receipt and payment rows.
+  - The Customers and Vendors lists have Unpaid and Advances columns.
+  - `docs/menu-structure.md` is updated.
+- **Checks:**
+  - An API script covers spec 7.10 in full, plus refusals, undo, print and balances: 36 checks, all pass.
+  - The new `e2e/receipts.spec.ts` covers: receipt 600, receipt 500 leaving 100, matching the advance later with no new voucher, undo from the invoice page, reversal, and the customer list totals.
+  - The main e2e suite (16 passed, 1 skipped) and the setup e2e (2) pass.
+  - Upgrading a company installed before 0038 grants the permissions.
+  - `ops.chk_open_items` and `ledger.invariant_violations()` are empty.
 
 ## Phase 9. Customer debit note (build order 10; spec 8)
 

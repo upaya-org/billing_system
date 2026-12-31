@@ -14,6 +14,8 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { EMPTY } from '../../lib/dates';
+import { formatAmount } from '../../lib/money';
+import { useReference } from '../reference/ReferenceProvider';
 
 const KIND = {
   customers: { title: 'Customers', one: 'Customer', manage: P.CustomersManage },
@@ -28,6 +30,7 @@ const KIND = {
 export default function PartiesPage({ kind }: { kind: PartyKind }) {
   const k = KIND[kind];
   useDocumentTitle(k.title);
+  const { scale } = useReference();
   const { can } = useAuth();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
@@ -77,6 +80,8 @@ export default function PartiesPage({ kind }: { kind: PartyKind }) {
               <th scope="col">TIN</th>
               <th scope="col">VAT Status</th>
               <th scope="col">Phone</th>
+              <th scope="col" className="num">Unpaid</th>
+              <th scope="col" className="num">Advances</th>
               <th scope="col">Status</th>
               {canManage && (
                 <th scope="col">
@@ -96,6 +101,8 @@ export default function PartiesPage({ kind }: { kind: PartyKind }) {
                 <td className="id">{p.taxId ?? EMPTY}</td>
                 <td>{p.registrationStatus === 'Registered' ? 'Registered' : 'Not registered'}</td>
                 <td>{p.phone ?? EMPTY}</td>
+                <td className="num">{formatAmount(p.unpaid, scale)}</td>
+                <td className="num">{formatAmount(p.advances, scale)}</td>
                 <td>
                   <StatusBadge status={p.active ? 'Active' : 'Inactive'} />
                 </td>

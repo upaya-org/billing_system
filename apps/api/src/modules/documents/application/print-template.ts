@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import Mustache from 'mustache';
 
 /** Printable kinds: a document type, or a sales invoice variant. */
-export type PrintKind = 'TAX_INVOICE' | 'NON_TAX_INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'JOURNAL' | 'CONTRA';
+export type PrintKind = 'TAX_INVOICE' | 'NON_TAX_INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'JOURNAL' | 'CONTRA' | 'RECEIPT' | 'PAYMENT';
 export type PrintCountry = 'lk';
 export type PrintLanguage = 'en' | 'si' | 'ta';
 
@@ -11,6 +11,7 @@ export type PrintLanguage = 'en' | 'si' | 'ta';
 const FILE: Record<PrintKind, string> = {
   TAX_INVOICE: 'invoice', NON_TAX_INVOICE: 'invoice', CREDIT_NOTE: 'invoice',
   DEBIT_NOTE: 'invoice', JOURNAL: 'journal-voucher', CONTRA: 'journal-voucher',
+  RECEIPT: 'receipt', PAYMENT: 'receipt', // not a tax invoice layout (setup spec 7.9)
 };
 
 // apps/api/templates, from src/ (tsx) or dist/src/ (built).

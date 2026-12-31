@@ -57,6 +57,9 @@ export class ApiClient {
   put<T>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>('PUT', path, options);
   }
+  delete<T>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>('DELETE', path, options);
+  }
 
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const headers = new Headers({ Accept: 'application/json, application/problem+json' });

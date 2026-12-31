@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+  Receipt (customer) and payment voucher (vendor). Not a tax invoice (setup spec 7.9, S9): no tax
+  rows, no supplier/purchaser block. Labels: lk/<lang>.json. Data contract: templates/README.md.
+-->
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <title>{{doc.title}} {{doc.number}}</title>
+  <link rel="stylesheet" href="print.css">
+</head>
+<body>
+  <header class="doc-head">
+    <div>
+      <div class="value">{{company.name}}</div>
+      <div>{{company.address}}</div>
+      {{#company.taxId}}<div>{{t.tin}}: {{company.taxId}}</div>{{/company.taxId}}
+    </div>
+    <div>
+      <h1 class="title">{{doc.title}}</h1>
+    </div>
+  </header>
+
+  <section class="meta">
+    <div><span class="label">{{doc.numberLabel}}</span><span class="value">{{doc.number}}</span></div>
+    <div><span class="label">{{t.date}}</span><span class="value">{{doc.date}}</span></div>
+    <div><span class="label">{{doc.partyLabel}}</span><span class="value">{{party.name}}</span></div>
+    <div><span class="label">{{t.paymentMode}}</span><span class="value">{{doc.paymentMode}}</span></div>
+    {{#doc.reference}}<div><span class="label">{{t.reference}}</span><span class="value">{{doc.reference}}</span></div>{{/doc.reference}}
+    <div><span class="label">{{t.amount}} ({{doc.currency}})</span><span class="value">{{doc.amount}}</span></div>
+  </section>
+  <div class="words"><span class="label">{{t.amountInWords}}</span> {{doc.amountInWords}}</div>
+  {{#doc.narration}}<div class="note"><span class="label">{{t.narration}}</span> {{doc.narration}}</div>{{/doc.narration}}
+
+  {{#matched.length}}
+  <table class="lines">
+    <thead>
+      <tr>
+        <th>{{t.settles}}</th>
+        <th>{{t.date}}</th>
+        <th class="num">{{t.amount}} ({{doc.currency}})</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#matched}}
+      <tr><td>{{number}}</td><td>{{date}}</td><td class="num">{{amount}}</td></tr>
+      {{/matched}}
+    </tbody>
+  </table>
+  {{/matched.length}}
+  {{#doc.advance}}<div class="note"><span class="label">{{t.advance}}</span> {{doc.advance}}</div>{{/doc.advance}}
+
+  <section class="signatures">
+    <div>{{t.preparedBy}}<br>{{doc.preparedBy}}</div>
+    <div>{{t.receivedBy}}</div>
+  </section>
+</body>
+</html>

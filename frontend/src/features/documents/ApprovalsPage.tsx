@@ -9,6 +9,8 @@ const TYPE_LABEL: Record<string, string> = {
   OPENING_BALANCE: 'Opening Balances',
   OPENING_RECEIVABLE: 'Opening Unpaid Invoice',
   OPENING_PAYABLE: 'Opening Unpaid Bill',
+  RECEIPT: 'Receipt',
+  PAYMENT: 'Payment',
   ...Object.fromEntries(Object.values(KINDS).map((k) => [k.type, k.singular])),
 };
 import { Button } from '../../components/Button';

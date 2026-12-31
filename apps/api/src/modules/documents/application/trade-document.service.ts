@@ -253,15 +253,7 @@ export class TradeDocumentService {
   async issue(trx: Tx, ctx: RequestContext, kind: Kind, id: string, rowVersion: number) {
     await applyDataScope(trx, ctx);
     const doc = await this.lock(trx, kind, id, rowVersion);
-    // A draft is visible to its maker, but the open item it creates is not (0016 data_scope): say so
-    // instead of failing on the policy.
-    const scope = await sql<{ ok: boolean }>`
-      SELECT app.setting_bool('app.scope_all')
-          OR ${doc.branch_id}::uuid = ANY (app.setting_uuids('app.scope_branches')::uuid[])
-          OR ${doc.segment_id}::uuid = ANY (app.setting_uuids('app.scope_segments')::uuid[]) AS ok`.execute(trx);
-    if (!scope.rows[0]?.ok) {
-      throw new AppError(403, 'OUT_OF_SCOPE', 'your role does not cover this branch or business segment, so you cannot issue documents for it');
-    }
+    await assertIssueScope(trx, doc);
     const control = doc.cash_bank_ledger_id ?? (await roleAccount(trx, kind.control));
     const controlSide: Side = kind.lineSide === 'C' ? 'D' : 'C';
     const { rows: lines } = await sql<{ id: string; ledger_id: string; net_amount: string; description: string | null }>`
@@ -487,6 +479,7 @@ export class TradeDocumentService {
         FROM iam.approval_request q JOIN iam.approval_rule r ON (r.tenant_id, r.id) = (q.tenant_id, q.rule_id)
        WHERE q.document_id = ${id}::uuid ORDER BY q.requested_at DESC LIMIT 1`.execute(trx);
     const a = approvals[0];
+    const settlement = await settlementOf(trx, id, scale);
     // Issued: the copy taken at issue (0029). Draft, or issued without a copy (purchase invoices): live.
     const { rows: partyRows } = await sql<PartyRow>`
       SELECT * FROM doc.document_party WHERE document_id = ${id}::uuid
@@ -540,6 +533,10 @@ export class TradeDocumentService {
       problems: variant.problem ? [{ code: 'MIXED_TAX_LINES', message: variant.problem }] : [],
       warnings: untaxed.map((u) => ({ code: 'UNTAXED_LINE', lineNo: u.n, message: `line ${u.n} has no VAT code: pick the VAT rate, or mark it exempt` })),
       approval: a ? { requestId: a.id, status: a.status, level: a.current_level, levels: a.levels, requestedAt: a.requested_at, decidedAt: a.decided_at } : null,
+      // Issued: what is paid (invoices) or used (notes), what is left, and the matches.
+      paid: settlement?.settled ?? null,
+      outstanding: settlement?.open ?? null,
+      allocations: settlement?.allocations ?? [],
     };
   }
 }
@@ -590,7 +587,52 @@ async function taxCodes(trx: Tx, ids: string[], date: string): Promise<TaxCode[]
   return rows;
 }
 
-async function roleAccount(trx: Tx, role: string): Promise<string> {
+/**
+ * A draft is visible to its maker, but the open item it creates is not (0016 data_scope): say so
+ * instead of failing on the policy.
+ */
+export async function assertIssueScope(trx: Tx, doc: { branch_id: string; segment_id: string }) {
+  const scope = await sql<{ ok: boolean }>`
+    SELECT app.setting_bool('app.scope_all')
+        OR ${doc.branch_id}::uuid = ANY (app.setting_uuids('app.scope_branches')::uuid[])
+        OR ${doc.segment_id}::uuid = ANY (app.setting_uuids('app.scope_segments')::uuid[]) AS ok`.execute(trx);
+  if (!scope.rows[0]?.ok) {
+    throw new AppError(403, 'OUT_OF_SCOPE', 'your role does not cover this branch or business segment, so you cannot issue documents for it');
+  }
+}
+
+/**
+ * A document's open item and its live matches (setup spec 7.9): paid and outstanding for an
+ * invoice, matched and left as advance for a receipt. Undone matches and their reversing rows
+ * are left out. Null before issue.
+ */
+export async function settlementOf(trx: Tx, id: string, scale: number) {
+  const { rows: items } = await sql<{ original: string; open: string }>`
+    SELECT sum(original_amount) AS original, sum(open_amount) AS open FROM treasury.open_item WHERE document_id = ${id}::uuid HAVING count(*) > 0`.execute(trx);
+  const item = items[0];
+  if (!item) return null;
+  const { rows } = await sql<{ id: string; other_id: string; other_type: string; other_number: string | null; other_date: string; amount: string; allocated_on: string; method: string }>`
+    SELECT a.id, o.id AS other_id, o.doc_type AS other_type, doc.shown_number(o.doc_type, o.number, o.external_reference) AS other_number,
+           coalesce(o.legacy_date, o.document_date)::text AS other_date, a.amount, a.allocated_on::text, a.method
+      FROM treasury.allocation a
+      JOIN doc.document o ON o.tenant_id = a.tenant_id
+                         AND o.id = CASE WHEN a.settling_document_id = ${id}::uuid THEN a.target_document_id ELSE a.settling_document_id END
+     WHERE ${id}::uuid IN (a.settling_document_id, a.target_document_id)
+       AND a.reverses_allocation_id IS NULL
+       AND NOT EXISTS (SELECT 1 FROM treasury.allocation r WHERE r.tenant_id = a.tenant_id AND r.reverses_allocation_id = a.id)
+     ORDER BY a.allocated_on, a.id`.execute(trx);
+  return {
+    total: format(item.original, scale),
+    settled: format(money(item.original).minus(item.open).toFixed(), scale),
+    open: format(item.open, scale),
+    allocations: rows.map((r) => ({
+      id: r.id, document: { id: r.other_id, type: r.other_type, number: r.other_number, date: r.other_date },
+      amount: format(r.amount, scale), allocatedOn: r.allocated_on, method: r.method,
+    })),
+  };
+}
+
+export async function roleAccount(trx: Tx, role: string): Promise<string> {
   const { rows } = await sql<{ account_id: string }>`SELECT account_id FROM ledger.account_role WHERE role = ${role}`.execute(trx);
   if (!rows[0]) throw new AppError(422, 'ROLE_NOT_MAPPED', `no ledger is mapped to ${role}; map it under Setup > Account roles`);
   return rows[0].account_id;

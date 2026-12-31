@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { audit } from '../../../platform/audit/audit';
+import { applyDataScope } from '../../../platform/auth/data-scope';
 import { assertPermission } from '../../../platform/auth/permissions';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
 import { AppError, notFound } from '../../../platform/http/errors';
 import { Amount, Name, RowVersion } from '../../../platform/http/validation';
+import { format } from '../../../platform/money/money';
 import { LedgerReferenceService } from '../../ledger';
 import { ConfigurationPermission as P } from '../domain/configuration-permissions';
 
@@ -77,12 +79,16 @@ export class PartyService {
         (${search}::text IS NULL OR p.search_text LIKE ${search} OR s.code ILIKE ${search})
         AND (${q.active ?? null}::boolean IS NULL OR p.active = ${q.active === undefined ? null : q.active === 'true'}::boolean)
         ORDER BY p.legal_name, s.code LIMIT 1000`);
-      return { items: rows.map(toJson) };
+      const owed = await balances(trx, ctx, kind, rows.map((r) => r.id));
+      return { items: rows.map((r) => ({ ...toJson(r), ...owed(r.id) })) };
     });
   }
 
   get(ctx: RequestContext, kind: PartyKind, id: string) {
-    return this.database.tx(ctx, async (trx) => toJson(await this.load(trx, kind, id, false)));
+    return this.database.tx(ctx, async (trx) => {
+      const r = await this.load(trx, kind, id, false);
+      return { ...toJson(r), ...(await balances(trx, ctx, kind, [r.id]))(r.id) };
+    });
   }
 
   async create(trx: Tx, ctx: RequestContext, kind: PartyKind, input: PartyInput) {
@@ -193,6 +199,27 @@ function checkContact(
       && (!current || input.address !== current.address || input.registrationStatus !== current.registrationStatus)) {
     throw fail('address', `Enter the address of a VAT-registered ${label}`);
   }
+}
+
+/**
+ * Unpaid total (open invoices and opening invoices) and unused advances (open receipts, payments and
+ * notes) per customer or vendor (setup spec 7.9), within the user's branch scope.
+ */
+async function balances(trx: Tx, ctx: RequestContext, kind: PartyKind, ids: string[]) {
+  await applyDataScope(trx, ctx);
+  const own = kind === 'customers' ? 'D' : 'C';
+  const { rows } = await sql<{ sub_ledger_id: string; unpaid: string | null; advances: string | null; scale: number }>`
+    SELECT o.sub_ledger_id, sum(o.open_amount) FILTER (WHERE o.side = ${own}) AS unpaid,
+           sum(o.open_amount) FILTER (WHERE o.side <> ${own}) AS advances,
+           (SELECT money_scale FROM ledger.book) AS scale
+      FROM treasury.open_item o
+     WHERE o.sub_ledger_id = ANY (${ids}::uuid[]) AND o.open_amount > 0
+     GROUP BY o.sub_ledger_id`.execute(trx);
+  const scale = rows[0]?.scale ?? 2;
+  return (id: string) => {
+    const b = rows.find((x) => x.sub_ledger_id === id);
+    return { unpaid: format(b?.unpaid ?? '0', scale), advances: format(b?.advances ?? '0', scale) };
+  };
 }
 
 function toJson(r: Row) {

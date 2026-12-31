@@ -101,3 +101,41 @@ export const ListTrade = z.strictObject({
 
 /** ?lang= on a print: the printed labels' language (templates/lk/<lang>.json). */
 export const PrintQuery = z.object({ lang: z.enum(['en', 'si', 'ta']).default('en') });
+
+// Receipts and payments (setup spec 7.3, 7.4) ---------------------------------------------
+const Positive = Amount.refine((a) => Number(a) > 0, 'amount must be more than zero');
+const Allocation = z.strictObject({ documentId: Uuid, amount: Positive });
+const treasuryHeader = {
+  subtype: z.enum(['Bank', 'Cash']),
+  documentDate: IsoDate,
+  partyId: Uuid,
+  cashBankLedgerId: Uuid, // Bank: a bank ledger; Cash: a cash ledger
+  amount: Positive,
+  paymentModeId: Uuid,
+  reference: z.string().trim().min(1).max(100).nullable().default(null), // transfer, cheque or card reference; Bank only, required
+  branchId: Uuid,
+  segmentId: Uuid.nullable().default(null), // empty: the first matched document's segment, else the branch's default
+  narration: Note.nullable().default(null),
+  allocations: z.array(Allocation).max(500).default([]),
+  matchOldestFirst: z.boolean().default(false),
+};
+export const CreateTreasuryDraft = z.strictObject(treasuryHeader);
+export const UpdateTreasuryDraft = z.strictObject({ ...treasuryHeader, rowVersion: RowVersion });
+export const ListTreasury = z.strictObject({
+  status: z.enum(['Draft', 'Submitted', 'Rejected', 'Discarded', 'Issued', 'Reversed']).optional(),
+  partyId: Uuid.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+  ...PageQuery,
+});
+export const Allocate = z.union([
+  z.strictObject({ allocations: z.array(Allocation).min(1).max(500) }),
+  z.strictObject({ matchOldestFirst: z.literal(true) }),
+]);
+export const Unallocate = z.strictObject({ reason: Note });
+export const ReverseDocument = z.strictObject({
+  rowVersion: RowVersion,
+  reasonCodeId: Uuid,
+  date: IsoDate.nullable().default(null), // empty: today
+  note: Note.nullable().default(null),
+});
+export const OpenItemsQuery = z.strictObject({ partyId: Uuid, side: z.enum(['D', 'C']).optional() });

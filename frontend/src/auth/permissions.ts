@@ -47,6 +47,12 @@ export const P = {
   PurchasesView: 'documents.purchases.view',
   PurchasesDraft: 'documents.purchases.draft',
   PurchasesIssue: 'documents.purchases.issue',
+  ReceiptsView: 'documents.receipts.view',
+  ReceiptsDraft: 'documents.receipts.draft',
+  ReceiptsIssue: 'documents.receipts.issue',
+  PaymentsView: 'documents.payments.view',
+  PaymentsDraft: 'documents.payments.draft',
+  PaymentsIssue: 'documents.payments.issue',
 } as const;
 
 export type Permission = (typeof P)[keyof typeof P];

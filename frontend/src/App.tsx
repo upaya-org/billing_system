@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, BrowserRouter, Route, Routes } from 'react-router-dom';
 import { KINDS } from './features/trade/kinds';
+import { TREASURY } from './features/treasury/kinds';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { IdleTimeout } from './auth/IdleTimeout';
 import { LoginPage } from './auth/LoginPage';
@@ -64,6 +65,9 @@ const TradeListPage = lazy(() => import('./features/trade/TradeListPage'));
 const TradeFormPage = lazy(() => import('./features/trade/TradeFormPage'));
 const TradeDocumentPage = lazy(() => import('./features/trade/TradeDocumentPage'));
 const PartiesPage = lazy(() => import('./features/parties/PartiesPage'));
+const TreasuryListPage = lazy(() => import('./features/treasury/TreasuryListPage'));
+const TreasuryFormPage = lazy(() => import('./features/treasury/TreasuryFormPage'));
+const TreasuryDocumentPage = lazy(() => import('./features/treasury/TreasuryDocumentPage'));
 
 const guard = (permission: Permission, page: ReactNode) => <RequirePermission permission={permission}>{page}</RequirePermission>;
 
@@ -84,6 +88,12 @@ function AppRoutes() {
           <Route key={`${k.kind}-new`} path={`${k.kind}/new`} element={guard(k.draft, <TradeFormPage kind={k.kind} />)} />,
           <Route key={`${k.kind}-doc`} path={`${k.kind}/:docId`} element={guard(k.view, <TradeDocumentPage kind={k.kind} />)} />,
           <Route key={`${k.kind}-edit`} path={`${k.kind}/:docId/edit`} element={guard(k.draft, <TradeFormPage kind={k.kind} />)} />,
+        ])}
+        {Object.values(TREASURY).map((k) => [
+          <Route key={k.kind} path={k.kind} element={guard(k.view, <TreasuryListPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-new`} path={`${k.kind}/new`} element={guard(k.draft, <TreasuryFormPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-doc`} path={`${k.kind}/:docId`} element={guard(k.view, <TreasuryDocumentPage kind={k.kind} />)} />,
+          <Route key={`${k.kind}-edit`} path={`${k.kind}/:docId/edit`} element={guard(k.draft, <TreasuryFormPage kind={k.kind} />)} />,
         ])}
         <Route path="customers" element={guard(P.ConfigView, <PartiesPage key="customers" kind="customers" />)} />
         <Route path="vendors" element={guard(P.ConfigView, <PartiesPage key="vendors" kind="vendors" />)} />
