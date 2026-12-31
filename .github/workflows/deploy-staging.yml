@@ -162,6 +162,13 @@ jobs:
           npm run test
           npm run build
 
+      # What GitHub tells AWS about this run. The role's trust policy "sub" must match the printed sub exactly.
+      # Prints claims only, never the token.
+      - name: Show OIDC claims
+        run: |
+          curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | python3 -c 'import sys,json,base64; p=json.load(sys.stdin)["value"].split(".")[1]; c=json.loads(base64.urlsafe_b64decode(p+"="*(-len(p)%4))); print(json.dumps({k:c.get(k) for k in ("sub","aud","repository","environment","ref")}, indent=1))'
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.STAGING_AWS_ROLE_ARN }}
