@@ -126,7 +126,7 @@ export default function LedgersPage() {
                 </td>
                 {canManage && (
                   <td className="row-actions">
-                    <Button size="sm" onClick={() => setEditing({ kind: 'account', account: a })}>
+                    <Button size="sm" data-setup={`accounts.edit-${a.code}`} onClick={() => setEditing({ kind: 'account', account: a })}>
                       Edit
                     </Button>
                   </td>

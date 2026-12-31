@@ -9,6 +9,8 @@ export interface NavItem {
   permission: Permission;
 }
 export interface NavSection {
+  /** Greyed out with "Finish setup first" until setup is complete (spec 4.1). */
+  lockedDuringSetup?: boolean;
   title?: string;
   items: NavItem[];
 }
@@ -38,6 +40,7 @@ export const NAV: NavGroup[] = [
     sections: [
       {
         title: 'Documents',
+        lockedDuringSetup: true,
         items: [
           { to: '/sales-invoices', label: 'Sales Invoices', permission: P.SalesView },
           { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
@@ -51,6 +54,7 @@ export const NAV: NavGroup[] = [
     sections: [
       {
         title: 'Documents',
+        lockedDuringSetup: true,
         items: [
           { to: '/purchase-invoices', label: 'Purchase Invoices', permission: P.PurchasesView },
           { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
@@ -64,6 +68,7 @@ export const NAV: NavGroup[] = [
     sections: [
       {
         title: 'Journals',
+        lockedDuringSetup: true,
         items: [
           { to: '/journals/drafts', label: 'Journal Drafts', permission: P.DocJournalsView },
           { to: '/journals', label: 'Posted Vouchers', permission: P.VouchersView },
@@ -78,6 +83,7 @@ export const NAV: NavGroup[] = [
     sections: [
       {
         title: 'Financial Statements',
+        lockedDuringSetup: true,
         items: [
           { to: '/reports/profit-and-loss', label: 'Profit & Loss', permission: P.ReportsView },
           { to: '/reports/balance-sheet', label: 'Balance Sheet', permission: P.ReportsView },
@@ -87,6 +93,7 @@ export const NAV: NavGroup[] = [
       },
       {
         title: 'Books',
+        lockedDuringSetup: true,
         items: [
           { to: '/reports/day-book', label: 'Day Book Details', permission: P.ReportsView },
           { to: '/reports/cash-book', label: 'Cash Book', permission: P.ReportsView },
@@ -94,7 +101,7 @@ export const NAV: NavGroup[] = [
           { to: '/reports/sub-ledger', label: 'Ledger Wise Sub Ledger', permission: P.ReportsView },
         ],
       },
-      { title: 'Controls', items: [{ to: '/reports/integrity', label: 'Integrity Check', permission: P.IntegrityView }] },
+      { title: 'Controls', lockedDuringSetup: true, items: [{ to: '/reports/integrity', label: 'Integrity Check', permission: P.IntegrityView }] },
     ],
   },
   {
@@ -134,6 +141,9 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** The id stem of a top-bar category's button and panel: "nav-sales" for Sales. */
+export const navSlug = (group: string) => `nav-${group.toLowerCase().replace(/\s+/g, '-')}`;
 
 /** Paths whose link must match exactly, so a parent path does not light up on its children. */
 export const EXACT = new Set(['/', '/journals', '/setup']);

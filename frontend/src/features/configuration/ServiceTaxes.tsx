@@ -75,7 +75,7 @@ export function ServiceTaxes({ row, values, bind }: FormExtensionProps) {
   }
 
   return (
-    <fieldset className="field span-2" data-setup="service-taxes">
+    <fieldset className="field span-2" data-setup="services.taxes">
       <legend>Taxes</legend>
       {list.length === 0 && !codes.loading && <p className="muted small">No tax codes yet: set up taxes first.</p>}
       {list.map((c) => (

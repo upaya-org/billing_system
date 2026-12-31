@@ -50,7 +50,7 @@ export default function PartiesPage({ kind }: { kind: PartyKind }) {
         title={k.title}
         actions={
           canManage && (
-            <Button variant="primary" onClick={() => setEditing('new')}>
+            <Button variant="primary" data-setup={`${kind}.new`} onClick={() => setEditing('new')}>
               Create {k.one}
             </Button>
           )
@@ -189,10 +189,10 @@ function PartyForm({ kind, party, onDone }: { kind: PartyKind; party: Party | nu
   return (
     <form className="form" onSubmit={submit}>
       <div className="form-grid">
-        <Field label="Code" hint="The sub-ledger code; it cannot change later" error={fe.code}>
+        <Field label="Code" hint="The sub-ledger code; it cannot change later" error={fe.code} setup={`${kind}.code`}>
           <input value={code} maxLength={30} pattern="\S+" required disabled={Boolean(party)} onChange={(e) => setCode(e.target.value)} />
         </Field>
-        <Field label="Legal Name" hint="As on the VAT registration certificate" error={fe.legalName}>
+        <Field label="Legal Name" hint="As on the VAT registration certificate" error={fe.legalName} setup={`${kind}.legalName`}>
           <input value={legalName} maxLength={200} required onChange={(e) => setLegalName(e.target.value)} />
         </Field>
         <Field label="Trade Name" error={fe.tradeName}>
@@ -204,11 +204,11 @@ function PartyForm({ kind, party, onDone }: { kind: PartyKind; party: Party | nu
             <option value="Registered">VAT registered</option>
           </select>
         </Field>
-        <Field label="TIN" hint="Tax identification number, 9 digits" error={fe.taxId}>
+        <Field label="TIN" hint="Tax identification number, 9 digits" error={fe.taxId} setup={`${kind}.taxId`}>
           <input value={taxId} maxLength={30} inputMode="numeric" required={tinRequired} onChange={(e) => setTaxId(e.target.value)} />
         </Field>
-        <Field label="Phone" error={fe.phone}>
-          <input type="tel" value={phone} maxLength={50} required={!party || Boolean(party.phone)} placeholder="0771234567" onChange={(e) => setPhone(e.target.value)} />
+        <Field label="Phone" error={fe.phone} setup={`${kind}.phone`}>
+          <input type="tel" value={phone} maxLength={50} required={!party || Boolean(party.phone)} onChange={(e) => setPhone(e.target.value)} />
         </Field>
         <Field label="Email" error={fe.email}>
           <input type="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
@@ -216,14 +216,14 @@ function PartyForm({ kind, party, onDone }: { kind: PartyKind; party: Party | nu
         <Field label={kind === 'customers' ? 'Credit Days' : 'Payment Days'} error={fe[kind === 'customers' ? 'creditDays' : 'paymentDays']}>
           <input type="number" min={0} max={3650} value={termDays} onChange={(e) => setTermDays(e.target.value)} />
         </Field>
-        <Field label="Address" className="span-2" hint={status === 'Registered' ? 'Required for a VAT-registered party.' : undefined} error={fe.address}>
+        <Field label="Address" className="span-2" hint={status === 'Registered' ? 'Required for a VAT-registered party.' : undefined} error={fe.address} setup={`${kind}.address`}>
           <textarea value={address} maxLength={2000} rows={2} required={status === 'Registered'} onChange={(e) => setAddress(e.target.value)} />
         </Field>
       </div>
       {party && <Checkbox label="Active" checked={active} onChange={setActive} />}
       <ErrorAlert error={save.error} />
       <ModalActions>
-        <Button type="submit" variant="primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" data-setup={`${kind}.save`} disabled={save.pending}>
           {save.pending ? 'Saving…' : party ? 'Save' : 'Create'}
         </Button>
       </ModalActions>

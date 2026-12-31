@@ -18,7 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } }, testIgnore: /signin\.spec\.ts/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } }, testIgnore: /(signin|setup)\.spec\.ts/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /screens\.spec\.ts/ },
     // Password sign-in and email 2FA through the real session cookie (production build on 5174).
     { name: 'signin', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5174' }, testMatch: /signin\.spec\.ts/ },

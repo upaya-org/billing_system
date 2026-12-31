@@ -9,17 +9,25 @@ import { P, type Permission } from './auth/permissions';
 import { RequirePermission } from './auth/RequirePermission';
 import { loadBffSession } from './auth/session';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AuthShell } from './components/Brand';
+import { AuthShell, Logo, PRODUCT_NAME } from './components/Brand';
 import { Button } from './components/Button';
 import { Alert, ErrorAlert, Loading } from './components/Feedback';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { env } from './config/env';
 import { ReferenceProvider, useReference } from './features/reference/ReferenceProvider';
+import type { ApiError } from './api/errors';
+import { useSetup } from './features/setup/context';
+import { FinalModal, Guide } from './features/setup/Guide';
+import { SetupProvider, type SetupLoad } from './features/setup/SetupProvider';
+import { SetupWaiting } from './features/setup/SetupWaiting';
 
 // Each screen is its own chunk, loaded on first visit.
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'));
 const SetupBooksPage = lazy(() => import('./features/setup/SetupBooksPage'));
+const SegmentsStep = lazy(() => import('./features/setup/GuidePages').then((m) => ({ default: m.SegmentsStep })));
+const TaxesStep = lazy(() => import('./features/setup/GuidePages').then((m) => ({ default: m.TaxesStep })));
+const BillingListsStep = lazy(() => import('./features/setup/GuidePages').then((m) => ({ default: m.BillingListsStep })));
 const LedgersPage = lazy(() => import('./features/ledgers/LedgersPage'));
 const LedgerDetailPage = lazy(() => import('./features/ledgers/LedgerDetailPage'));
 const LedgerRolesPage = lazy(() => import('./features/ledgers/LedgerRolesPage'));
@@ -100,6 +108,9 @@ function AppRoutes() {
         <Route path="setup" element={guard(P.ConfigView, <ConfigurationsPage />)} />
         <Route path="setup/company" element={guard(P.ConfigView, <CompanyPage />)} />
         <Route path="setup/:resource" element={guard(P.ConfigView, <MasterPage />)} />
+        <Route path="guide/segments" element={guard(P.SetupManage, <SegmentsStep />)} />
+        <Route path="guide/taxes" element={guard(P.SetupManage, <TaxesStep />)} />
+        <Route path="guide/billing-lists" element={guard(P.SetupManage, <BillingListsStep />)} />
         <Route path="admin/approval-rules" element={guard(P.ConfigView, <ApprovalRulesPage />)} />
         <Route path="admin/users" element={guard(P.UsersManage, <UsersPage />)} />
         <Route path="admin/roles" element={guard(P.UsersManage, <UserRolesPage />)} />
@@ -113,20 +124,48 @@ function AppRoutes() {
   );
 }
 
-/** Waits for the books and masters; sends a fresh tenant to "open the books". */
-function BooksGate() {
+/**
+ * Waits for the books and the setup status (tech plan phase 6). Until setup is complete, people who
+ * can do it get the guide over the app (before the books exist, over the company and books pages
+ * alone); everyone else sees "Setup is in progress", and approvers the opening balances to approve.
+ */
+function SetupGate({ load, error: setupError, justCompleted }: { load: SetupLoad; error: ApiError | undefined; justCompleted: boolean }) {
   const { status, error, refresh } = useReference();
-  const { can } = useAuth();
+  const setup = useSetup();
+  const { can, signOut } = useAuth();
 
+  if (load === 'loading') return <Loading label="Loading the books…" />;
+  // Before the books matter: until setup is done, people who can't do it see only who to contact.
+  const s = setup.status;
+  if (s && !s.complete && !s.canSetup) return <SetupWaiting status={s} />;
   if (status === 'loading') return <Loading label="Loading the books…" />;
-  if (status === 'error') {
+  if (status === 'error' || load === 'error') {
     return (
       <AuthShell title="The books could not be loaded">
-        <ErrorAlert error={error} onRetry={refresh} />
+        <ErrorAlert error={error ?? setupError} onRetry={status === 'error' ? refresh : setup.refresh} />
       </AuthShell>
     );
   }
   if (status === 'needs-setup') {
+    if (s?.canSetup) {
+      return (
+        <div className="setup-shell">
+          <header className="appbar">
+            <div className="brand">
+              <Logo variant="white" height={24} />
+              <span className="product-name">{PRODUCT_NAME}</span>
+            </div>
+            <Button size="sm" className="setup-shell-signout" onClick={() => signOut()}>
+              Sign out
+            </Button>
+          </header>
+          <main id="main" className="content">
+            <Suspense fallback={<Loading />}>{s.current === 1 ? <CompanyPage /> : <SetupBooksPage />}</Suspense>
+          </main>
+          <Guide shell />
+        </div>
+      );
+    }
     return can(P.BooksSetup) ? (
       <Suspense fallback={<Loading />}>
         <SetupBooksPage />
@@ -139,7 +178,13 @@ function BooksGate() {
       </AuthShell>
     );
   }
-  return <AppRoutes />;
+  return (
+    <>
+      <AppRoutes />
+      <Guide />
+      <FinalModal show={justCompleted} />
+    </>
+  );
 }
 
 // Any API call slides the server's idle timeout; a 401 here ends the session through the client.
@@ -170,7 +215,7 @@ function AuthGate() {
             keepAlive={env.authMode === 'bff' ? keepBffSessionAlive : undefined}
             onTimeout={() => signOut('You were signed out after a period of inactivity.')}
           />
-          <BooksGate />
+          <SetupProvider>{(load, error, justCompleted) => <SetupGate load={load} error={error} justCompleted={justCompleted} />}</SetupProvider>
         </ReferenceProvider>
       );
   }

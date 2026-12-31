@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:setup": "playwright test -c playwright.setup.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "^5.3.1",

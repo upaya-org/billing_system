@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ledgerApi } from '../../api/ledger';
+import { setupApi } from '../../api/setup';
 import { ACCOUNT_ROLES, type Account, type AccountRoleCode } from '../../api/types';
 import { useAuth } from '../../auth/AuthProvider';
 import { P } from '../../auth/permissions';
@@ -13,6 +14,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMutation } from '../../hooks/useMutation';
 import { ledgerRoleLabel } from '../../lib/ledgerRoles';
 import { useLabels, useReference } from '../reference/ReferenceProvider';
+import { useSetup } from '../setup/context';
 
 const label = (role: AccountRoleCode) => ledgerRoleLabel(role);
 
@@ -36,6 +38,14 @@ export default function LedgerRolesPage() {
   const [choice, setChoice] = useState('');
   const save = useMutation(useCallback((input: { role: AccountRoleCode; accountId: string }) => ledgerApi.putAccountRole(input.role, input.accountId), []));
 
+  // Setup step 6: the starter chart filled every role; the user confirms the list once.
+  const { status } = useSetup();
+  const confirmable = !!status?.canSetup && !status.complete && status.steps[5]?.missing.some((m) => m.startsWith('Confirm the ledger roles'));
+  const confirm = useMutation(useCallback((_: void, key: string) => setupApi.answers({ rolesConfirmed: true }, key), []));
+  const looksRight = async () => {
+    if (await confirm.run()) notify('Ledger roles confirmed.');
+  };
+
   const mapped = new Map((roles.data ?? []).map((r) => [r.role, r.accountId]));
   const typeIdFor = (role: AccountRoleCode) => {
     const code = ROLE_SUB_LEDGER[role];
@@ -54,7 +64,19 @@ export default function LedgerRolesPage() {
 
   return (
     <>
-      <PageHeader title="Ledger Roles">Sales, purchases and treasury post to the ledger mapped to each role.</PageHeader>
+      <PageHeader
+        title="Ledger Roles"
+        actions={
+          confirmable && (
+            <Button variant="primary" data-setup="roles.confirm" disabled={confirm.pending || !roles.data} onClick={() => void looksRight()}>
+              {confirm.pending ? 'Saving…' : 'Looks right'}
+            </Button>
+          )
+        }
+      >
+        Sales, purchases and treasury post to the ledger mapped to each role.
+      </PageHeader>
+      <ErrorAlert error={confirm.error} />
       {roles.loading && <Loading />}
       <ErrorAlert error={roles.error} onRetry={roles.reload} />
       <ErrorAlert error={save.error} />

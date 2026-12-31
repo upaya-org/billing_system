@@ -24,6 +24,9 @@ const TIMEOUT_MS = 30_000;
  *  - bff mode: the HttpOnly session cookie, plus a CSRF token header on writes (security 2.3).
  *  - dev-token mode: a bearer token held by the AuthProvider. Development only.
  */
+/** Fired on window after any successful change through /v1. */
+export const API_CHANGED = 'api:changed';
+
 export class ApiClient {
   private bearerToken: string | null = null;
   private csrfToken: string | null = null;
@@ -107,6 +110,8 @@ export class ApiClient {
     }
     // A 200 that is not JSON is the web page served for an API path (proxy or CDN routing).
     if (!json) throw new ApiError({ status: response.status, code: 'BAD_RESPONSE', message: `${path} did not return JSON; check that the API is routed` });
+    // Saved data may finish a setup step: the setup guide listens and re-reads its status.
+    if (method !== 'GET' && path.startsWith('/v1/')) window.dispatchEvent(new Event(API_CHANGED));
     return (text ? payload : undefined) as T; // empty 200: like 204
   }
 }

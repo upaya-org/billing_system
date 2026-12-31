@@ -14,6 +14,7 @@ import { formatDate, todayIso } from '../../lib/dates';
 import { formatAmount, formatBalance } from '../../lib/money';
 import { ledgerRoleLabel } from '../../lib/ledgerRoles';
 import { useReference } from '../reference/ReferenceProvider';
+import { useSetup } from '../setup/context';
 import { count } from '../../lib/text';
 
 /** Home (FR-DB-1): cash, bank, receivables, payables, year-to-date result and tax due, from GET /v1/ledger/dashboard. */
@@ -21,6 +22,9 @@ export default function DashboardPage() {
   useDocumentTitle('Dashboard');
   const { book } = useReference();
   const { can } = useAuth();
+  const { status: setup } = useSetup();
+  // Spec 3.3: while the opening balances are left for later, the dashboard keeps reminding.
+  const balancesLater = setup?.steps.find((s) => s.key === 'opening-balances')?.state === 'Later';
   const today = todayIso();
   const [branchId, setBranchId] = useState('');
 
@@ -51,6 +55,12 @@ export default function DashboardPage() {
         {d && ` · as of ${formatDate(d.asOf)}`}
         {d?.fiscalYear && ` · fiscal year ${d.fiscalYear.code}`}
       </PageHeader>
+      {balancesLater && (
+        <Alert tone="warning" title="Opening balances are not entered yet">
+          Reports and customer balances start from zero until they are.{' '}
+          {can(P.OpeningBalancesPost) && <Link to="/periods/opening-balances">Enter opening balances</Link>}
+        </Alert>
+      )}
 
       {canReports && (
         <div className="toolbar">

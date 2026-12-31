@@ -2,24 +2,22 @@ import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNo
 import { Link, NavLink, Outlet, matchPath, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { useReference } from '../features/reference/ReferenceProvider';
+import { useSetup } from '../features/setup/context';
 import { Logo, PRODUCT_NAME } from './Brand';
 import { Button } from './Button';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Loading } from './Feedback';
-import { EXACT, trailOf, visibleNav, type NavGroup, type NavItem, type Trail } from './nav';
+import { EXACT, navSlug as slug, trailOf, visibleNav, type NavGroup, type NavItem, type Trail } from './nav';
 
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '')).toUpperCase();
 }
 
-function slug(group: string) {
-  return `nav-${group.toLowerCase().replace(/\s+/g, '-')}`;
-}
-
 export function Layout() {
   const { user, can, signOut } = useAuth();
   const { book } = useReference();
+  const { locked } = useSetup();
   const location = useLocation();
   // `open` is the category (or 'user') whose menu shows; `navOpen` is the whole menu below 1200px.
   const [open, setOpen] = useState<string | null>(null);
@@ -125,7 +123,16 @@ export function Layout() {
                         {s.title && <span className="topnav-section-title">{s.title}</span>}
                         <ul>
                           {s.items.map((i) => (
-                            <li key={i.to}>{link(i)}</li>
+                            <li key={i.to}>
+                              {locked && s.lockedDuringSetup ? (
+                                <span className="nav-locked" aria-disabled="true">
+                                  {i.label}
+                                  <span className="nav-locked-note">Finish setup first</span>
+                                </span>
+                              ) : (
+                                link(i)
+                              )}
+                            </li>
                           ))}
                         </ul>
                       </div>

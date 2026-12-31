@@ -114,7 +114,7 @@ export function LedgerForm({ account, onDone }: { account: Account | null; onDon
         <Field label="Ledger Code" error={fe.code} hint={locked ? 'Fixed after the first posting.' : '1 to 20 characters, no spaces'}>
           <input value={form.code} maxLength={20} pattern="\S+" required disabled={locked} onChange={(e) => set('code', e.target.value)} />
         </Field>
-        <Field label="Name" error={fe.name} hint={locked ? 'Fixed after the first posting: reports already show it.' : undefined}>
+        <Field label="Name" setup="accounts.name" error={fe.name} hint={locked ? 'Fixed after the first posting: reports already show it.' : undefined}>
           <input value={form.name} maxLength={200} required disabled={locked} placeholder={kind === 'Bank' ? 'Such as Commercial Bank 1234' : undefined} onChange={(e) => set('name', e.target.value)} />
         </Field>
         <Field label="Account Group" error={fe.groupId} hint={locked ? 'Posted ledgers can move only within the same account type.' : undefined}>
@@ -152,7 +152,7 @@ export function LedgerForm({ account, onDone }: { account: Account | null; onDon
       {cashAndBank && <Alert tone="error">A ledger is cash or bank, not both.</Alert>}
       <ErrorAlert error={save.error} />
       <ModalActions>
-        <Button type="submit" variant="primary" disabled={save.pending || cashAndBank}>
+        <Button type="submit" variant="primary" data-setup="accounts.save" disabled={save.pending || cashAndBank}>
           {save.pending ? 'Saving…' : account ? 'Save' : 'Create'}
         </Button>
       </ModalActions>

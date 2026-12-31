@@ -34,6 +34,8 @@ const FIELDS: MasterField[] = [
   { key: 'ledgerSubLedgers', label: 'Sub ledgers on ledgers', kind: 'bool' },
 ];
 
+const PLACEHOLDERS = new Set(['New company', 'New company address', '000000000']);
+
 /** Setup > Company: the one company profile (GET/PUT /v1/configuration/company). */
 export default function CompanyPage() {
   useDocumentTitle('Company');
@@ -58,7 +60,13 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
   const refs = useRefOptions([]);
   const readOnly = !can(P.CompanyManage);
   const [values, setValues] = useState<FormValues>(() =>
-    Object.fromEntries(FIELDS.map((f) => [f.key, toFormValue(f, company?.[f.key] ?? (f.kind === 'bool' ? false : undefined))])),
+    Object.fromEntries(
+      FIELDS.map((f) => {
+        const v = company?.[f.key];
+        // The install's placeholders (install.ts) show as empty boxes, so the examples show instead.
+        return [f.key, toFormValue(f, PLACEHOLDERS.has(String(v)) ? undefined : (v ?? (f.kind === 'bool' ? false : undefined)))];
+      }),
+    ),
   );
   const save = useMutation(useCallback((body: Company) => configurationApi.putCompany(body), []));
 
@@ -107,6 +115,7 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
                   value={values[f.key]!}
                   refs={refs}
                   error={fe[f.key]}
+                  setup={`company.${f.key}`}
                   onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
                 />
               ))}
@@ -114,7 +123,7 @@ function CompanyForm({ company, onSaved }: { company: Company | null; onSaved: (
           </Card>
           <ErrorAlert error={save.error} />
           <div className="actions sticky-actions">
-            <Button type="submit" variant="primary" disabled={save.pending}>
+            <Button type="submit" variant="primary" data-setup="company.save" disabled={save.pending}>
               {save.pending ? 'Saving…' : company ? 'Save' : 'Create company profile'}
             </Button>
           </div>

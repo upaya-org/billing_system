@@ -166,6 +166,7 @@ code { font-family: var(--font-code); font-size: var(--fs-label); }
 .field { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .field-label { font-weight: 500; font-size: var(--fs-label); line-height: var(--lh-label); }
 .field:has(:required) > .field-label::after { content: ' *'; color: var(--bad-ink); } /* required fields get "*" */
+.field-example { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); opacity: .8; }
 .field-hint { color: var(--muted); font-size: var(--fs-small); line-height: var(--lh-small); }
 .field-error { color: var(--bad-ink); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: 500; }
 .field-invalid input, .field-invalid select, .field-invalid textarea { border-color: var(--bad); }
@@ -348,3 +349,46 @@ details.dimension summary { cursor: pointer; font-weight: 600; }
 .trade-line-item { display: grid; gap: var(--s2); }
 .trade-lines input.amount { width: 120px; }
 .trade-lines select { min-width: var(--w-picker); }
+
+/* Setup guide (tech plan phase 6, spec 3) */
+.nav-locked { display: block; padding: var(--s2) var(--s3); color: var(--muted); cursor: not-allowed; white-space: nowrap; }
+.nav-locked-note { display: block; font-size: var(--fs-small); line-height: var(--lh-small); }
+.setup-shell .appbar { justify-content: space-between; }
+.setup-welcome-steps { columns: 2; margin: var(--s3) 0; padding-left: var(--s6); }
+:root.setup-guide-on .content { padding-right: calc(var(--s6) + 280px); }
+.setup-progress { position: fixed; z-index: 70; top: calc(var(--top) + var(--s4)); right: var(--s4); width: 256px; max-height: calc(100vh - var(--top) - var(--s8)); overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.setup-progress-toggle { display: none; }
+.setup-progress-body { padding: var(--s3) var(--s4); display: grid; gap: var(--s2); }
+.setup-progress-title { font-size: var(--fs-body); }
+.setup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.setup-step { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--s2); align-items: center; padding: var(--s1) var(--s2); border-radius: var(--r); font-size: var(--fs-small); line-height: var(--lh-small); }
+.setup-step > .btn { grid-column: 1 / -1; justify-self: start; }
+.setup-step-name { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; }
+button.setup-step-name { color: var(--brand); text-decoration: underline; cursor: pointer; }
+.setup-step-state { color: var(--muted); }
+.setup-step-done .setup-step-state { color: var(--ok-ink); }
+.setup-step-current { background: var(--brand-tint); font-weight: 600; }
+.setup-step-current .setup-step-state { color: var(--brand); }
+.setup-step-locked { color: var(--muted); }
+.guide-spot { position: fixed; z-index: 1000; pointer-events: none; border: 2px solid var(--accent); border-radius: var(--r); box-shadow: 0 0 0 100vmax var(--scrim); }
+.guide-dim { position: fixed; inset: 0; z-index: 1000; pointer-events: none; background: var(--scrim); }
+.guide-callout { position: fixed; z-index: 1001; width: 340px; max-width: calc(100vw - 24px); padding: var(--s3) var(--s4); background: var(--bg); color: var(--ink); border-radius: var(--r); box-shadow: var(--shadow); display: grid; gap: var(--s1); }
+.guide-callout.center { top: 30vh; left: 50%; transform: translateX(-50%); }
+.guide-callout::before { content: ''; position: absolute; left: var(--s6); border: 8px solid transparent; }
+.guide-callout.below::before { top: -16px; border-bottom-color: var(--bg); }
+.guide-callout.above::before { bottom: -16px; border-top-color: var(--bg); }
+.guide-callout-step { font-size: var(--fs-small); color: var(--muted); margin: 0; }
+.guide-callout-text { font-weight: 600; margin: 0; }
+/* The box may sit over the next field: clicks go through it, except on its own buttons. */
+.guide-callout { pointer-events: none; }
+.guide-callout .btn { pointer-events: auto; }
+.guide-callout-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s1); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-spot, .guide-callout { transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease; }
+}
+@media (max-width: 900px) {
+  :root.setup-guide-on .content { padding-right: var(--s4); padding-bottom: 64px; }
+  .setup-progress { top: auto; bottom: 0; left: 0; right: 0; width: auto; border-radius: var(--r) var(--r) 0 0; max-height: 70vh; }
+  .setup-progress-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: var(--s2) var(--s4); background: var(--brand); color: var(--on-brand); border: 0; font: inherit; font-weight: 600; }
+  .setup-progress:not(.open) .setup-progress-body { display: none; }
+}

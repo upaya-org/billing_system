@@ -29,7 +29,8 @@ test('create all number series from the preview', async ({ page }) => {
   await panel.getByRole('textbox', { name: /^Next invoice number/ }).fill('458');
   await panel.getByRole('button', { name: 'Show the first numbers' }).click();
   await expect(panel.getByRole('row', { name: new RegExp(`Tax invoice ${yymmm}_CMBT_00458 New`) })).toBeVisible();
-  await expect(panel.getByRole('row', { name: new RegExp(`Receipt RC_${yymmm}_CMB_00001 New`) })).toBeVisible();
+  // global-setup made a receipt series by hand for setup step 9: it is kept.
+  await expect(panel.getByRole('row', { name: /Receipt .* Exists, kept/ })).toBeVisible();
   await expect(panel.getByRole('row', { name: /Journal .* Exists, kept/ })).toBeVisible();
   await panel.getByRole('button', { name: /^Confirm and create \d+ series$/ }).click();
   await expect(page.getByText(/series created; \d+ kept as they were/)).toBeVisible();

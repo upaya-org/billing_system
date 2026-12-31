@@ -97,6 +97,7 @@ function ApprovalsForm({ approvals, roles, onSaved }: { approvals: Approvals; ro
             hint="Turns approvals off. A note larger than the invoice's unpaid balance, such as a refund on a paid invoice, then can't be issued, because it always needs an approver."
             checked={worksAlone}
             onChange={setWorksAlone}
+            setup="approvals.works-alone"
           />
         ) : (
           worksAlone && <p>Approvals are off: this company works alone.</p>
@@ -164,7 +165,7 @@ function ApprovalsForm({ approvals, roles, onSaved }: { approvals: Approvals; ro
       <ErrorAlert error={save.error} />
       {canManage && (
         <div className="actions">
-          <Button type="submit" variant="primary" disabled={save.pending}>
+          <Button type="submit" variant="primary" data-setup="approvals.save" disabled={save.pending}>
             {save.pending ? 'Saving…' : 'Save'}
           </Button>
         </div>

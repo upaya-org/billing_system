@@ -276,6 +276,30 @@ Useful without the guide: every rule here makes today's invoices right.
 
 **Checks:** the cleared-database run in spec 11, for Sri Lanka and Nepal. Points 3 (screen, API and API key all refused), 4, 5, 6, 7, 10 and 13 are checked by script; the guide flow by a new `e2e/setup.spec.ts`.
 
+**As built (31 Dec 2026):**
+- The migration is `0036_setup_lock.sql`, because 0035 was already used. `cfg.setup_steps(tenant)` returns each step's key, state (`Done`, `Todo`, or `Later` for step 13) and what is missing, in words. Step 8 also lists "A service type" when there is none, so the guide starts on Service Types. Step 11 is done with "I work alone", or with an active user holding the `APPROVER` role (or an approval rule's role) plus a second active user.
+- The lock is a `BEFORE INSERT` trigger on `ledger.voucher` (`LD090 SETUP_INCOMPLETE`). It skips `OPENING_BALANCE` and every voucher that is not `Normal`, so reversals and voids of opening balances still work. It passes when `ledger.book.setup_complete` is set, or when the transaction has `ledger.setup_migrate = on`. The API sets that for callers holding `configuration.setup.migrate`.
+- `cfg.complete_setup()` checks `configuration.setup.manage`, refuses with `LD091 SETUP_STEPS_MISSING` and the open steps, and sets the completed date and `setup_complete` once. A second call returns the first date. The migration marks books that already have vouchers as complete.
+- Drafts are refused while locked: invoices and notes always, journals unless they are opening balances (`platform/setup-lock.ts`). Saving the company stamps step 1; `install.ts` clears that stamp, so the placeholder company is not "Done".
+- Routes, under `v1/setup` in the configuration module:
+  - `GET status` needs `configuration.masters.view`, so a user without it gets no guide and no greyed menus (the server lock still holds).
+  - `POST answers`, `complete`, `segments`, `taxes`, `billing-lists` and `migration-finished` need `configuration.setup.manage`.
+  - `billing-lists` records step 10 only with `confirm: true`, so opening the page doesn't count as confirming.
+  - `migration-finished` takes `setup.migrate` away from every role.
+- The dev token's full list now includes `configuration.setup.manage`, but not `setup.migrate`.
+- Screens:
+  - `SetupGate` replaces `BooksGate`. Before the books exist, someone who can do setup sees steps 1 and 2 alone (Company, then Open the books, with name and currency read-only). Everyone else sees "Setup is in progress", who to contact and, for approvers, the opening balances waiting for them, with Approve and Reject.
+  - The guide is `features/setup/Guide.tsx`, and its step table is `guideSteps.ts`. It dims the screen around a highlight that follows `data-setup` markers. It opens the top-bar panel, or the small-screen menu, before pointing at the menu item.
+  - Step 1's welcome popup shows while nothing is done; nothing is kept in the browser (lint forbids `localStorage`). The final popup shows when setup finishes in that browser.
+  - The new step pages are `/guide/segments`, `/guide/taxes` and `/guide/billing-lists`. Ledger Roles gets **Looks right**.
+  - Part B flags are `VITE_RECEIPTS`, `VITE_PAYMENTS` and `VITE_CUSTOMER_DEBIT_NOTES` (`env.partB`), all off.
+  - `Field` takes `example` and `setup`. The examples come from `setup/examples.ts`, by marker and country. The company form shows the install's placeholders as empty boxes.
+- Checks:
+  - The scenario script passes for Sri Lanka and Nepal, each with balances Yes (approved by the approver while locked) and Migrated. It covers points 3, 4, 5, 6, 7 and 10.
+  - Point 13 was checked by posting a journal on a database migrated to 0035, applying 0036 and posting again.
+  - `e2e/global-setup.ts` now completes setup through the API, so the existing tests run with billing open. The numbering test expects the receipt series it made by hand to be kept.
+  - `e2e/setup.spec.ts` runs with `npm run e2e:setup` (`playwright.setup.config.ts`, port 5175) against its own freshly installed database.
+
 ## Phase 7. Matching core (build order 9 part 1; spec 7.6 to 7.8; QA 3.1)
 
 Can start alongside phases 2 to 5.

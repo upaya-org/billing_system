@@ -65,7 +65,7 @@ export function MasterTable({ screen, rowActions, actions, extension }: { screen
           <>
             {actions}
             {canWrite && (
-              <Button variant="primary" onClick={() => setEditing('new')}>
+              <Button variant="primary" data-setup={`${screen.resource}.new`} onClick={() => setEditing('new')}>
                 Add
               </Button>
             )}
@@ -82,7 +82,7 @@ export function MasterTable({ screen, rowActions, actions, extension }: { screen
       {list.loading && <Loading />}
       <ErrorAlert error={list.error} onRetry={list.reload} />
       {list.data && rows.length === 0 && (
-        <EmptyState action={canWrite && <Button onClick={() => setEditing('new')}>Add the first one</Button>}>Nothing here yet.</EmptyState>
+        <EmptyState action={canWrite && <Button data-setup={`${screen.resource}.first`} onClick={() => setEditing('new')}>Add the first one</Button>}>Nothing here yet.</EmptyState>
       )}
       {rows.length > 0 && (
         <Table>
@@ -198,6 +198,7 @@ function MasterForm({ screen, row, refs, onSaved, extension: Extension }: { scre
             refs={refs}
             disabled={Boolean(row) && f.update === false}
             error={fe[f.key]}
+            setup={`${screen.resource}.${f.key}`}
             onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
           />
         ))}
@@ -206,7 +207,7 @@ function MasterForm({ screen, row, refs, onSaved, extension: Extension }: { scre
       {extensionError && <Alert tone="error">{extensionError}</Alert>}
       <ErrorAlert error={save.error} />
       <ModalActions>
-        <Button type="submit" variant="primary" disabled={save.pending}>
+        <Button type="submit" variant="primary" data-setup={`${screen.resource}.save`} disabled={save.pending}>
           {save.pending ? 'Saving…' : row ? 'Save' : 'Add'}
         </Button>
       </ModalActions>

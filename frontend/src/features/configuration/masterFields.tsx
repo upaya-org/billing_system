@@ -90,15 +90,17 @@ export function displayValue(field: MasterField, value: unknown, refs: RefOption
 }
 
 /** The control for one field, inside its labelled Field. */
-export function FieldControl({ field, value, onChange, refs, disabled, error }: {
+export function FieldControl({ field, value, onChange, refs, disabled, error, setup }: {
   field: MasterField;
   value: FormValue;
   onChange: (v: FormValue) => void;
   refs: RefOptions;
   disabled?: boolean;
   error?: string;
+  /** The setup guide's marker, e.g. "branches.code". */
+  setup?: string;
 }) {
-  if (field.kind === 'bool') return <Checkbox label={field.label} checked={value === true} disabled={disabled} onChange={onChange} />;
+  if (field.kind === 'bool') return <Checkbox label={field.label} checked={value === true} disabled={disabled} onChange={onChange} setup={setup} />;
   const s = typeof value === 'string' ? value : '';
   let control;
   switch (field.kind) {
@@ -166,7 +168,7 @@ export function FieldControl({ field, value, onChange, refs, disabled, error }: 
       );
   }
   return (
-    <Field label={field.label} error={error} hint={field.hint}>
+    <Field label={field.label} error={error} hint={field.hint} setup={setup}>
       {control}
     </Field>
   );

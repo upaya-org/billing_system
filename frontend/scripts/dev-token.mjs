@@ -18,6 +18,8 @@ const ALL = [
   'configuration.masters.view', 'configuration.company.manage', 'configuration.structure.manage',
   'configuration.services.manage', 'configuration.tax.manage', 'configuration.billing.manage',
   'configuration.approvals.manage', 'configuration.users.manage', 'configuration.customers.manage', 'configuration.vendors.manage',
+  // The setup guide. Not configuration.setup.migrate: it would let the token post while setup is locked.
+  'configuration.setup.manage',
   'documents.journals.view', 'documents.journals.draft', 'documents.journals.issue',
   'documents.approvals.decide', 'documents.journal_templates.manage',
   'documents.sales.view', 'documents.sales.draft', 'documents.sales.issue',

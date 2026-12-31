@@ -53,7 +53,7 @@ export default function PeriodsPage() {
         title="Periods and Close"
         actions={
           can(P.FiscalYearsManage) && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
+            <Button variant="primary" data-setup="fiscal-year.new" onClick={() => setCreating(true)}>
               Create Fiscal Year
             </Button>
           )
@@ -242,14 +242,14 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <Field label="Code" hint="For example 2026/27" error={create.error?.fieldErrors.code}>
+      <Field label="Code" hint="Printed in invoice numbers in Nepal: 83-84, not 2083/84" error={create.error?.fieldErrors.code} setup="fiscal-year.code">
         <input value={form.code} maxLength={20} pattern="\S+" required onChange={(e) => setForm({ ...form, code: e.target.value })} />
       </Field>
       <div className="grid-2">
-        <Field label="Start Date">
+        <Field label="Start Date" setup="fiscal-year.start">
           <input type="date" value={form.startDate} required onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </Field>
-        <Field label="End Date" error={form.startDate && form.endDate && !datesOk ? 'End date must be after the start date' : undefined}>
+        <Field label="End Date" setup="fiscal-year.end" error={form.startDate && form.endDate && !datesOk ? 'End date must be after the start date' : undefined}>
           <input type="date" value={form.endDate} required onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
         </Field>
       </div>
@@ -295,7 +295,7 @@ function CreateYearForm({ onCreated }: { onCreated: (id: string) => void }) {
       )}
       <ErrorAlert error={create.error} />
       <ModalActions>
-        <Button type="submit" variant="primary" disabled={create.pending || !datesOk || Boolean(periodError)}>
+        <Button type="submit" variant="primary" data-setup="fiscal-year.save" disabled={create.pending || !datesOk || Boolean(periodError)}>
           {create.pending ? 'Creating…' : 'Create'}
         </Button>
       </ModalActions>

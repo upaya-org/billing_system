@@ -32,4 +32,13 @@ export const env = {
    * backend stay; set true to bring back the menu entry, route and journal form controls.
    */
   journalTemplates: false,
+  /**
+   * Part B documents (setup spec, Part B). Off until each ships: the "Setup is complete" popup
+   * lists only documents that are ready. VITE_RECEIPTS=true and so on turn one on.
+   */
+  partB: {
+    receipts: import.meta.env.VITE_RECEIPTS === 'true',
+    payments: import.meta.env.VITE_PAYMENTS === 'true',
+    customerDebitNotes: import.meta.env.VITE_CUSTOMER_DEBIT_NOTES === 'true',
+  },
 } as const;

@@ -58,18 +58,16 @@ export function NumberDefaultsPanel({ onCreated }: { onCreated: () => void }) {
       <form className="form" onSubmit={onPreview} noValidate>
         <div className="grid-2">
           {nepal ? (
-            <Field label="Company short code *" hint="Letters and digits, printed on every number: UCC-SI/0000001/83-84" error={fe.companyCode}>
-              <input value={companyCode} maxLength={15} placeholder="UCC" required data-setup="company-code" onChange={(e) => setCompanyCode(e.target.value)} />
+            <Field label="Company short code *" hint="Letters and digits, printed on every number: UCC-SI/0000001/83-84" error={fe.companyCode} setup="numbering.companyCode">
+              <input value={companyCode} maxLength={15} required onChange={(e) => setCompanyCode(e.target.value)} />
             </Field>
           ) : (
             branches.map((b) => (
-              <Field key={b.id} label={`Invoice code, ${b.name} *`} hint="Letters and digits, at most 14: 26DEC_CMBT_00001" error={fe[`branchCodes.${b.id}`]}>
+              <Field key={b.id} label={`Invoice code, ${b.name} *`} hint="Letters and digits, at most 14: 26DEC_CMBT_00001" error={fe[`branchCodes.${b.id}`]} setup="numbering.branchCode">
                 <input
                   value={codes[b.id] ?? ''}
                   maxLength={14}
-                  placeholder="CMB"
                   required
-                  data-setup="invoice-code"
                   onChange={(e) => setCodes({ ...codes, [b.id]: e.target.value })}
                 />
               </Field>
@@ -81,7 +79,7 @@ export function NumberDefaultsPanel({ onCreated }: { onCreated: () => void }) {
         </div>
         <ErrorAlert error={show.error} />
         <div className="actions">
-          <Button type="submit" disabled={show.pending || branches.length === 0}>
+          <Button type="submit" data-setup="numbering.show" disabled={show.pending || branches.length === 0}>
             {show.pending ? 'Working…' : 'Show the first numbers'}
           </Button>
         </div>
@@ -115,7 +113,7 @@ export function NumberDefaultsPanel({ onCreated }: { onCreated: () => void }) {
           </Table>
           <ErrorAlert error={create.error} />
           <div className="actions">
-            <Button variant="primary" disabled={create.pending || badRows} onClick={() => void onConfirm()}>
+            <Button variant="primary" data-setup="numbering.confirm" disabled={create.pending || badRows} onClick={() => void onConfirm()}>
               {create.pending ? 'Creating…' : missing ? `Confirm and create ${missing} series` : 'Confirm'}
             </Button>
           </div>

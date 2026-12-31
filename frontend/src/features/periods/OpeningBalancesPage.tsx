@@ -75,7 +75,7 @@ export default function OpeningBalancesPage() {
       {defaults.data && (
         <>
           <Card title="Do you have balances from before?">
-            <fieldset className="choices" aria-label="Opening balances answer">
+            <fieldset className="choices" aria-label="Opening balances answer" data-setup="opening.answer">
               {ANSWERS.map((a) => (
                 <label key={a.value} className="choice">
                   <input type="radio" name="balances-answer" checked={answer === a.value} onChange={() => void choose(a.value)} />
