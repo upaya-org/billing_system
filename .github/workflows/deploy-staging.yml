@@ -100,7 +100,7 @@ jobs:
           git checkout staging 2>/dev/null || git checkout -b staging --track origin/staging
           git merge --ff-only origin/staging
           export IMAGE_TAG=$(git rev-parse HEAD)
-          test -f apps/api/.env || { echo "apps/api/.env is missing on the server"; exit 1; }
+          test -f apps/api/.env || { echo "::error::$(pwd)/apps/api/.env is missing (user $(whoami)). Check STAGING_APP_DIR."; ls -la apps/api; exit 1; }
           docker compose build
           if [ "${{ vars.STAGING_RUN_MIGRATIONS }}" != "false" ]; then
             docker compose --profile migrate run --rm migrate
