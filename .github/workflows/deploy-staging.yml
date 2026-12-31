@@ -55,6 +55,23 @@ jobs:
           npm run typecheck -w apps/api
           cd apps/api && node --import tsx --test $(git ls-files 'src/**/*.spec.ts')
 
+      - name: Check settings
+        env:
+          STAGING_SSH_HOST: ${{ vars.STAGING_SSH_HOST }}
+          STAGING_SSH_USER: ${{ vars.STAGING_SSH_USER }}
+          STAGING_APP_DIR: ${{ vars.STAGING_APP_DIR }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for v in STAGING_SSH_HOST STAGING_SSH_USER STAGING_APP_DIR; do
+            [ -n "${!v}" ] || { echo "::error::Variable $v is empty: add it under Settings > Environments > staging > Environment variables"; missing=1; }
+          done
+          for v in STAGING_SSH_KEY STAGING_SSH_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v is empty: add it under Settings > Environments > staging > Environment secrets"; missing=1; }
+          done
+          exit $missing
+
       - name: SSH key
         run: |
           install -m 700 -d ~/.ssh
