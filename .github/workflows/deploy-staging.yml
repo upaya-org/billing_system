@@ -72,11 +72,20 @@ jobs:
           done
           exit $missing
 
+      # Pasted secrets often carry Windows line endings or lose the final newline: both break the key.
       - name: SSH key
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.STAGING_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/id_deploy > /dev/null || {
+            echo "::error::STAGING_SSH_KEY is not a valid private key. Paste the whole private key file (not .pub), from -----BEGIN OPENSSH PRIVATE KEY----- to -----END OPENSSH PRIVATE KEY-----"
+            exit 1; }
+          echo "Key fingerprint (must match the line in the server's authorized_keys):"
+          ssh-keygen -lf ~/.ssh/id_deploy
 
       # The server keeps its own git clone (STAGING_APP_DIR) and pulls staging; apps/api/.env there is
       # untracked, so git never touches it. A fast-forward only: local edits or a diverged branch stop the deploy.
@@ -132,6 +141,10 @@ jobs:
           for v in STAGING_AWS_ROLE_ARN STAGING_AWS_REGION STAGING_S3_BUCKET; do
             [ -n "${!v}" ] || { echo "::error::Variable $v is empty: add it under Settings > Environments > staging > Environment variables"; missing=1; }
           done
+          [[ -z "$STAGING_AWS_ROLE_ARN" || "$STAGING_AWS_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$ ]] || {
+            echo "::error::STAGING_AWS_ROLE_ARN must look like arn:aws:iam::<12-digit account>:role/<name>, got: $STAGING_AWS_ROLE_ARN"; missing=1; }
+          [[ -z "$STAGING_AWS_REGION" || "$STAGING_AWS_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || {
+            echo "::error::STAGING_AWS_REGION must be a region code such as ap-south-1, got: $STAGING_AWS_REGION"; missing=1; }
           exit $missing
 
       - uses: actions/checkout@v4
