@@ -7,10 +7,11 @@ on:
     branches: [staging]
   workflow_dispatch:
     inputs:
-      force:
-        description: Deploy both, even without changes
-        type: boolean
-        default: false
+      deploy:
+        description: What to deploy
+        type: choice
+        options: [changed, api, frontend, both]
+        default: changed
 
 permissions:
   contents: read
@@ -19,8 +20,8 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      api: ${{ steps.filter.outputs.api == 'true' || inputs.force == true }}
-      frontend: ${{ steps.filter.outputs.frontend == 'true' || inputs.force == true }}
+      api: ${{ steps.filter.outputs.api == 'true' || inputs.deploy == 'api' || inputs.deploy == 'both' }}
+      frontend: ${{ steps.filter.outputs.frontend == 'true' || inputs.deploy == 'frontend' || inputs.deploy == 'both' }}
     steps:
       - uses: actions/checkout@v4
       - id: filter
@@ -60,24 +61,19 @@ jobs:
           echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           echo "${{ secrets.STAGING_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
-      # Only what the image build needs. apps/api/.env on the server is never sent or deleted.
-      - name: Copy source to the server
-        env:
-          TARGET: ${{ vars.STAGING_SSH_USER }}@${{ vars.STAGING_SSH_HOST }}
-          DIR: ${{ vars.STAGING_APP_DIR }}
-        run: |
-          rsync -az --delete --relative -e "ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }}" \
-            --exclude 'apps/api/.env' --exclude 'node_modules' --exclude 'dist' \
-            package.json package-lock.json docker-compose.yml .dockerignore apps/api "$TARGET:$DIR/"
-
-      - name: Build, migrate, start
+      # The server keeps its own git clone (STAGING_APP_DIR) and pulls staging; apps/api/.env there is
+      # untracked, so git never touches it. A fast-forward only: local edits or a diverged branch stop the deploy.
+      - name: Pull, build, migrate, start
         env:
           TARGET: ${{ vars.STAGING_SSH_USER }}@${{ vars.STAGING_SSH_HOST }}
         run: |
           ssh -i ~/.ssh/id_deploy -p ${{ vars.STAGING_SSH_PORT || 22 }} "$TARGET" bash -s <<'EOF'
           set -euo pipefail
           cd "${{ vars.STAGING_APP_DIR }}"
-          export IMAGE_TAG=${{ github.sha }}
+          git fetch origin staging
+          git checkout staging 2>/dev/null || git checkout -b staging --track origin/staging
+          git merge --ff-only origin/staging
+          export IMAGE_TAG=$(git rev-parse HEAD)
           test -f apps/api/.env || { echo "apps/api/.env is missing on the server"; exit 1; }
           docker compose build
           if [ "${{ vars.STAGING_RUN_MIGRATIONS }}" != "false" ]; then

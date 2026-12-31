@@ -139,9 +139,9 @@ function handler(event) {
 
 ## 10. Automatic deploys from the `staging` branch
 
-`.github/workflows/deploy-staging.yml` runs on every push to `staging` (a merged pull request is a push). A change under `apps/api/` (or the root `package*.json`, `docker-compose.yml`, `.dockerignore`) deploys the backend; a change under `frontend/` deploys the web app. Actions > deploy-staging > Run workflow with "force" deploys both.
+`.github/workflows/deploy-staging.yml` runs on every push to `staging` (a merged pull request is a push). A change under `apps/api/` (or the root `package*.json`, `docker-compose.yml`, `.dockerignore`) deploys the backend; a change under `frontend/` deploys the web app. Actions > deploy-staging > Run workflow deploys the changed parts, or `api`, `frontend` or `both` as chosen.
 
-- **Backend:** typecheck and unit tests, then the needed source is copied to the server over SSH (rsync; `apps/api/.env` there is never sent or deleted), then on the server `docker compose build`, the migrate step, `docker compose up -d --wait`. Images are tagged with the commit; the last five are kept for rollback.
+- **Backend:** typecheck and unit tests, then over SSH, in the server's own git clone: fast-forward to `origin/staging`, `docker compose build`, the migrate step, `docker compose up -d --wait`. `apps/api/.env` is untracked, so git never touches it. Images are tagged with the commit; the last five are kept for rollback. Server setup step by step: `docs/deploy_be_ci.md`.
 - **Frontend:** lint, unit tests, build, upload to S3 (as in section 6), CloudFront invalidation.
 
 Migrations run on every backend deploy unless the variable `STAGING_RUN_MIGRATIONS` is `false`. Take database snapshots on a schedule (RDS automated backups), since CI does not take one.
@@ -149,11 +149,7 @@ Migrations run on every backend deploy unless the variable `STAGING_RUN_MIGRATIO
 ### One-time setup
 
 1. **Branch:** create `staging` from `main` and push it. Optional: protect it (pull requests only).
-2. **Server** (once, as an admin):
-   - A user for deploys (for example `deploy`) in the `docker` group, with `rsync` installed.
-   - The app folder, for example `/opt/billing`, owned by that user, with `apps/api/.env` filled in (section 4).
-   - An SSH key pair for CI: `ssh-keygen -t ed25519 -f deploy_staging -N ""`; add `deploy_staging.pub` to `~deploy/.ssh/authorized_keys`.
-   - Host key for CI: `ssh-keyscan -p 22 <host>` output.
+2. **Server:** see `docs/deploy_be_ci.md` (a git clone that can `git fetch` without a password, the user in the `docker` group, an SSH key for CI, the host key).
 3. **AWS** (frontend):
    - IAM identity provider `token.actions.githubusercontent.com`, audience `sts.amazonaws.com` (once per AWS account).
    - A role trusted only by this repository's `staging` environment: trust condition `token.actions.githubusercontent.com:sub` = `repo:upaya-org/billing_system:environment:staging`, `aud` = `sts.amazonaws.com`.
@@ -165,9 +161,9 @@ Migrations run on every backend deploy unless the variable `STAGING_RUN_MIGRATIO
 | Secret | `STAGING_SSH_KEY` | Contents of the private key `deploy_staging` |
 | Secret | `STAGING_SSH_KNOWN_HOSTS` | The `ssh-keyscan` output |
 | Variable | `STAGING_SSH_HOST` | Server address |
-| Variable | `STAGING_SSH_USER` | `deploy` |
+| Variable | `STAGING_SSH_USER` | The user who owns the clone |
 | Variable | `STAGING_SSH_PORT` | Optional, default 22 |
-| Variable | `STAGING_APP_DIR` | `/opt/billing` |
+| Variable | `STAGING_APP_DIR` | Absolute path of the clone, e.g. `/home/ubuntu/billing_system` |
 | Variable | `STAGING_HEALTH_URL` | Optional: `https://<origin>/health/ready`, checked after the backend deploy |
 | Variable | `STAGING_RUN_MIGRATIONS` | Optional: `false` to skip migrations |
 | Variable | `STAGING_AWS_ROLE_ARN` | The role from step 3 |
