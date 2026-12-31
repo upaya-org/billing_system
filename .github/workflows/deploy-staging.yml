@@ -121,6 +121,19 @@ jobs:
       run:
         working-directory: frontend
     steps:
+      - name: Check settings
+        env:
+          STAGING_AWS_ROLE_ARN: ${{ vars.STAGING_AWS_ROLE_ARN }}
+          STAGING_AWS_REGION: ${{ vars.STAGING_AWS_REGION }}
+          STAGING_S3_BUCKET: ${{ vars.STAGING_S3_BUCKET }}
+        working-directory: .
+        run: |
+          missing=0
+          for v in STAGING_AWS_ROLE_ARN STAGING_AWS_REGION STAGING_S3_BUCKET; do
+            [ -n "${!v}" ] || { echo "::error::Variable $v is empty: add it under Settings > Environments > staging > Environment variables"; missing=1; }
+          done
+          exit $missing
+
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }

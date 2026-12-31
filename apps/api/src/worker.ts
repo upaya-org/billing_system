@@ -16,7 +16,6 @@ import { EventBus, OutboxEvent } from './platform/outbox/event-bus';
  * Background worker: Graphile Worker jobs stored in PostgreSQL (decided, no broker).
  * Jobs are enqueued in the same transaction as the change that causes them, so a
  * committed posting always has its roll-up and outbox jobs, and a rolled-back one
- * has none.
  */
 async function main(): Promise<void> {
   const config = loadConfig();
