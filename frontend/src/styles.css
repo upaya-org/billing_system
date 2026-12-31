@@ -27,7 +27,7 @@
   /* Spacing, shape and sizes */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s12: 48px;
   --r: 8px; --pill: 999px; --ctl: 40px; --ctl-sm: 32px; --touch: 44px; --card-pad: 20px; --top: 64px;
-  --content-max: 2560px; --w-menu: 200px; --drawer: 480px; --marker: 3px; --icon: 20px;
+  --content-max: 2560px; --w-menu: 200px; --w-rail: 232px; --drawer: 480px; --marker: 3px; --icon: 20px;
   --w-filter: 180px; --w-amount: 160px; --w-picker: 260px; --w-field: 240px; --modal-wide: 1080px;
 
   color-scheme: light;
@@ -104,6 +104,22 @@ code { font-family: var(--font-code); font-size: var(--fs-label); }
 .nav-scrim { display: none; }
 .content { flex: 1; padding: var(--s6) var(--s6) var(--s8); width: 100%; max-width: var(--content-max); margin: 0 auto; }
 .content:focus { outline: none; }
+/* Section side menu (Configurations, Administration): the group's menu stays beside its pages. */
+.section-layout { display: grid; grid-template-columns: var(--w-rail) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.section-rail { position: sticky; top: calc(var(--top) + var(--s4)); max-height: calc(100vh - var(--top) - var(--s8)); overflow-y: auto; padding: var(--s3) var(--s2); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
+.section-rail-toggle { display: none; }
+.section-rail-list { display: grid; gap: var(--s3); }
+.section-rail ul { list-style: none; margin: 0; padding: 0; }
+.section-rail .topnav-section a { white-space: normal; padding-block: var(--s1); font-size: var(--fs-label); line-height: var(--lh-label); }
+.section-rail .topnav-section-title { margin-bottom: var(--s1); padding-bottom: var(--s1); }
+.section-rail-home { display: block; padding: var(--s1) var(--s3); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; color: var(--ink); text-decoration: none; }
+.section-rail-home:hover { color: var(--brand); }
+.section-rail-home.active { color: var(--brand); }
+.section-main { min-width: 0; }
+.trail ol { display: flex; flex-wrap: wrap; gap: var(--s1); margin: 0 0 var(--s2); padding: 0; list-style: none; font-size: var(--fs-label); line-height: var(--lh-label); color: var(--muted); }
+.trail li + li::before { content: '›'; margin-right: var(--s1); }
+.trail a { color: var(--muted); }
+.trail a:hover { color: var(--brand); }
 
 /* Page header: back link, title, subtitle, actions with the main action last. */
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s4); margin-bottom: var(--s6); flex-wrap: wrap; }
@@ -283,6 +299,15 @@ details.dimension summary { cursor: pointer; font-weight: 600; }
   .user-menu { margin-left: auto; }
 }
 @media (max-width: 899px) {
+  /* The side menu folds behind a button naming the current page. */
+  .section-layout { grid-template-columns: 1fr; gap: var(--s4); }
+  .section-rail { position: static; max-height: none; padding: 0; }
+  .section-rail-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--touch); padding: var(--s2) var(--s4); border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--r); }
+  .section-rail-toggle > span:first-child { display: grid; }
+  .section-rail-current { font-weight: 600; }
+  .section-rail.open > .section-rail-toggle > .chevron { transform: translateY(1px) rotate(-135deg); }
+  .section-rail-list { display: none; padding: 0 var(--s2) var(--s3); border-top: 1px solid var(--line); }
+  .section-rail.open .section-rail-list { display: grid; padding-top: var(--s3); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .content { padding: var(--s4); }
 }
@@ -307,7 +332,8 @@ details.dimension summary { cursor: pointer; font-weight: 600; }
 
 /* Print: reports and vouchers only. The logo prints; the shell does not. ----------------- */
 @media print {
-  .appbar, .toolbar, .actions, .toasts, .idle-banner, .skip-link, .back-link, .nav-scrim { display: none !important; }
+  .section-layout { display: block; }
+  .appbar, .toolbar, .actions, .toasts, .idle-banner, .skip-link, .back-link, .nav-scrim, .section-rail, .trail { display: none !important; }
   .shell { display: block; }
   .content { padding: 0; max-width: none; }
   .card, .table-wrap { border: none; padding: 0; }

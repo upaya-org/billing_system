@@ -1,35 +1,35 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
-import { P } from '../../auth/permissions';
+import { visibleNav } from '../../components/nav';
 import { PageHeader } from '../../components/Feedback';
 import { Card, Tiles } from '../../components/Surfaces';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { MASTER_GROUPS, screenOf } from './masterSpecs';
+import { screenOf } from './masterSpecs';
 
-/** Setup > Masters: every configuration master, grouped as in docs/menu-structure.md. */
+/** Configurations overview: the same groups as the menu and the side menu, one card each. */
 export default function ConfigurationsPage() {
-  useDocumentTitle('Masters');
+  useDocumentTitle('Configurations');
   const { can } = useAuth();
+  const group = visibleNav(can).find((g) => g.group === 'Configurations');
   return (
     <>
-      <PageHeader title="Masters">The lists that documents and bills draw on. Changes to structure reach the ledger at once.</PageHeader>
+      <PageHeader title="Configurations">The lists that documents and bills draw on. Changes to structure reach the ledger at once.</PageHeader>
       <Tiles>
-        {can(P.ConfigView) &&
-          MASTER_GROUPS.map((g) => (
-            <Card key={g.title} title={g.title}>
-              <ul className="link-list">
-                {g.resources.map((r) => {
-                  const s = screenOf(r)!;
-                  return (
-                    <li key={r}>
-                      <Link to={`/setup/${r}`}>{s.title}</Link>
-                      {!can(s.permission) && <span className="muted small"> · view only</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-          ))}
+        {group?.sections.map((s) => (
+          <Card key={s.title} title={s.title ?? ''}>
+            <ul className="link-list">
+              {s.items.map((i) => {
+                const write = screenOf(i.to.replace(/^\/setup\//, ''))?.permission;
+                return (
+                  <li key={i.to}>
+                    <Link to={i.to}>{i.label}</Link>
+                    {write && !can(write) && <span className="muted small"> · view only</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        ))}
       </Tiles>
     </>
   );

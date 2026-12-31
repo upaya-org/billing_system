@@ -443,7 +443,7 @@ function TradeForm({
                   error={err("reasonCodeId")}
                   hint={
                     reasonOptions.length === 0 && !reasons.loading
-                      ? "Add reason codes under Configurations > Masters."
+                      ? "Add reason codes under Configurations > Billing > Reason Codes."
                       : undefined
                   }
                 >

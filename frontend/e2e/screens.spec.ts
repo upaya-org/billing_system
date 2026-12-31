@@ -9,7 +9,7 @@ const SCREENS = [
   '/periods/opening-balances', '/accounts', '/account-roles', '/sub-ledgers', '/numbering', '/reference',
   '/reports/trial-balance', '/reports/sub-ledger', '/reports/integrity', '/reports/profit-and-loss',
   '/reports/balance-sheet', '/reports/cash-flow', '/reports/day-book', '/reports/cash-book', '/reports/bank-book',
-  '/setup', '/setup/company', '/setup/branches', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments', '/admin/users', '/admin/api-keys',
+  '/setup', '/setup/company', '/setup/branches', '/setup/tax-codes', '/admin/approval-rules', '/admin/roles', '/admin/role-assignments', '/admin/users', '/admin/api-keys',
   '/customers', '/vendors',
 ];
 
@@ -97,4 +97,34 @@ test('a modal form has Cancel on the left and closes with it', async ({ page }) 
   await expect(buttons.first()).toHaveText('Cancel');
   await buttons.first().click();
   await expect(dialog).toBeHidden();
+});
+
+test('configuration pages keep the side menu, so the next master is one click away', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/setup/tax-codes');
+  const side = page.getByRole('navigation', { name: 'Configurations' });
+  await expect(side.getByRole('link', { name: 'Tax Codes' })).toHaveClass(/active/);
+  const trail = page.getByRole('navigation', { name: 'You are here' });
+  await expect(trail).toContainText('Configurations');
+  await expect(trail).toContainText('Tax');
+
+  await side.getByRole('link', { name: 'Tax Rates' }).click();
+  await expect(page).toHaveURL(/\/setup\/tax-rates$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tax Rates');
+  await side.getByRole('link', { name: 'Ledger Roles' }).click();
+  await expect(page).toHaveURL(/\/account-roles$/);
+  await expect(trail).toContainText('Ledger');
+
+  await trail.getByRole('link', { name: 'Configurations' }).click();
+  await expect(page).toHaveURL(/\/setup$/);
+
+  // Narrow screens: the side menu folds behind a button naming the page.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/setup/tax-rates');
+  const toggle = page.getByRole('button', { name: /Tax Rates/ });
+  await expect(side.getByRole('link', { name: 'Tax Codes' })).toBeHidden();
+  await toggle.click();
+  await side.getByRole('link', { name: 'Tax Codes' }).click();
+  await expect(page).toHaveURL(/\/setup\/tax-codes$/);
 });

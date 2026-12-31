@@ -1,143 +1,12 @@
-import { env } from '../config/env';
-import { Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { NavLink, Outlet, matchPath, useLocation } from 'react-router-dom';
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, matchPath, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { P, type Permission } from '../auth/permissions';
 import { useReference } from '../features/reference/ReferenceProvider';
 import { Logo, PRODUCT_NAME } from './Brand';
 import { Button } from './Button';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Loading } from './Feedback';
-
-interface NavItem {
-  to: string;
-  label: string;
-  permission: Permission;
-}
-interface NavSection {
-  title?: string;
-  items: NavItem[];
-}
-interface NavGroup {
-  group: string;
-  sections: NavSection[];
-}
-
-/**
- * Top navigation: category, then sub-category columns, then pages. Groups follow docs/menu-structure.md.
- * Only screens the API serves today are listed. An item shows only when the user holds its view permission,
- * an empty section or group is hidden (menu rule 2), and a group with a single page is a plain link.
- */
-const NAV: NavGroup[] = [
-  { group: 'Dashboard', sections: [{ items: [{ to: '/', label: 'Dashboard', permission: P.ChartView }] }] },
-  { group: 'Approvals', sections: [{ items: [{ to: '/approvals', label: 'Approvals', permission: P.ApprovalsDecide }] }] },
-  {
-    group: 'Sales',
-    sections: [
-      {
-        title: 'Documents',
-        items: [
-          { to: '/sales-invoices', label: 'Sales Invoices', permission: P.SalesView },
-          { to: '/credit-notes', label: 'Credit Notes', permission: P.SalesView },
-        ],
-      },
-      { title: 'Masters', items: [{ to: '/customers', label: 'Customers', permission: P.ConfigView }] },
-    ],
-  },
-  {
-    group: 'Purchase',
-    sections: [
-      {
-        title: 'Documents',
-        items: [
-          { to: '/purchase-invoices', label: 'Purchase Invoices', permission: P.PurchasesView },
-          { to: '/debit-notes', label: 'Debit Notes', permission: P.PurchasesView },
-        ],
-      },
-      { title: 'Masters', items: [{ to: '/vendors', label: 'Vendors', permission: P.ConfigView }] },
-    ],
-  },
-  {
-    group: 'Accounts',
-    sections: [
-      {
-        title: 'Journals',
-        items: [
-          { to: '/journals/drafts', label: 'Journal Drafts', permission: P.DocJournalsView },
-          { to: '/journals', label: 'Posted Vouchers', permission: P.VouchersView },
-          ...(env.journalTemplates ? [{ to: '/journals/templates', label: 'Journal Templates', permission: P.DocJournalsView }] : []),
-        ],
-      },
-      { title: 'Close', items: [{ to: '/periods', label: 'Periods and Close', permission: P.PeriodsView }] },
-    ],
-  },
-  {
-    group: 'Reports',
-    sections: [
-      {
-        title: 'Financial Statements',
-        items: [
-          { to: '/reports/profit-and-loss', label: 'Profit & Loss', permission: P.ReportsView },
-          { to: '/reports/balance-sheet', label: 'Balance Sheet', permission: P.ReportsView },
-          { to: '/reports/cash-flow', label: 'Cash Flow', permission: P.ReportsView },
-          { to: '/reports/trial-balance', label: 'Trial Balance', permission: P.ReportsView },
-        ],
-      },
-      {
-        title: 'Books',
-        items: [
-          { to: '/reports/day-book', label: 'Day Book Details', permission: P.ReportsView },
-          { to: '/reports/cash-book', label: 'Cash Book', permission: P.ReportsView },
-          { to: '/reports/bank-book', label: 'Bank Book', permission: P.ReportsView },
-          { to: '/reports/sub-ledger', label: 'Ledger Wise Sub Ledger', permission: P.ReportsView },
-        ],
-      },
-      { title: 'Controls', items: [{ to: '/reports/integrity', label: 'Integrity Check', permission: P.IntegrityView }] },
-    ],
-  },
-  {
-    group: 'Configurations',
-    sections: [
-      {
-        title: 'Organisation',
-        items: [
-          { to: '/setup/company', label: 'Company', permission: P.ConfigView },
-          { to: '/setup/branches', label: 'Branches', permission: P.ConfigView },
-          { to: '/setup/hierarchy-nodes', label: 'Business Segments', permission: P.ConfigView },
-          { to: '/setup', label: 'Masters', permission: P.ConfigView },
-        ],
-      },
-      {
-        title: 'Ledger',
-        items: [
-          { to: '/accounts', label: 'General Ledger', permission: P.ChartView },
-          { to: '/account-roles', label: 'Ledger Roles', permission: P.ChartView },
-          { to: '/sub-ledgers', label: 'Sub Ledgers', permission: P.ChartView },
-          { to: '/reference', label: 'Ledger Reference Data', permission: P.ChartView },
-        ],
-      },
-      { title: 'Documents', items: [{ to: '/numbering', label: 'Numbering Series', permission: P.PeriodsView }] },
-    ],
-  },
-  {
-    group: 'Administration',
-    sections: [
-      {
-        title: 'Access',
-        items: [
-          { to: '/admin/users', label: 'Users', permission: P.UsersManage },
-          { to: '/admin/roles', label: 'User Roles', permission: P.UsersManage },
-          { to: '/admin/role-assignments', label: 'Role Assignments', permission: P.UsersManage },
-          { to: '/admin/api-keys', label: 'API Keys', permission: P.UsersManage },
-        ],
-      },
-      { title: 'Workflow', items: [{ to: '/admin/approval-rules', label: 'Approval Rules', permission: P.ConfigView }] },
-    ],
-  },
-];
-
-/** Paths whose NavLink must match exactly, so a parent path does not light up on its children. */
-const EXACT = new Set(['/', '/journals', '/setup']);
+import { EXACT, trailOf, visibleNav, type NavGroup, type NavItem, type Trail } from './nav';
 
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -188,10 +57,10 @@ export function Layout() {
 
   const toggle = (key: string) => setOpen((o) => (o === key ? null : key));
 
-  const groups = NAV.map(({ group, sections }) => ({
-    group,
-    sections: sections.map((s) => ({ ...s, items: s.items.filter((i) => can(i.permission)) })).filter((s) => s.items.length > 0),
-  })).filter((g) => g.sections.length > 0);
+  const groups = visibleNav(can);
+  const trail = trailOf(groups, location.pathname);
+  // The overview page (/setup) is itself the full list, so only the pages under it get the side menu.
+  const railGroup = trail?.group.rail ? trail.group : undefined;
 
   const link = (i: NavItem) => (
     <NavLink to={i.to} end={EXACT.has(i.to)}>
@@ -222,9 +91,9 @@ export function Layout() {
         </div>
         <nav className="topnav" id="topnav" aria-label="Main">
           <ul className="topnav-groups">
-            {groups.map(({ group, sections }) => {
+            {groups.map(({ group, home, sections }) => {
               const items = sections.flatMap((s) => s.items);
-              const active = items.some((i) => matchPath({ path: i.to, end: i.to === '/' }, location.pathname));
+              const active = trail?.group.group === group || (!!home && matchPath({ path: home, end: true }, location.pathname) !== null);
               if (items.length === 1) {
                 const only = items[0]!;
                 return (
@@ -250,7 +119,7 @@ export function Layout() {
                     {group}
                     <span className="chevron" aria-hidden="true" />
                   </button>
-                  <div className="topnav-panel" id={`${id}-menu`} hidden={!isOpen} style={{ '--cols': sections.length } as CSSProperties}>
+                  <div className="topnav-panel" id={`${id}-menu`} hidden={!isOpen} style={{ '--cols': Math.min(sections.length, 3) } as CSSProperties}>
                     {sections.map((s) => (
                       <div key={s.title ?? group} className="topnav-section">
                         {s.title && <span className="topnav-section-title">{s.title}</span>}
@@ -308,12 +177,79 @@ export function Layout() {
         <div className="print-only print-brand">
           <Logo height={32} />
         </div>
-        <ErrorBoundary resetKey={location.pathname}>
-          <Suspense fallback={<Loading />}>
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
+        <Section group={railGroup} trail={trail}>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<Loading />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </Section>
       </main>
+    </div>
+  );
+}
+
+/**
+ * Configurations and Administration pages keep their group's menu beside the page, with the trail
+ * above it, so going from Tax Codes to Tax Rates is one click and the way back is always in view.
+ * Below 900 px the side menu folds behind a button that names the current page.
+ */
+function Section({ group, trail, children }: { group: NavGroup | undefined; trail: Trail | null; children: ReactNode }) {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [location.pathname]);
+  if (!group) return <>{children}</>;
+
+  const here = trail?.group === group ? trail : null;
+  const steps: { label: string; to?: string }[] = [{ label: group.group, to: group.home }];
+  if (here) {
+    steps.push({ label: here.section.title ?? group.group });
+    if (!here.exact) steps.push({ label: here.item.label, to: here.item.to });
+  }
+  const link = (i: NavItem) => (
+    <NavLink to={i.to} end={EXACT.has(i.to)}>
+      {i.label}
+    </NavLink>
+  );
+
+  return (
+    <div className="section-layout">
+      <nav className={`section-rail${open ? ' open' : ''}`} aria-label={group.group}>
+        <button type="button" className="section-rail-toggle" aria-expanded={open} aria-controls="section-rail-list" onClick={() => setOpen((o) => !o)}>
+          <span>
+            <span className="muted small">{group.group}</span>
+            <span className="section-rail-current">{here?.item.label ?? 'Overview'}</span>
+          </span>
+          <span className="chevron" aria-hidden="true" />
+        </button>
+        <div className="section-rail-list" id="section-rail-list">
+          {group.home && (
+            <NavLink to={group.home} end className="section-rail-home">
+              {group.group}
+            </NavLink>
+          )}
+          {group.sections.map((s) => (
+            <div key={s.title ?? group.group} className="topnav-section">
+              {s.title && <span className="topnav-section-title">{s.title}</span>}
+              <ul>
+                {s.items.map((i) => (
+                  <li key={i.to}>{link(i)}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </nav>
+      <div className="section-main">
+        <nav className="trail" aria-label="You are here">
+          <ol>
+            {steps.map((st, n) => (
+              <li key={n}>{st.to ? <Link to={st.to}>{st.label}</Link> : <span>{st.label}</span>}</li>
+            ))}
+          </ol>
+        </nav>
+        {children}
+      </div>
     </div>
   );
 }
