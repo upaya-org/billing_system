@@ -53,7 +53,8 @@ async function main() {
     await app.get(CompanyService).put(trx, ctx, {
       name: 'New company', address: 'New company address', taxRegistrationNo: '000000000', country, ...COUNTRIES[country],
     });
-    await sql`INSERT INTO cfg.setup_state (tenant_id, created_by) VALUES (${ctx.tenantId}::uuid, ${ctx.principalId}::uuid)`.execute(trx);
+    // The company holds placeholders: step 1 is still to do (the save above recorded it as done).
+    await sql`UPDATE cfg.setup_state SET company_confirmed_at = NULL WHERE tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
     await sql`SELECT cfg.seed_billing_lists(${ctx.tenantId}::uuid)`.execute(trx);   // reasons and payment modes (spec step 10)
     const granted = await grantSuperAdmin(trx, ctx, signIn, admin);   // seeds the roles first
     await syncOpeningRules(trx, ctx, false);   // opening balances need the APPROVER role (0035)

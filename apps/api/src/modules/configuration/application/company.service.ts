@@ -79,6 +79,13 @@ export class CompanyService {
       after = rows[0]!;
     }
     await audit(trx, 'System', before ? 'company.updated' : 'company.created', 'company', ctx.tenantId, before ?? null, after);
+    // Setup step 1 (0036): saved by a person. Install resets it, since it saves placeholders.
+    await sql`
+      INSERT INTO cfg.setup_state (tenant_id, company_confirmed_at, created_by, updated_by)
+      VALUES (${ctx.tenantId}::uuid, now(), ${ctx.principalId}::uuid, ${ctx.principalId}::uuid)
+      ON CONFLICT (tenant_id) DO UPDATE
+        SET company_confirmed_at = now(), updated_at = now(), updated_by = EXCLUDED.updated_by,
+            row_version = cfg.setup_state.row_version + 1`.execute(trx);
     return toJson(after);
   }
 }

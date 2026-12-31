@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect, sql, Transaction } from 'kysely';
 import { Pool, types } from 'pg';
 import { APP_CONFIG, AppConfig } from '../../env';
 import { RequestContext } from '../context';
+import { SETUP_MIGRATE } from '../setup-lock';
 import { Database } from './db-types';
 
 // Postgres types the API keeps as strings, never as JS numbers or Dates:
@@ -66,7 +67,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
             SELECT set_config('app.tenant_id',      ${ctx.tenantId},                    true),
                    set_config('app.principal_id',   ${ctx.principalId},                 true),
                    set_config('app.permissions',    ${[...ctx.permissions].join(',')},  true),
-                   set_config('app.correlation_id', ${ctx.correlationId},               true)
+                   set_config('app.correlation_id', ${ctx.correlationId},               true),
+                   -- The setup lock lets the data migration post (0036, decision S1).
+                   set_config('ledger.setup_migrate', ${ctx.permissions.has(SETUP_MIGRATE) ? 'on' : 'off'}, true)
           `.execute(trx);
           return work(trx);
         });

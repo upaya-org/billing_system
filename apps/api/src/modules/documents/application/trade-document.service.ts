@@ -3,6 +3,7 @@ import Decimal from 'decimal.js';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { applyDataScope } from '../../../platform/auth/data-scope';
+import { assertSetupOpen } from '../../../platform/setup-lock';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
 import { AppError, notFound } from '../../../platform/http/errors';
@@ -193,6 +194,7 @@ export class TradeDocumentService {
 
   async create(trx: Tx, ctx: RequestContext, kind: Kind, input: Draft, idempotencyKey: string) {
     await applyDataScope(trx, ctx);
+    await assertSetupOpen(trx, ctx);
     const header = await this.header(trx, kind, input);
     const lines = await this.plan(trx, kind, input);
     const t = totals(lines);

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { applyDataScope } from '../../../platform/auth/data-scope';
+import { assertSetupOpen } from '../../../platform/setup-lock';
 import { assertPermission } from '../../../platform/auth/permissions';
 import { RequestContext } from '../../../platform/context';
 import { DatabaseService, Tx } from '../../../platform/database/database.service';
@@ -74,6 +75,7 @@ export class JournalService {
 
   async create(trx: Tx, ctx: RequestContext, input: Draft, idempotencyKey: string) {
     await applyDataScope(trx, ctx);
+    if (input.type !== 'OPENING_BALANCE') await assertSetupOpen(trx, ctx);
     if (input.type === 'OPENING_BALANCE') {
       assertPermission(ctx, OPENING_PERMISSION);
       await assertNoControlLedgers(trx, input.lines);

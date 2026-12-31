@@ -40,4 +40,6 @@ export const LEDGER_DB_ERRORS: Record<string, DbErrorMapping> = {
   LD071: { status: 409, code: 'MASTER_LOCKED' },
   LD072: { status: 422, code: 'ROLE_ACCOUNT_KIND' },
   LD080: { status: 422, code: 'FISCAL_YEAR_INVALID' },
+  LD090: { status: 409, code: 'SETUP_INCOMPLETE' },
+  LD091: { status: 422, code: 'SETUP_STEPS_MISSING' },
 };
