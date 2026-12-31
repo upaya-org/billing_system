@@ -64,6 +64,8 @@ async function main(): Promise<void> {
   if (process.argv.includes('--status')) return status(connectionString);
 
   const pool = new Pool({ connectionString, max: 2 });
+  // graphile-worker warns unless every client has an error handler too.
+  pool.on('connect', (c) => c.on('error', (error) => console.error('client error', error)));
   pool.on('error', (error) => console.error('idle client error', error));
   await runMigrations({ pgPool: pool });
   await pool.end();
@@ -72,7 +74,7 @@ async function main(): Promise<void> {
   // A migration reports what it could not fix (an unmapped value, say) with RAISE NOTICE (SQLSTATE
   // 00000), shown while the files run. The server's "already exists, skipping" notices carry other codes.
   let reporting = false;
-  client.on('notice', (n) => { if (reporting && n.code === '00000') console.warn(`NOTICE: ${n.message}`); });
+  client.on('notice', (n) => { if (reporting && n.code === '00000' && !/already (been granted|exists)/.test(n.message ?? '')) console.warn(`NOTICE: ${n.message}`); });
   await client.connect();
   try {
     await client.query(`

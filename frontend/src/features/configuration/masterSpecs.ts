@@ -236,11 +236,12 @@ export const MASTER_SCREENS: MasterScreen[] = [
   },
   {
     resource: 'approval-rules', title: 'Approval Rules', permission: P.ApprovalsManage, versioned: true,
-    intro: 'Which documents need approval, and by whom. Journals use module documents; the first matching rule by priority applies.',
+    intro: 'Every approval rule, including ledger- and node-specific ones. The Approval Rules page under Administration sets the usual ones.',
     columns: ['priority', 'module', 'docType', 'amountFrom', 'amountTo', 'approverRoleId', 'levels', 'active'],
     fields: [
       { key: 'module', label: 'Module', kind: 'text', required: true, maxLength: 40, hint: 'documents for journals.' },
-      { key: 'docType', label: 'Document Type', kind: 'text', maxLength: 40, hint: 'JOURNAL or CONTRA; empty for every type.' },
+      // A rule without a document type no longer applies to documents (0034).
+      { key: 'docType', label: 'Document Type', kind: 'enum', required: true, options: ['SALES_INVOICE', 'CREDIT_NOTE', 'PURCHASE_INVOICE', 'DEBIT_NOTE', 'RECEIPT', 'PAYMENT', 'JOURNAL', 'CONTRA'] },
       { key: 'amountFrom', label: 'From Amount', kind: 'amount' },
       { key: 'amountTo', label: 'Up to Amount', kind: 'amount' },
       { key: 'ledgerId', label: 'Only When a Line Posts To', kind: 'ref', ref: 'account' },

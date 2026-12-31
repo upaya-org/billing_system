@@ -172,6 +172,8 @@ export const CreateNumberSeries = z.strictObject({
   seqPadding: z.number().int().min(0).max(12).default(0),
   restartCycle: z.enum(['Never', 'Monthly', 'CalendarMonth', 'Yearly', 'FiscalYear']),
   maxLength: z.number().int().min(8).max(100).default(40),
+  /** The first number of the first cycle, when moving from another system (0033). */
+  startAt: z.number().int().min(1).max(999_999_999_999).default(1),
 })
   .refine((s) => !s.pattern.includes('{CODE}') || s.code, { message: 'a pattern with {CODE} needs a code', path: ['code'] })
   .superRefine((s, ctx) => {
@@ -203,6 +205,33 @@ export const UpdateNumberSeries = z.strictObject({
   maxLength: z.number().int().min(8).max(100).optional(),
 });
 export const PreviewNumber = z.strictObject({ date: IsoDate });
+
+/** Sri Lanka: the system adds a letter (T, N, C, D, R) and the legal limit is 15 (setup spec step 9). */
+const InvoiceCode = z.string().regex(/^[A-Za-z0-9]{1,14}$/, 'letters and digits only, at most 14 (the system adds one letter)');
+const CompanyCode = z.string().regex(/^[A-Za-z0-9]{1,15}$/, '1 to 15 letters or digits, such as UCC');
+const StartAt = z.number().int().min(1).max(999_999_999_999);
+/** One-click series (setup spec step 9). branchCodes: Sri Lanka's invoice code per branch id; default the branch code. */
+export const NumberDefaults = z.strictObject({
+  companyCode: CompanyCode.optional(),
+  branchCodes: z.record(Uuid, InvoiceCode).default({}),
+  startAt: StartAt.default(1),
+});
+/** The same as query parameters: branchCodes is "branchId:CODE,branchId:CODE". */
+export const NumberDefaultsQuery = z.strictObject({
+  companyCode: CompanyCode.optional(),
+  branchCodes: z
+    .string()
+    .optional()
+    .transform((v) => Object.fromEntries((v ? v.split(',') : []).filter(Boolean).map((pair) => pair.split(':') as [string, string]))),
+  startAt: z.coerce.number().pipe(StartAt).default(1),
+}).transform((q, ctx) => {
+  const codes = z.record(Uuid, InvoiceCode).safeParse(q.branchCodes);
+  if (!codes.success) {
+    for (const issue of codes.error.issues) ctx.addIssue({ ...issue, path: ['branchCodes', ...issue.path] } as never);
+    return z.NEVER;
+  }
+  return { ...q, branchCodes: codes.data };
+});
 
 // --- Journals and vouchers ---------------------------------------------------------------
 const PostingLineSchema = z.strictObject({

@@ -4,7 +4,7 @@ import type {
   ChangePeriodStateInput, CreateAccountInput, CreateFiscalYearInput, CreateGroupInput, CreateNumberSeriesInput,
   CreateSubLedgerInput, EntriesQuery, FiscalYear, IntegrityReport, ListAccountsQuery, ListSubLedgersQuery,
   ListVouchersQuery, Dashboard, ScopeQuery, RangeQuery, ProfitAndLoss, BalanceSheet, CashFlow, DayBookEntry, CashBook,
-  OpeningBalancesInput, YearEndResult, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
+  OpeningBalancesInput, YearEndResult, NumberDefaultsInput, NumberDefaultsPreview, NumberPreview, NumberSeries, Page, Period, PeriodWithHistory, PostedVoucher, PostJournalInput,
   ReferenceData, ReverseVoucherInput, SetupBooksInput, SetupBooksResult, SubLedger, SubLedgerBalances, SubLedgerType,
   TrialBalance, TrialBalanceQuery, UpdateAccountInput, UpdateGroupInput, UpdateNumberSeriesInput, UpdateSubLedgerInput,
   Uuid, Voucher, VoucherSummary,
@@ -76,6 +76,17 @@ export const ledgerApi = {
     api.post<NumberSeries>(`${BASE}/number-series`, { body, idempotencyKey }),
   updateNumberSeries: (seriesId: Uuid, body: UpdateNumberSeriesInput) =>
     api.patch<NumberSeries>(`${BASE}/number-series/${id(seriesId)}`, { body }),
+  previewNumberDefaults: (input: NumberDefaultsInput, signal?: Sig) =>
+    api.get<NumberDefaultsPreview>(`${BASE}/number-series/defaults/preview`, {
+      query: {
+        companyCode: input.companyCode || undefined,
+        branchCodes: Object.entries(input.branchCodes).map(([b, c]) => `${b}:${c}`).join(',') || undefined,
+        startAt: String(input.startAt),
+      },
+      signal,
+    }),
+  createNumberDefaults: (input: NumberDefaultsInput, idempotencyKey: string) =>
+    api.post<{ created: number; kept: number }>(`${BASE}/number-series/defaults`, { body: input, idempotencyKey }),
   previewNumber: (seriesId: Uuid, date: string, signal?: Sig) =>
     api.get<NumberPreview>(`${BASE}/number-series/${id(seriesId)}/preview`, { query: { date }, signal }),
 

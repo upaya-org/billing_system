@@ -177,6 +177,8 @@ export interface NumberSeriesTable extends MasterColumns {
   seq_padding: Generated<number>;
   restart_cycle: RestartCycle;
   max_length: Generated<number>;
+  /** The first number of the first cycle (0033). */
+  start_at: Generated<string>;
   active: Generated<boolean>;
 }
 

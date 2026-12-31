@@ -8,6 +8,7 @@ import { respond } from '../../../platform/http/reply';
 import { IdempotencyKey, parse, Uuid } from '../../../platform/http/validation';
 import { IdempotentWriter } from '../../../platform/idempotency/idempotency.service';
 import { AccessService, CreateAssignment, SetRolePermissions } from '../application/access.service';
+import { getApprovals, PutApprovals, putApprovals } from '../application/approvals';
 import { CompanyService, PutCompany } from '../application/company.service';
 import { MasterService } from '../application/master.service';
 import { getServiceTaxes, PutServiceTaxes, putServiceTaxes, SetupPackTaxes, setupPackTaxes } from '../application/service-taxes';
@@ -190,6 +191,20 @@ export class ConfigurationController {
   setServiceTaxes(@Ctx() ctx: RequestContext, @Param('id') id: string, @Body() body: unknown) {
     const input = parse(PutServiceTaxes, body);
     return this.database.tx(ctx, (trx) => putServiceTaxes(trx, ctx, parse(Uuid, id), input));
+  }
+
+  /** Setup spec step 11: which documents need a second person's approval, or "I work alone". */
+  @Get('approvals')
+  @RequirePermission(P.View)
+  approvals(@Ctx() ctx: RequestContext) {
+    return this.database.tx(ctx, (trx) => getApprovals(trx));
+  }
+
+  @Put('approvals')
+  @RequirePermission(P.ApprovalsManage)
+  setApprovals(@Ctx() ctx: RequestContext, @Body() body: unknown) {
+    const input = parse(PutApprovals, body);
+    return this.database.tx(ctx, (trx) => putApprovals(trx, ctx, input));
   }
 
   @Post('tax-setup')

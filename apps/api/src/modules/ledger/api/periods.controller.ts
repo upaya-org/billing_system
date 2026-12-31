@@ -1,3 +1,4 @@
+import { DatabaseService } from '../../../platform/database/database.service';
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -9,7 +10,7 @@ import { IdempotencyKey, parse, Uuid } from '../../../platform/http/validation';
 import { NumberingService } from '../application/numbering.service';
 import { PeriodService } from '../application/period.service';
 import { LedgerPermission as P } from '../domain/ledger-permissions';
-import { ChangePeriodState, CreateFiscalYear, CreateNumberSeries, PreviewNumber, UpdateNumberSeries } from './schemas';
+import { ChangePeriodState, CreateFiscalYear, CreateNumberSeries, NumberDefaults, NumberDefaultsQuery, PreviewNumber, UpdateNumberSeries } from './schemas';
 
 /** Fiscal years, monthly periods and their state; number series. */
 @Controller('v1/ledger')
@@ -18,6 +19,7 @@ export class PeriodsController {
     private readonly periods: PeriodService,
     private readonly numbering: NumberingService,
     private readonly writer: IdempotentWriter,
+    private readonly database: DatabaseService,
   ) {}
 
   @Get('fiscal-years')
@@ -75,6 +77,23 @@ export class PeriodsController {
   async createSeries(@Ctx() ctx: RequestContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const input = parse(CreateNumberSeries, body);
     return respond(reply, await this.writer.execute(ctx, { operation: 'ledger.number_series.create', key: parse(IdempotencyKey, key), request: input }, (trx) => this.numbering.create(trx, ctx, input)));
+  }
+
+  /** Setup spec step 9: the first number of every one-click series, created or not. */
+  @Get('number-series/defaults/preview')
+  @RequirePermission(P.PeriodsView)
+  previewDefaults(@Ctx() ctx: RequestContext, @Query() query: unknown) {
+    const input = parse(NumberDefaultsQuery, query);
+    return this.database.tx(ctx, (trx) => this.numbering.defaultsPreview(trx, input));
+  }
+
+  /** Creates the missing one-click series for every active branch and records the confirmation. */
+  @Post('number-series/defaults')
+  @HttpCode(200)
+  @RequirePermission(P.NumberingManage)
+  async createDefaults(@Ctx() ctx: RequestContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const input = parse(NumberDefaults, body);
+    return respond(reply, await this.writer.execute(ctx, { operation: 'ledger.number_series.defaults', key: parse(IdempotencyKey, key), request: input }, (trx) => this.numbering.createDefaults(trx, ctx, input)));
   }
 
   @Patch('number-series/:id')

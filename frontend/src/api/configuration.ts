@@ -92,6 +92,17 @@ export interface ApiKey {
   roles: RoleRef[];
 }
 
+export interface ApprovalRuleInput {
+  docTypes: string[];
+  /** Total from which a document needs approval; "0" for every one. */
+  from: string;
+  approverRoleId: Uuid;
+}
+export interface Approvals {
+  worksAlone: boolean;
+  rules: ApprovalRuleInput[];
+}
+
 /** A customer or vendor (docs/api/README.md): the id is its sub-ledger id, a document's partyId. */
 export type PartyKind = 'customers' | 'vendors';
 export type RegistrationStatus = 'Registered' | 'Unregistered';
@@ -138,6 +149,10 @@ export const configurationApi = {
     api.get<{ serviceId: Uuid; taxCodeIds: Uuid[] }>(`${BASE}/services/${id(serviceId)}/taxes`, { signal }),
   putServiceTaxes: (serviceId: Uuid, body: { taxCodeIds: Uuid[]; confirmExempt: boolean }) =>
     api.put<{ serviceId: Uuid; taxCodeIds: Uuid[] }>(`${BASE}/services/${id(serviceId)}/taxes`, { body }),
+
+  /** Setup spec step 11: one rule per document type, or "I work alone". */
+  approvals: (signal?: Sig) => api.get<Approvals>(`${BASE}/approvals`, { signal }),
+  putApprovals: (body: Approvals) => api.put<Approvals>(`${BASE}/approvals`, { body }),
 
   listParties: (kind: PartyKind, query: { q?: string; active?: 'true' | 'false' }, signal?: Sig) =>
     api.get<Items<Party>>(`${BASE}/${kind}`, { query, signal }),

@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { RequestContext } from '../../../platform/context';
 import { Tx } from '../../../platform/database/database.service';
 import { AppError } from '../../../platform/http/errors';
-import { LedgerReferenceService } from '../../ledger';
+import { LedgerNumberingService, LedgerReferenceService } from '../../ledger';
 import { MasterSpec } from '../domain/masters';
 
 type Row = Record<string, unknown>;
@@ -18,13 +18,17 @@ type Row = Record<string, unknown>;
  */
 @Injectable()
 export class ReferenceSync {
-  constructor(private readonly ledger: LedgerReferenceService) {}
+  constructor(
+    private readonly ledger: LedgerReferenceService,
+    private readonly numbering: LedgerNumberingService,
+  ) {}
 
   async afterWrite(trx: Tx, ctx: RequestContext, spec: MasterSpec, row: Row): Promise<void> {
     if (!spec.sync) return;
     await this.requireBooks(trx);
     switch (spec.sync) {
-      case 'branch':
+      case 'branch': {
+        const isNew = !(await trx.selectFrom('ledger.branch').select('id').where('id', '=', row.id as string).executeTakeFirst());
         // The ledger branch may name a default segment only once that segment is registered.
         await this.ledger.putBranchIn(trx, ctx, row.id as string, {
           code: row.code as string,
@@ -32,7 +36,10 @@ export class ReferenceSync {
           defaultSegmentId: (row.default_segment_id as string | null) ?? null,
           active: row.active as boolean,
         });
+        // A branch added after the one-click series were confirmed gets them too (spec step 9).
+        if (isNew && row.active) await this.numbering.defaultsForNewBranch(trx, ctx, row.id as string);
         return;
+      }
       case 'dimension':
         await this.ledger.putDimensionIn(trx, ctx, row.id as string, {
           code: row.code as string,

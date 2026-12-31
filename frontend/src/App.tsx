@@ -48,6 +48,7 @@ const ConfigurationsPage = lazy(() => import('./features/configuration/Configura
 const CompanyPage = lazy(() => import('./features/configuration/CompanyPage'));
 const MasterPage = lazy(() => import('./features/configuration/MasterPage'));
 const UserRolesPage = lazy(() => import('./features/configuration/UserRolesPage'));
+const ApprovalRulesPage = lazy(() => import('./features/configuration/ApprovalRulesPage'));
 const RoleAssignmentsPage = lazy(() => import('./features/configuration/RoleAssignmentsPage'));
 const UsersPage = lazy(() => import('./features/configuration/UsersPage'));
 const ApiKeysPage = lazy(() => import('./features/configuration/ApiKeysPage'));
@@ -99,7 +100,7 @@ function AppRoutes() {
         <Route path="setup" element={guard(P.ConfigView, <ConfigurationsPage />)} />
         <Route path="setup/company" element={guard(P.ConfigView, <CompanyPage />)} />
         <Route path="setup/:resource" element={guard(P.ConfigView, <MasterPage />)} />
-        <Route path="admin/approval-rules" element={guard(P.ConfigView, <MasterPage resource="approval-rules" />)} />
+        <Route path="admin/approval-rules" element={guard(P.ConfigView, <ApprovalRulesPage />)} />
         <Route path="admin/users" element={guard(P.UsersManage, <UsersPage />)} />
         <Route path="admin/roles" element={guard(P.UsersManage, <UserRolesPage />)} />
         <Route path="admin/api-keys" element={guard(P.UsersManage, <ApiKeysPage />)} />

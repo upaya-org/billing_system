@@ -249,8 +249,33 @@ export interface NumberSeries {
   seqPadding: number;
   restartCycle: RestartCycle;
   maxLength: number;
+  /** The first number of the first cycle. */
+  startAt: number;
   active: boolean;
   rowVersion: number;
+}
+/** One-click series (setup spec step 9). branchCodes: Sri Lanka's invoice code per branch id. */
+export interface NumberDefaultsInput {
+  companyCode?: string;
+  branchCodes: Record<Uuid, string>;
+  startAt: number;
+}
+export interface NumberDefaultsPreview {
+  country: 'LK' | 'NP';
+  fiscalYear: string | null;
+  problem: string | null;
+  items: {
+    branchId: Uuid;
+    branchCode: string;
+    voucherType: string;
+    variant: string;
+    document: string;
+    pattern: string;
+    code: string | null;
+    firstNumber: string | null;
+    exists: boolean;
+    problem: string | null;
+  }[];
 }
 export interface CreateNumberSeriesInput {
   voucherType: string;

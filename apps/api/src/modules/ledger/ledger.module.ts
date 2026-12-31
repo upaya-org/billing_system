@@ -48,7 +48,7 @@ import { LedgerTasks } from './worker/ledger.tasks';
     SetupService,
     LedgerTasks,
   ],
-  exports: [LedgerPostingService, ReportService, ReferenceService, LedgerTasks],
+  exports: [LedgerPostingService, ReportService, ReferenceService, NumberingService, LedgerTasks],
 })
 export class LedgerModule implements OnModuleInit {
   onModuleInit(): void {

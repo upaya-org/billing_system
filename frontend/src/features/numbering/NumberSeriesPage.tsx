@@ -16,6 +16,7 @@ import { voucherTypeLabel } from '../../lib/voucherTypes';
 import { useMutation } from '../../hooks/useMutation';
 import { EMPTY, isIsoDate, todayIso } from '../../lib/dates';
 import { useLabels } from '../reference/ReferenceProvider';
+import { NumberDefaultsPanel } from './NumberDefaultsPanel';
 
 const RESTART_CYCLES: RestartCycle[] = ['Never', 'CalendarMonth', 'Monthly', 'Yearly', 'FiscalYear'];
 const CYCLE_LABEL: Record<RestartCycle, string> = {
@@ -79,6 +80,7 @@ export default function NumberSeriesPage() {
       >
         Numbers are taken when a voucher posts, so there are no gaps. Pattern, padding, cycle and scope freeze after the first number.
       </PageHeader>
+      {canManage && <NumberDefaultsPanel onCreated={series.reload} />}
       {series.loading && <Loading />}
       <ErrorAlert error={series.error} onRetry={series.reload} />
       {series.data && series.data.length === 0 && <EmptyState>No series yet. Posting needs one per voucher type and branch.</EmptyState>}

@@ -157,6 +157,15 @@ Useful without the guide: every rule here makes today's invoices right.
 - `startAt` 458 gives `..._00458` and then `..._00459`.
 - Existing series are untouched.
 
+**As built (31 Dec 2026):**
+- `0033_number_start.sql`: `start_at` (frozen with the pattern once used), `take_number` and `preview_number` replaced, and `cfg.setup_state.number_company_code` so a later branch gets series in the same style.
+- `GET /v1/ledger/number-series/defaults/preview?companyCode=UCC&branchCodes=<branchId>:CMB,...&startAt=458` and `POST /v1/ledger/number-series/defaults` (`{ companyCode?, branchCodes, startAt }`, returns `{ created, kept }`). The style comes from the book's currency (LKR or NPR). The POST stores `numbers_confirmed_at`.
+- Sri Lanka keeps one counter per letter through variants: `SALES_INVOICE` TAX (code `CMBT`) and NON_TAX (`CMBN`), all `{YY}{MMM}_{CODE}_{SEQ}`. The other documents use `RC_{YY}{MMM}_{CODE}_{SEQ}` and so on. Prefixes for the extra types: PI, CT, OB, RV, VD, YE.
+- Nepal uses `{CODE}-SI/{SEQ}/{FY}`, and every branch after the oldest uses `{CODE}-SI-{BRANCH}/{SEQ}/{FY}`.
+- `startAt` applies to the sales invoice series only (the spec's "next invoice number").
+- The customer debit note series is skipped until its voucher type exists (phase 9). Running the call again then adds it.
+- A branch created after confirmation gets its series in the same transaction (`ReferenceSync`). A Sri Lankan branch code that can't be an invoice code is skipped, and the panel then shows that branch's series missing.
+
 ## Phase 4. Approvals table (build order 5; spec step 11)
 
 **Step 4.1: API.**
@@ -172,6 +181,14 @@ Useful without the guide: every rule here makes today's invoices right.
 - A payment of 150,000 needs approval and one of 50,000 doesn't.
 - "I work alone" removes the rules.
 - The maker still can't approve their own document while rules exist.
+
+**As built (31 Dec 2026):**
+- `0034_approval_doc_type.sql`: `iam.approval_rule_for` matches `r.doc_type = d.doc_type` only. Rules without a type stay for bank-detail changes; active ones are reported in a NOTICE during migrate.
+- `GET`/`PUT /v1/configuration/approvals`: the table owns CREDIT_NOTE, DEBIT_NOTE, CUSTOMER_DEBIT_NOTE (once it exists), PAYMENT, SALES_INVOICE, PURCHASE_INVOICE and JOURNAL. A PUT deactivates their active rules, ledger- and node-specific ones included, and writes one rule per type (`module` `documents`). `worksAlone` with rules is refused, and the answer is stored in `cfg.setup_state.works_alone`.
+- Payments are checked through `iam.approval_rule_for` on a draft row, since receipts and payments come in phase 8.
+- The invite form already lists every active role, the seeded ones included.
+- The old master form stays at `/setup/approval-rules` for special rules, with the document type now required.
+- e2e: `frontend/e2e/workflow.spec.ts` covers the numbering panel and the approvals table. It runs last, because once the one-click series exist, invoices take their numbers.
 
 ## Phase 5. Opening balances (build order 6; QA item 5 revised; spec step 13)
 
