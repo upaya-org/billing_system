@@ -83,14 +83,16 @@ Source: the QA list "Upaya billing: code changes, in fix order" (items 1 to 5). 
 
 ### 1c. Copy of the customer's details on the invoice at issue
 
-**Step 1c.1: database (migration `0028_document_party.sql`)**
+**Step 1c.1: database (migration `0029_document_party.sql`)** ✅ Done 31 Dec 2026
+> Built as planned with one change: the copy is written by an `AFTER INSERT OR UPDATE OF number` trigger on `doc.document` (`doc.snapshot_parties`), not a third copy of `doc.issue_one`; it fires inside the issue transaction when the number is set. `doc.live_document_party(tenant, document)` gives both sides from live data; the snapshot, the backfill and draft screens all use it. The company row keeps `tax_id` (company) and `branch_tax_id` (branch) apart; its `vat_status` is NULL until item 2 records VAT registration. A cash sale with no party gets no Purchaser row. TIN rule (D2) applies to tax invoices only (variant `TAX`, or no variant and tax charged): `BL045 PURCHASER_TIN_REQUIRED` when a Registered buyer's TIN is missing or no longer matches the pack pattern. Verified on the local database: backfill copied 28 issued documents (both rows each, `backfilled = true`), RLS forced again after; script `t1c.mjs` (14 checks) passes: draft shows live details, issue copies them, customer renamed and moved after issue, detail and print keep the old name and address, a new draft shows the new ones, Registered buyer with a TIN that fails a tightened pattern refused (422, no copy left), exempt invoice to the same buyer issues, tax invoice to an Unregistered buyer issues and prints "Not registered", update on the copy refused (insert-only), `ledger.invariant_violations()` empty.
 1. `doc.document_party` (insert-only): document, role (`Supplier`, `Purchaser`), legal name, trade name, TIN, VAT number, VAT status, address, phone, email, and for the supplier the branch tax number. Same RLS as `doc.document`.
 2. `doc.issue_one` writes both rows in the issue transaction (after the freeze, before the outbox), for sales invoices, credit notes and debit notes.
 3. TIN rule at issue (D2): tax invoice to a `Registered` buyer with no valid TIN fails `BL0xx PURCHASER_TIN_REQUIRED`.
 4. Backfill already-issued documents from the live party, flagged `backfilled = true`.
 5. Check: change a customer's address after issue; the reprint shows the old address.
 
-**Step 1c.2: API**
+**Step 1c.2: API** ✅ Done 31 Dec 2026
+> `print` reads supplier and purchaser only from the copy (the `ponytail:` live join removed; the branch tax number prints first, an Unregistered buyer with no TIN prints "Not registered"). Document detail returns `parties: { supplier, purchaser }`, each with `copied` (`at issue`, `backfilled`, or null for live details on drafts and purchase invoices). There is no authority payload code yet; when it is written it must read `doc.document_party`. API typecheck and the 8 API specs pass. Not done: the e2e reprint test (`trade.spec.ts` still fails on renamed labels; add it when that spec is repaired) and showing the copy on the document screen.
 1. `print` and the authority payload read only the snapshot (remove the `ponytail:` live join).
 2. Document detail returns the snapshot for issued documents, the live party for drafts.
 3. Check: print-template spec updated; e2e reprint test.

@@ -19,6 +19,7 @@ export const BUSINESS_DB_ERRORS: Record<string, DbErrorMapping> = {
   BL042: { status: 422, code: 'MASTER_INACTIVE' },
   BL043: { status: 422, code: 'TAX_ID_INVALID' },
   BL044: { status: 422, code: 'MIXED_TAX_LINES' },
+  BL045: { status: 422, code: 'PURCHASER_TIN_REQUIRED' },
   BL050: { status: 422, code: 'ALLOCATION_INVALID' },
   BL060: { status: 422, code: 'BALANCE_WOULD_GO_NEGATIVE' },
   BL070: { status: 403, code: 'APPROVAL_NOT_ALLOWED' },

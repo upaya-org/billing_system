@@ -102,9 +102,9 @@ export class TradeDocumentService {
    * (templates/README.md) as one HTML page. A purchase invoice is the vendor's document: not printed.
    * Every tax the document could carry prints, at 0.00 when it does not apply, as the company's
    * sample templates do (SSCL then VAT, each followed by the running total).
-   * ponytail: parties are read live, not from an issue-time snapshot (mandate G-1); add doc.document_party
-   * before go-live so a reprint shows the details the invoice was issued with. Mode of payment lists the
-   * active payment modes (doc.payment_mode_id is not captured yet). No "COPY OF ORIGINAL" on reprints.
+   * Supplier and purchaser come from the copy taken at issue (0029 doc.document_party, mandate G-1), so a
+   * reprint shows the details the invoice was issued with. Mode of payment lists the active payment modes
+   * (doc.payment_mode_id is not captured yet). No "COPY OF ORIGINAL" on reprints.
    */
   print(ctx: RequestContext, kind: Kind, id: string, lang: PrintLanguage) {
     return this.database.tx(ctx, async (trx) => {
@@ -112,23 +112,11 @@ export class TradeDocumentService {
       const d = await this.detail(trx, kind, id);
       if (kind.type === 'PURCHASE_INVOICE') throw notFound('route');
       if (d.status !== 'Issued') throw new AppError(409, 'DOCUMENT_NOT_ISSUED', 'only an issued document can be printed');
-      const { rows } = await sql<{
-        country: string; currency: string; name: string; address: string; tin: string; phone: string | null;
-        party_name: string | null; party_address: string | null; party_tin: string | null; party_phone: string | null;
-        original_date: string | null; payment_modes: string | null;
-      }>`
-        SELECT lower(c.country) AS country, c.base_currency AS currency, c.name, c.address,
-               coalesce(b.tax_registration_no, c.tax_registration_no) AS tin, coalesce(c.phone, c.landline) AS phone,
-               coalesce(p.legal_name, s.name) AS party_name, p.address AS party_address, p.tax_id AS party_tin, p.phone AS party_phone,
-               o.document_date AS original_date,
+      const { rows } = await sql<{ country: string; currency: string; original_date: string | null; payment_modes: string | null }>`
+        SELECT lower(c.country) AS country, c.base_currency AS currency, o.document_date AS original_date,
                (SELECT string_agg(m.name, ' / ' ORDER BY m.created_at) FROM cfg.payment_mode m
                  WHERE m.tenant_id = c.tenant_id AND m.active AND m.type <> 'Credit') AS payment_modes
           FROM cfg.company c
-          JOIN cfg.branch b ON (b.tenant_id, b.id) = (c.tenant_id, ${d.branchId}::uuid)
-          LEFT JOIN ledger.sub_ledger s ON (s.tenant_id, s.id) = (c.tenant_id, ${d.party?.id ?? null}::uuid)
-          LEFT JOIN cfg.customer cu ON (cu.tenant_id, cu.sub_ledger_id) = (s.tenant_id, s.id)
-          LEFT JOIN cfg.vendor v ON (v.tenant_id, v.sub_ledger_id) = (s.tenant_id, s.id)
-          LEFT JOIN cfg.party p ON (p.tenant_id, p.id) = (c.tenant_id, coalesce(cu.party_id, v.party_id))
           LEFT JOIN doc.document o ON (o.tenant_id, o.id) = (c.tenant_id, ${d.original?.id ?? null}::uuid)
          WHERE c.tenant_id = ${ctx.tenantId}::uuid`.execute(trx);
       const c = rows[0]!;
@@ -161,10 +149,13 @@ export class TradeDocumentService {
         running = running.plus(t.amount);
         return { label: t.label, rate: t.rate, amount: printAmount(money(t.amount).toFixed(scale)), runningTotal: printAmount(running.toFixed(scale)), last: i === taxRows.length - 1 };
       });
-      const company = { name: c.name, address: c.address, taxId: c.tin, phone: c.phone };
-      const party = { name: c.party_name ?? '', address: c.party_address ?? '', taxId: c.party_tin ?? '', phone: c.party_phone };
-      // A debit note goes to the vendor: the vendor is the supplier and we are the purchaser.
-      const [supplier, purchaser] = kind.type === 'DEBIT_NOTE' ? [party, company] : [company, party];
+      // A debit note goes to the vendor: there the vendor is the supplier and we are the purchaser (0029 roles).
+      const side = (p: DocumentParty | null) => ({
+        name: p?.legalName ?? '', address: p?.address ?? '', phone: p?.phone ?? null,
+        taxId: p?.branchTaxId ?? p?.taxId ?? (p?.vatStatus === 'Unregistered' ? 'Not registered' : ''),
+      });
+      const supplier = side(d.parties.supplier);
+      const purchaser = side(d.parties.purchaser);
 
       return {
         html: renderPrintPage('lk', lang, printKind, {
@@ -470,6 +461,19 @@ export class TradeDocumentService {
         FROM iam.approval_request q JOIN iam.approval_rule r ON (r.tenant_id, r.id) = (q.tenant_id, q.rule_id)
        WHERE q.document_id = ${id}::uuid ORDER BY q.requested_at DESC LIMIT 1`.execute(trx);
     const a = approvals[0];
+    // Issued: the copy taken at issue (0029). Draft, or issued without a copy (purchase invoices): live.
+    const { rows: partyRows } = await sql<PartyRow>`
+      SELECT * FROM doc.document_party WHERE document_id = ${id}::uuid
+      UNION ALL
+      SELECT * FROM doc.live_document_party(platform.require_tenant(), ${id}::uuid)
+       WHERE NOT EXISTS (SELECT 1 FROM doc.document_party WHERE document_id = ${id}::uuid)`.execute(trx);
+    const partyOf = (role: string): DocumentParty | null => {
+      const p = partyRows.find((r) => r.role === role);
+      return p ? {
+        legalName: p.legal_name, tradeName: p.trade_name, taxId: p.tax_id, vatNumber: p.vat_number, vatStatus: p.vat_status,
+        address: p.address, phone: p.phone, email: p.email, branchTaxId: p.branch_tax_id, copied: p.backfilled ? 'backfilled' : doc.number ? 'at issue' : null,
+      } : null;
+    };
     // What issue will number it as (TAX, NON_TAX or '' for the ordinary counter), and why it cannot be issued as one invoice.
     const variant = doc.number !== null || doc.doc_type !== 'SALES_INVOICE'
       ? { variant: doc.number_variant, problem: null }
@@ -487,6 +491,7 @@ export class TradeDocumentService {
       ...summary(doc, scale),
       party: doc.sub_ledger_id ? { id: doc.sub_ledger_id, code: doc.party_code, name: doc.party_name } : null,
       original: doc.ref_document_id ? { id: doc.ref_document_id, number: doc.ref_number } : null,
+      parties: { supplier: partyOf('Supplier'), purchaser: partyOf('Purchaser') },
       reason: doc.reason_code_id ? { id: doc.reason_code_id, name: doc.reason_name } : null,
       lines: lines.map((l) => ({
         id: l.id,
@@ -508,6 +513,17 @@ export class TradeDocumentService {
     };
   }
 }
+
+type PartyRow = {
+  role: string; legal_name: string; trade_name: string | null; tax_id: string | null; vat_number: string | null; vat_status: string | null;
+  address: string | null; phone: string | null; email: string | null; branch_tax_id: string | null; backfilled: boolean;
+};
+type DocumentParty = {
+  legalName: string; tradeName: string | null; taxId: string | null; vatNumber: string | null; vatStatus: string | null;
+  address: string | null; phone: string | null; email: string | null; branchTaxId: string | null;
+  /** 'at issue', 'backfilled' (copied from live details when 0029 ran), or null for live details. */
+  copied: 'at issue' | 'backfilled' | null;
+};
 
 function computeTaxes(net: Decimal, codes: { taxCodeId: string; taxRateId: string; packVersionId: string | null; calcOrder: number; rate: string; compound: boolean }[], scale: number): PlannedTax[] {
   const out: PlannedTax[] = [];
